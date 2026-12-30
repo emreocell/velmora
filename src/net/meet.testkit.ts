@@ -3,6 +3,7 @@ import { Bulusma, type Ctx, type Socket } from '../../bulut/bulusma';
 
 export class Net {
   /** Servis ayakta mı. */ up = true;
+  /** Tarayıcının sözü servise varmaz ama kapanış da duyulmaz. */ silent = false;
   /** Bundan sonraki bu kadar deneme hiç açılmaz. */ deadDials = 0;
   readonly pcs: FakePc[] = [];
   readonly rooms = new Map<string, { room: Bulusma; sockets: Set<ServerSide> }>();
@@ -11,7 +12,7 @@ export class Net {
   room(path: string) {
     let r = this.rooms.get(path);
     if (!r) {
-      const sockets = new Set<ServerSide>(), ctx: Ctx = { acceptWebSocket: (ws) => { sockets.add(ws as ServerSide); }, getWebSockets: () => [...sockets], setWebSocketAutoResponse: () => {} };
+      const sockets = new Set<ServerSide>(), ctx: Ctx = { acceptWebSocket: (ws) => { sockets.add(ws as ServerSide); }, getWebSockets: () => [...sockets], setWebSocketAutoResponse: () => {}, getWebSocketAutoResponseTimestamp: (ws) => (ws as ServerSide).beat };
       r = { room: new Bulusma(ctx), sockets }; this.rooms.set(path, r);
     }
     return r;
@@ -37,7 +38,7 @@ export class Net {
         });
       }
       room?: Bulusma;
-      send(text: string): void { later(() => { if (this.readyState === 1 && text !== 'ping') this.room!.webSocketMessage(this.server!, text); }); }
+      send(text: string): void { later(() => { if (this.readyState !== 1 || net.silent) return; if (text === 'ping') this.server!.beat = new Date(); else this.room!.webSocketMessage(this.server!, text); }); }
       close(): void { if (this.readyState === 3) return; const was = this.server; this.readyState = 3; later(() => { if (was) { this.room!.webSocketClose(was); was.gone(); } }); }
       ended(code: number): void { if (this.readyState === 3) return; this.readyState = 3; this.server?.gone(); this.onclose?.({ code }); }
     };
@@ -51,6 +52,7 @@ const later = (work: () => void): void => { setTimeout(work, 5); };
 
 class ServerSide implements Socket {
   private tag: unknown = null;
+  /** Kabuğun yanıtladığı son yoklama. */ beat: Date | null = null;
   constructor(readonly client: { onmessage: ((e: { data: string }) => void) | null; readyState: number; ended(code: number): void }, readonly gone: () => void) {}
   send(text: string): void { later(() => { if (this.client.readyState === 1) this.client.onmessage?.({ data: text }); }); }
   close(code = 1000): void { later(() => this.client.ended(code)); }

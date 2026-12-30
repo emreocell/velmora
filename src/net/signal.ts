@@ -15,6 +15,14 @@ export type Up = { k: 'sinyal'; to?: string; data: Data } | { k: 'dolu'; to: str
 /** Worker'dan tarayıcıya. */
 export type Down = { k: 'ev'; here: boolean } | { k: 'sinyal'; from: string; data: Data } | { k: 'dolu' };
 
+/** Sınırların sayıldığı ağ: IPv6'da bir ev /64'ün tamamına sahiptir, her istekte başka adresle gelebilir. */
+export function networkOf(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.toLowerCase().split('::'), left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
+}
+
 export const isKim = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{8,32}$/i.test(x);
 const short = (x: unknown): boolean => x === null || (typeof x === 'string' && x.length <= 64);
 function data(x: unknown): Data | null {

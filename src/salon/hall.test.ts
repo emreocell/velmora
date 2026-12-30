@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { networkOf } from '../net/signal';
 import { advance, draw, ranking } from './bracket';
 import { HALL } from './hall';
 import { sameText, sha256 } from './hash';
@@ -72,6 +73,39 @@ describe('açık odalar', () => {
     w.pass(HALL.wrongWait); w.say('b', { k: 'join', id, password: 'gizli-şifre' }); expect(w.last('b', 'code')!.code).toBe(CODE);
     w.say('b', { k: 'join', id }); expect(w.last('b', 'no')!.why).toBe('password');
   });
+  it('şifre: aynı IPv6 ağında adres değiştirmek yeni deneme hakkı vermez', () => {
+    const w = new World(); w.connect('a'); const id = open(w, 'a', 'gizli');
+    for (let i = 0; i <= HALL.wrongTries; i++) { w.connect(`x${i}`, keyOf(`x${i}`), `2001:db8:0:7::${i + 1}`); w.say(`x${i}`, { k: 'join', id, password: 'x' }); }
+    expect(w.last('x4', 'no')!.why).toBe('password'); expect(w.last('x5', 'no')!.why).toBe('wait');
+    w.connect('y', keyOf('y'), '2001:db8:0:8::1'); w.say('y', { k: 'join', id, password: 'gizli' }); expect(w.last('y', 'code')!.code).toBe(CODE);
+  });
+  it('ağ: IPv4 olduğu gibi, IPv6 ilk dört öbek', () => {
+    expect(networkOf('203.0.113.9')).toBe('203.0.113.9'); expect(networkOf('::1')).toBe('0:0:0:0'); expect(networkOf('')).toBe('');
+    for (const ip of ['2001:db8:0:7::1', '2001:0DB8:0000:0007:a:b:c:d', '2001:db8:0:7:1::']) expect(networkOf(ip)).toBe('2001:db8:0:7');
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0');
+  });
+});
+
+describe('tek ağın payı', () => {
+  const crowd = (n: number): World => { const w = new World(); for (let i = 0; i < n; i++) w.connect(`k${i}`, keyOf(`k${i}`), '203.0.113.9'); w.connect('komsu'); return w; };
+  it('bir ağ bütün yerleri tutamaz; hattı kapanınca yeri geri gelir', () => {
+    const w = crowd(HALL.guestsEach + 1), last = `k${HALL.guestsEach}`;
+    expect(w.last(last, 'no')!.why).toBe('busy'); expect(w.shut.has(last)).toBe(true); expect(w.last('komsu', 'hello')).toBeDefined();
+    w.drop('k0'); w.connect('yeni', keyOf('yeni'), '203.0.113.9'); expect(w.last('yeni', 'hello')).toBeDefined();
+  });
+  it('bir ağ oda listesini dolduramaz; ilanını yenileyen payını aşmaz', () => {
+    const w = crowd(HALL.roomsEach + 1), last = `k${HALL.roomsEach}`;
+    for (let i = 0; i < HALL.roomsEach; i++) open(w, `k${i}`);
+    w.say(last, { k: 'announce', code: CODE, terms: TERMS }); expect(w.last(last, 'no')!.why).toBe('busy'); expect(w.last(last, 'listed')).toBeUndefined();
+    open(w, 'k0'); expect(w.all('k0', 'listed')).toHaveLength(2); open(w, 'komsu'); expect(Object.keys(w.hall.state.rooms)).toHaveLength(HALL.roomsEach + 1);
+  });
+  it('bir ağ turnuva listesini dolduramaz', () => {
+    const w = crowd(HALL.cupsEach + 1), last = `k${HALL.cupsEach}`, make: ClientMsg = { k: 'cup', terms: TERMS, access: 'open' };
+    for (let i = 0; i <= HALL.cupsEach; i++) w.say(`k${i}`, make);
+    expect(w.last(last, 'no')!.why).toBe('busy'); expect(w.last(last, 'cup')).toBeUndefined();
+    w.say('komsu', make); expect(w.last('komsu', 'cup')).toBeDefined();
+    w.say('k0', { k: 'quit' }); w.say(last, make); expect(w.last(last, 'cup')).toBeDefined();
+  });
 });
 
 describe('rakip bul', () => {
@@ -139,6 +173,12 @@ describe('turnuva', () => {
     cup(w); const [a, b] = host(w, 's0'); report(w, b, 1);
     w.pass(HALL.report - 1); expect(w.last(a, 'cup')!.games[0]!.winner).toBeNull();
     w.pass(1); const game = w.last(a, 'cup')!.games[0]!; expect(game.winner).toBe(game.seats[1]);
+  });
+  both('maç sürerken konuk tek başına zafer ilan edemez; kuran susunca sözü geçer', (w) => {
+    cup(w); const [a, b] = host(w, 's0'); report(w, b, 1);
+    for (let i = 0; i < 3; i++) { w.pass(HALL.report - 1000); w.say(a, { k: 'score', game: 's0', wins: [0, 0], hp: [90, 80] }); }
+    expect(w.last(a, 'cup')!.games[0]!.winner).toBeNull();
+    w.pass(HALL.report); const game = w.last(a, 'cup')!.games[0]!; expect(game.winner).toBe(game.seats[1]);
   });
   both('çelişen sonuç: bir kez yeniden, yine çelişirse kuranınki', (w) => {
     cup(w); const [a, b] = host(w, 's0');

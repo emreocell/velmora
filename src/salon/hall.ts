@@ -1,12 +1,14 @@
 /** Salonun mantığı: açık odalar, rakip bulma, turnuva. Soket ve depo bilmez; saat (ms) ve rastgele dışarıdan gelir, `state` düz JSON'dur. */
 import { CODE_LENGTH, LETTERS } from '../duel/protocol';
 import type { Terms } from '../duel/terms';
+import { networkOf } from '../net/signal';
 import { advance, draw, ranking, type Slot, type Tree } from './bracket';
 import { sameText, sha256 } from './hash';
 import { SALON_VERSION, parseClient, type Access, type ClientMsg, type CupView, type Entry, type GameId, type Refusal, type ServerMsg, type Side } from './protocol';
 
 export const HALL = {
   guests: 300, rooms: 200, listedRooms: 50, cups: 40, listedCups: 10,
+  /** Tek ağın payı; taşıyıcının ortak adresi arkasındaki oyuncular da sığar. */ guestsEach: 40, roomsEach: 10, cupsEach: 3,
   /** Liste en sık bu aralıkla yollanır, ms. */ listEvery: 500,
   faults: 3, perSecond: 5, burst: 30,
   wrongTries: 5, wrongWait: 60_000,
@@ -22,7 +24,7 @@ interface Match { host: string; guest: string; code: string; until: number }
 interface Player { conn: string; key: string; name: string; ready: boolean; /** Koptuğu an; 0 ise burada. */ away: number }
 interface Report { w: Side | null }
 interface Game extends Slot { try: number; code: string; reports: [Report | null, Report | null]; hostBy: number; capAt: number; reportAt: number }
-interface Cup { code: string; access: Access; terms: Terms; lock: Lock | null; players: Player[]; games: Partial<Record<GameId, Game>> | null }
+interface Cup { who: string; code: string; access: Access; terms: Terms; lock: Lock | null; players: Player[]; games: Partial<Record<GameId, Game>> | null }
 export interface State {
   salt: string; seq: number;
   guests: Record<string, Guest>; rooms: Record<string, Room>; cups: Record<string, Cup>;
@@ -46,12 +48,13 @@ export class Hall {
   }
 
   /** IP saklanmaz: yalnız bu salonun tuzuyla kısa özeti kullanılır. */
-  who(ip: string): string { return sha256(`${this.state.salt}\n${ip}`).slice(0, 16); }
+  who(ip: string): string { return sha256(`${this.state.salt}\n${networkOf(ip)}`).slice(0, 16); }
   /** Biriken gönderiler; çağıran soketlere dağıtır. */
   drain(): Out[] { const out = this.out; this.out = []; return out; }
 
   open(id: string, who: string): void {
-    if (Object.keys(this.state.guests).length >= HALL.guests) { this.refuse(id, 'busy'); this.out.push({ to: id, shut: true }); return; }
+    const all = Object.values(this.state.guests);
+    if (all.length >= HALL.guests || all.filter((g) => g.who === who).length >= HALL.guestsEach) { this.refuse(id, 'busy'); this.out.push({ to: id, shut: true }); return; }
     this.state.guests[id] = { who, name: '', key: '', faults: 0, cup: '' };
   }
 
@@ -114,7 +117,8 @@ export class Hall {
       case 'announce': {
         if (g.cup) { this.refuse(id, 'busy'); return; }
         this.clear(id);
-        if (Object.keys(s.rooms).length >= HALL.rooms) { this.refuse(id, 'busy'); return; }
+        const open = Object.values(s.rooms);
+        if (open.length >= HALL.rooms || open.filter((r) => s.guests[r.owner]!.who === g.who).length >= HALL.roomsEach) { this.refuse(id, 'busy'); return; }
         const room = `r${++s.seq}`;
         s.rooms[room] = { owner: id, code: m.code, terms: m.terms, taken: 1, lock: this.lock(m.password) };
         s.listDue = true; this.send(id, { k: 'listed', id: room }); return;
@@ -148,10 +152,11 @@ export class Hall {
       case 'cup': {
         if (g.cup) { this.refuse(id, 'busy'); return; }
         this.clear(id);
-        if (Object.keys(s.cups).length >= HALL.cups) { this.refuse(id, 'busy'); return; }
+        const open = Object.values(s.cups);
+        if (open.length >= HALL.cups || open.filter((c) => c.who === g.who).length >= HALL.cupsEach) { this.refuse(id, 'busy'); return; }
         const cupId = `t${++s.seq}`;
-        let code: string; do code = this.word(CODE_LENGTH); while (Object.values(s.cups).some((c) => c.code === code));
-        const cup: Cup = s.cups[cupId] = { code, access: m.access, terms: m.terms, lock: this.lock(m.password), players: [], games: null };
+        let code: string; do code = this.word(CODE_LENGTH); while (open.some((c) => c.code === code));
+        const cup: Cup = s.cups[cupId] = { who: g.who, code, access: m.access, terms: m.terms, lock: this.lock(m.password), players: [], games: null };
         this.sit(id, g, cupId, cup); return;
       }
       case 'enter': {
@@ -177,6 +182,8 @@ export class Hall {
         const cup = own(s.cups, g.cup), game = cup?.games?.[m.game];
         if (!cup || !game || game.winner !== null || game.seats[0] !== this.seatOf(cup, id)) return;
         const key = `${g.cup}/${m.game}`, now = this.clock();
+        // Kuran hâlâ skor yolluyorsa maç sürüyordur: konuğun tek başına sonucu bekler.
+        if (game.reportAt && !game.reports[0]) game.reportAt = now + HALL.report;
         if (now - (this.scored.get(key) ?? -Infinity) < HALL.scoreEvery) return;
         this.scored.set(key, now);
         cup.players.forEach((p, i) => { if (!game.seats.includes(i)) this.send(p.conn, { k: 'score', game: m.game, wins: m.wins, hp: m.hp }); });

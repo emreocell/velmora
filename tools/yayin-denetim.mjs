@@ -4,6 +4,8 @@ import { join, posix } from 'node:path';
 import { runnerImport } from 'vite';
 
 const MAX_BYTES = 25_000_000, MAX_FILES = 20_000;
+/** Sıkıştırılmış baytlar arasında rastgele `a@b.cd` çıkar; ikili dosyada bilinen bir uzantı aranır. */
+const MAIL_IN_BINARY = /[\w.+-]{3,64}@[\w-]{3,}(?:\.[\w-]+)*\.(?:com|net|org|edu|gov|info|tr|io|dev|app|co|me|ai|de|uk|eu)\b/i;
 const rules = [
   ['e-posta', /[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/i],
   ['yerel yol', /(?:[a-z]:[\\/]+(?:users|documents and settings)\b|\/(?:home|Users)\/[\w.-]+\/|file:\/\/\/[\w])/i],
@@ -19,7 +21,7 @@ export function inspect(content, file, errors, binary = false) {
   const fail = (why, at) => errors.push(file + ' @' + at + ' — ' + why);
   for (const [why, re] of rules) {
     if (why === 'e-posta' && !content.includes('@')) continue;
-    const match = re.exec(content);
+    const match = (binary && why === 'e-posta' ? MAIL_IN_BINARY : re).exec(content);
     if (match) fail(why, match.index);
   }
   for (const m of content.matchAll(/(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.[\da-f]{2}\b)|(?<![\w:])(?:[\da-f]{0,4}:){2,7}[\da-f]{0,4}(?![\w:])/gi)) {

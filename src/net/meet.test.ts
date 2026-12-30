@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connect as meet, type MeetOptions } from './meet';
 import { fakeRtc, Net } from './meet.testkit';
 import { DUEL_TABLE, type Failure, type PeerLink, type Table } from './queue';
-import { parseDown, parseUp } from './signal';
+import { FULL, parseDown, parseUp } from './signal';
 import { FALLBACK_MS, pair } from './way';
 
 vi.mock('trystero', () => ({ joinRoom: () => { throw new Error('gerçek Trystero açılmamalı'); } }));
@@ -47,7 +47,7 @@ describe('meet', () => {
     const host = end(direct(HOST, { kim: 'evsahibi0' })), status: string[] = [];
     const guest = guestOf(direct(GUEST, { kim: 'konuk0000', status: (s) => status.push(s) }));
     await pass(200);
-    expect(host.got).toEqual(['katıl']); expect(guest.links[0]!.id).toBe('evsahibi0'); expect(host.links[0]!.id).toBe('konuk0000'); expect(status).toEqual(['hat-kuruluyor']);
+    expect(host.got).toEqual(['katıl']); expect(guest.links[0]!.id).toBe('evsahibi'); expect(host.links[0]!.id).toBe('konuk0000'); expect(status).toEqual(['hat-kuruluyor']);
     host.links[0]!.send('tamam'); await pass(2000);
     expect(guest.got).toEqual(['tamam']); expect(guest.links[0]!.wait).toBeGreaterThan(0);
     expect(net.room('duel/ABCDE').sockets.size).toBe(1);
@@ -91,11 +91,38 @@ describe('meet', () => {
     const three = [1, 2, 3].map(join); await pass(300); expect(host.got.sort()).toEqual(['k1', 'k2', 'k3']);
     const four = join(4); await pass(300); expect(four.fails).toEqual(['full']); expect(three.every((g) => g.open().length === 1)).toBe(true);
   });
-  it('nesne: aynı anda bir konuk (düello), ikinci ev eskisinin yerine geçer ve eskisi geri dönmez', async () => {
+  it('nesne: aynı ev yeniden gelirse eski hattının yerine geçer ve eskisi geri dönmez', async () => {
     const old = end(direct(HOST, { kim: 'evsahibi0' })); await pass(100);
-    end(direct(HOST, { kim: 'evsahibi1' })); await pass(60_000);
+    const back = end(direct(HOST, { kim: 'evsahibi0' })); await pass(60_000);
     expect(net.dialled).toHaveLength(2); expect(old.fails).toEqual([]);
-    const guest = guestOf(direct(GUEST, { kim: 'konuk0000' })); await pass(200); expect(guest.links[0]!.id).toBe('evsahibi1');
+    guestOf(direct(GUEST, { kim: 'konuk0000' })); await pass(200); expect(back.got).toEqual(['katıl']); expect(old.got).toEqual([]);
+  });
+  it('kodu bilen yabancı canlı evin yerine geçemez, evin adını da öğrenemez', async () => {
+    const host = end(direct(HOST, { kim: 'evsahibi0' })); await pass(100);
+    const thief = end(direct(HOST, { kim: 'yabanci00' })); await pass(100);
+    const guest = guestOf(direct(GUEST, { kim: 'konuk0000' })); await pass(200);
+    expect(host.got).toEqual(['katıl']); expect(thief.links).toEqual([]); expect(guest.links[0]!.id).not.toBe('evsahibi0');
+  });
+  it('nesne: yoklayan hat yerinde kalır, sesi kesilenin yeri boşalır', async () => {
+    guestOf(direct(GUEST, { kim: 'konuk0000' })); await pass(200_000);
+    const early = guestOf(direct(GUEST, { kim: 'konuk0001' })); await pass(200); expect(early.fails).toEqual(['full']);
+    net.silent = true; await pass(200_000); net.silent = false;
+    const next = guestOf(direct(GUEST, { kim: 'konuk0002' })); await pass(200); expect(next.fails).toEqual([]);
+    expect(net.room('duel/ABCDE').sockets.size).toBe(1);
+    end(direct(HOST, { kim: 'evsahibi0' })); await pass(200); expect(next.open()).toHaveLength(1);
+  });
+  it('nesne: çöp yağdıran konuk da ev de kapatılır, ağır ağır konuşan ev kalır', async () => {
+    const { WebSocket } = net, codes: number[] = [];
+    const flood = async (seat: string, count: number, gap: number) => {
+      const s = new WebSocket(`ws://x/hat/oda/duel/ABCDE?yer=${seat}&kim=${seat}0000000`); s.onclose = (e) => { codes.push(e.code); };
+      await pass(10); for (let i = 0; i < count; i++) { s.send('çöp'); if (gap) await pass(gap); }
+      await pass(20); s.close(); await pass(20);
+    };
+    await flood('konuk', 300, 0); await flood('ev', 1000, 100); expect(codes).toEqual([]);
+    await flood('konuk', 301, 0); await flood('ev', 901, 0); expect(codes).toEqual([FULL, FULL]);
+  });
+  it('nesne: aynı anda bir konuk (düello)', async () => {
+    end(direct(HOST, { kim: 'evsahibi0' })); const guest = guestOf(direct(GUEST, { kim: 'konuk0000' })); await pass(200);
     net.deadDials = 99; guestOf(direct({ ...GUEST }, { kim: 'konuk0001' })); guest.stop(); await pass(100);
     const extra = guestOf(direct(GUEST, { kim: 'konuk0002' })); await pass(200); expect(extra.fails).toEqual(['full']);
   });

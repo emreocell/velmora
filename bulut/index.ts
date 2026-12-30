@@ -1,6 +1,6 @@
 /** Oyunun Cloudflare Worker'ı. Gizli anahtar yalnız burada durur; oyuncuya kısa ömürlü bağlantı bilgisi verilir. */
 import { isCode } from '../src/duel/protocol';
-import { MEET_PATH, isKim } from '../src/net/signal';
+import { MEET_PATH, isKim, networkOf } from '../src/net/signal';
 import { SALON_PATH } from '../src/salon/protocol';
 export { Bulusma } from './bulusma';
 export { Salon } from './salon';
@@ -30,7 +30,7 @@ export default {
     if (socket ? request.headers.get('upgrade')?.toLowerCase() !== 'websocket' : request.method !== 'POST') return reply({ hata: 'yöntem' }, 405);
     if (!env.KOKLER.split(',').includes(request.headers.get('origin') ?? '')) return reply({ hata: 'köken' }, 403);
     // Salonun ve buluşmanın sayacı ayrıdır: yeniden bağlanan hat aktarıcı hakkını yemez.
-    if (!(await env.SINIR.limit({ key: (salon ? 'salon:' : room ? 'oda:' : '') + (request.headers.get('cf-connecting-ip') ?? '') })).success) return reply({ hata: 'sık' }, 429);
+    if (!(await env.SINIR.limit({ key: (salon ? 'salon:' : room ? 'oda:' : '') + networkOf(request.headers.get('cf-connecting-ip') ?? '') })).success) return reply({ hata: 'sık' }, 429);
     if (salon) return env.SALON.get(env.SALON.idFromName('salon')).fetch(request);
     if (room) return env.BULUSMA.get(env.BULUSMA.idFromName(room)).fetch(request);
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, {

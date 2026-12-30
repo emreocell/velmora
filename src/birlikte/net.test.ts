@@ -3,7 +3,8 @@ import { createRng } from '../core/rng';
 import { PARTY, PURSE, TOGETHER, heftOf, mightOf } from './balance';
 import type { CoopEvents } from './client';
 import { SEATS, VERSION, parseClient, parseServer } from './protocol';
-import { Party, blow } from './wire.testkit';
+import { CASTS } from './room';
+import { Party, Stub, blow } from './wire.testkit';
 
 describe('birlikte iletileri', () => {
   it('bozuk biçim geçmez, fazla alan atılır', () => {
@@ -11,6 +12,10 @@ describe('birlikte iletileri', () => {
     for (const bad of ['', '[]', '{"k":"constructor"}', '{"k":"kind","kind":"ejder"}', '{"k":"lift","seat":4}', '{"k":"lift","seat":-2}', '{"k":"pose","t":1}', JSON.stringify({ ...hurt, a: PURSE.blow + 1 }), JSON.stringify({ ...hurt, a: -5 }), JSON.stringify({ ...hurt, e: 'zehir' }), `{"k":"fell","x":"${'a'.repeat(1700)}"}`]) expect(parseClient(bad), bad).toBeNull();
     expect(parseClient(JSON.stringify({ ...hurt, hp: 0 }))).toEqual(hurt);
     for (const bad of ['{"k":"crew","seats":[],"line":1,"seq":1,"epoch":0}', '{"k":"guard","line":1,"seq":1,"epoch":0}', '{"k":"match"}', '{']) expect(parseServer(bad), bad).toBeNull();
+  });
+  it('koruyucunun hamlesi nesnenin kendi üyesi olamaz: konuğun ekranı durmaz', () => {
+    const guard = { k: 'guard', ...new Stub(() => 1).state(), line: 1, seq: 1, epoch: 0 }; expect(parseServer(JSON.stringify(guard))).toEqual(guard);
+    for (const clip of ['constructor', '__proto__', 'toString']) for (const m of [{ ...guard, clip }, { ...guard, k: 'act', clock: 1, turns: 0, clip }]) expect(parseServer(JSON.stringify(m)), clip).toBeNull();
   });
   it('rastgele bozulan ileti kimseyi düşürmez', () => {
     const rng = createRng(5), whole = JSON.stringify({ k: 'hurt', ...blow(12, 'fire') });
@@ -79,6 +84,11 @@ describe('ortak tepkime ve sınırlar', () => {
     const p = new Party(), all = p.open(2); for (let i = 0; i < 30; i++) all[1]!.hurt(blow(PURSE.blow)); p.run(0.6);
     expect(p.warden.maxHp - p.warden.hp).toBeLessThanOrEqual((PURSE.most + PURSE.perSecond) / heftOf(2)); const { hp } = p.warden;
     all[1]!.fell(); p.run(0.4); all[1]!.hurt(blow(50)); p.run(0.5); expect(p.warden.hp).toBe(hp);
+  });
+  it('atış yağdıranın fazlası öteki ekranlara gitmez; olağan hızdaki atışların hepsi gider', () => {
+    let seen = 0; const p = new Party(), all = p.open(2, [{ cast: () => seen++ }]), shoot = (): number => all[1]!.cast({ id: 'staff-shot', seed: 1, o: [0, 1, 0], a: [0, 1, 9], d: [0, 0, 1], pw: 1 });
+    for (let i = 0; i < 60; i++) shoot(); p.run(1); expect(seen).toBeGreaterThanOrEqual(CASTS.most); expect(seen).toBeLessThanOrEqual(CASTS.most + CASTS.perSecond);
+    p.run(3); seen = 0; for (let i = 0; i < 20; i++) { shoot(); p.run(0.25); } p.run(1); expect(seen).toBe(20);
   });
   it('bozuk iletiler tek konuğu keser, oda sürer', () => {
     const p = new Party(), all = p.open(3); for (let i = 0; i < 6; i++) p.wires[1]!.a.send('{"k":"hurt","a":1e9}'); p.run(1); expect(all[1]!.inRoom).toBe(false); expect(all[2]!.phase).toBe('fight'); expect(all[0]!.crew[1]).toMatchObject({ here: false });

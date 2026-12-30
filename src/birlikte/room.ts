@@ -22,13 +22,15 @@ interface Chair {
   name: string; key: string; gear: Gear; ready: boolean; set: string; post: Post | null;
   /** Hattı koptuysa koltuğun boşalacağı an. */ gone: number;
   stand: Standing; /** Düşenin son anı. */ until: number; lifted: number; by: Seat | -1; /** Kaldırdığı. */ lifting: Seat | -1;
-  pose: Bearing | null; purse: number; purseAt: number;
+  pose: Bearing | null; purse: number; purseAt: number; casts: number; castAt: number;
   touch: { element: Element; at: number } | null;
   /** Bu dövüşe başladı; sonuçta yeri var. */ fought: boolean; dealt: number; lifts: number; reacts: number;
 }
 type Say = (m: ServerMsg) => void;
 /** Durum değişmese de bu aralıkla yeniden duyurulur, sn. */
 const REPEAT = 1;
+/** Her atış öteki ekranlarda bir büyü sahnesi kurar: saniyede ve bir anda en çok bu kadarı iletilir. */
+export const CASTS = { perSecond: 8, most: 16 } as const;
 
 export class Room implements HouseRoom<ClientMsg> {
   epoch = 0;
@@ -60,7 +62,7 @@ export class Room implements HouseRoom<ClientMsg> {
     this.now = this.touchedAt = now;
     const mine = key ? SEATS.find((s) => this.chairs[s]?.key === key) : undefined, seat = mine ?? SEATS.find((s) => !this.chairs[s] && !(required && s === OWNER));
     if (seat === undefined || (required && seat === OWNER)) return 'full';
-    if (mine === undefined) this.chairs[seat] = { name, key: fresh, gear: { ...DEFAULT_GEAR }, ready: false, set: '', post: null, gone: Infinity, stand: this.playing ? 'out' : 'up', until: 0, lifted: 0, by: -1, lifting: -1, pose: null, purse: PURSE.most, purseAt: now, touch: null, fought: false, dealt: 0, lifts: 0, reacts: 0 };
+    if (mine === undefined) this.chairs[seat] = { name, key: fresh, gear: { ...DEFAULT_GEAR }, ready: false, set: '', post: null, gone: Infinity, stand: this.playing ? 'out' : 'up', until: 0, lifted: 0, by: -1, lifting: -1, pose: null, purse: PURSE.most, purseAt: now, casts: CASTS.most, castAt: now, touch: null, fought: false, dealt: 0, lifts: 0, reacts: 0 };
     const chair = this.chairs[seat]!, say = post as Say; chair.post?.({ k: 'no', why: 'closed' } as { k: string }); chair.post = post; chair.gone = Infinity;
     say({ k: 'room', code: this.code, seat, seed: this.seed, key: chair.key, now }); this.introduce(); say(this.matter()); this.band();
     if (this.phase === 'won' || this.phase === 'lost') say(this.tally());
@@ -84,7 +86,7 @@ export class Room implements HouseRoom<ClientMsg> {
       case 'kind': if (seat === OWNER && !this.playing) this.choose(m.kind); return;
       case 'again': if (this.phase === 'won' || this.phase === 'lost') { chair.ready = true; this.until = Math.min(this.until, now + PARTY.nudge); this.introduce(); this.start(); } return;
       case 'pose': if (!chair.pose || m.t > chair.pose.t) { chair.pose = m; this.tell({ k: 'pose', seat, ...(m as Bearing) }, seat); } return;
-      case 'cast': if (chair.stand === 'up') this.tell({ k: 'cast', seat, ...(m as Cast) }, seat); return;
+      case 'cast': if (chair.stand === 'up' && this.affords(chair)) this.tell({ k: 'cast', seat, ...(m as Cast) }, seat); return;
       case 'drop': this.tell({ k: 'drop', seat, n: m.n }, seat); return;
       case 'hurt': if (this.phase === 'fight' && chair.stand === 'up') this.wound(seat, chair, m); return;
       case 'fell': if (this.phase === 'fight' && chair.stand === 'up') { chair.stand = 'down'; chair.until = now + PARTY.down; chair.lifted = 0; chair.by = -1; this.release(seat); this.band(); } return;
@@ -124,6 +126,10 @@ export class Room implements HouseRoom<ClientMsg> {
   private release(seat: Seat): void { const c = this.chairs[seat]; if (c) c.lifting = -1; }
   /** Ayakta ve hatta olanların sayısı bekçiye gider. */
   private muster(): void { const n = Math.max(1, this.chairs.filter((c) => c?.stand === 'up' && c.post).length); if (n !== this.party) this.warden.rally(this.party = n); }
+  private affords(c: Chair): boolean {
+    c.casts = Math.min(CASTS.most, c.casts + (this.now - c.castAt) * CASTS.perSecond); c.castAt = this.now;
+    if (c.casts < 1) return false; c.casts--; return true;
+  }
   /** Kese boşsa vuruşun fazlası sayılmaz. */
   private wound(seat: Seat, c: Chair, m: Blow): void {
     c.purse = Math.min(PURSE.most, c.purse + (this.now - c.purseAt) * PURSE.perSecond); c.purseAt = this.now;

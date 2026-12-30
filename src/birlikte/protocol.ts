@@ -94,7 +94,9 @@ export const parseClient = (text: string): (ClientMsg & Partial<Stamp>) | null =
 const member = (x: unknown): x is Member | null => { const m = x as Member | null; return m === null || (typeof m === 'object' && typeof m.name === 'string' && cleanName(m.name) === m.name && isGear(m.gear) && [m.ready, m.set, m.here].every(b => typeof b === 'boolean')); };
 const stand = (x: unknown): x is Stand | null => { const s = x as Stand | null; return s === null || (typeof s === 'object' && oneOf(s.s, ['up', 'down', 'out']) && num(s.left, PARTY.down) && s.left >= 0 && share(s.lift) && maybe(s.by)); };
 const row = (x: unknown): x is Row => { const r = x as Row | null; return !!r && typeof r === 'object' && seated(r.seat) && typeof r.name === 'string' && cleanName(r.name) === r.name && share(r.dealt) && whole(r.lifts, LONG) && whole(r.reacts, LONG); };
-const guard = (m: Guard): boolean => num(m.t, LONG) && triple(m.p, FAR) && num(m.yaw, 100) && two(m.v, FAST) && triple(m.g, FAR) && word(m.clip, MOVE) && num(m.e, LONG) && num(m.hp, LIFE) && m.hp >= 0 && share(m.poise) && whole(m.phase, 9) && typeof m.crown === 'boolean'
+/** Hamlenin adı tabloda aranır: nesnenin kendi üyeleri (`constructor`) hamle sayılmaz. */
+const isMove = (x: unknown): x is string => word(x, MOVE) && !(x in Object.prototype);
+const guard = (m: Guard): boolean => num(m.t, LONG) && triple(m.p, FAR) && num(m.yaw, 100) && two(m.v, FAST) && triple(m.g, FAR) && isMove(m.clip) && num(m.e, LONG) && num(m.hp, LIFE) && m.hp >= 0 && share(m.poise) && whole(m.phase, 9) && typeof m.crown === 'boolean'
   && list(m.parts, 8, (v): v is number => num(v, LIFE)) && seated(m.who) && maybe(m.mate);
 const validServer = (m: ServerMsg): boolean => {
   switch (m.k) {

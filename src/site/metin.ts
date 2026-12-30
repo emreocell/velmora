@@ -37,7 +37,9 @@ export const WORDS = {
 /** Oyunun içinden çekimler; sıraları sayfadaki sıradır, yenisi bir satırdır (public/site altında .av1.mp4, .mp4, .avif). */
 export const SHOTS: readonly { film: string; line: Localized }[] = [
   { film: 'klip/ucus', line: t('Buğdaya değecek kadar alçaktan uç, sonra bulutların üstüne tırman.', 'Skim the wheat, then climb above the clouds.') },
+  { film: 'klip/at', line: t('Atın son hâline erince buğday önünde ikiye ayrılır.', 'Raise your horse to its final form and the wheat parts before you.') },
   { film: 'klip/kombo', line: t('Ateşi yükle, yıldırımla atıl, ayaz okuyla dondur. Kalanı Büyük Mühür bitirir.', 'Charge fire, dash on lightning, freeze them with a frost arrow. The Grand Seal ends it.') },
+  { film: 'klip/duello', line: t('Karşındaki de senin kadar büyü biliyor. Düello çoğu zaman havada biter.', 'Your rival knows as much magic as you do. Most duels end in the air.') },
   { film: 'klip/patika', line: t('Atın dağ patikasını bilir. Sen manzaraya bak.', 'Your horse knows the mountain path. You get the view.') },
 ];
 

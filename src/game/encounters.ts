@@ -36,6 +36,25 @@ const WILDLIFE: Record<RegionId, readonly Kind[]> = {
 /** Seçkinin yanında bir ve iki küçük bulunma payı. */
 const COMPANY = [0.45, 0.18] as const, BESIDE = 4.5;
 const at = new Vector3();
+/** İlk dövüşün itleri: oyuncunun baktığı yönde, meydanda, arada yapı olmadan, bu kadar m ötede. `rise`: oyuncudan en çok bu kadar yüksek ya da alçak yerde. */
+const OPENING = { kind: 'ink-hound', region: 'goldenfield' as RegionId, near: 15, far: 20, turns: [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9], apart: 0.25, rise: 2.5, eye: 1.2, within: 40, count: 2 };
+const eye = new Vector3(), line = new Vector3(), floor = new Vector3(), ahead = new Vector3();
+/** Oyuncunun önünde, 15-20 m ötede, görüş hattı açık ve düz bir yer; `slot` itleri yan yana dizer. Bulunamazsa `null`. */
+export function inFront(ctx: Pick<GameContext, 'terrain' | 'solids'>, regionAt: Places['regionAt'], from: Vector3, look: { x: number; z: number }, slot: number): Place | null {
+  const heading = Math.atan2(look.x, look.z);
+  if (!Number.isFinite(heading) || Math.hypot(look.x, look.z) < 1e-3) return null;
+  for (const turn of OPENING.turns) for (let d = OPENING.near; d <= OPENING.far; d++) {
+    const a = heading + turn + (slot - 0.5) * OPENING.apart, x = from.x + Math.sin(a) * d, z = from.z + Math.cos(a) * d;
+    if (ctx.terrain.waterAt(x, z) > ctx.terrain.heightAt(x, z) || regionAt(x, z) !== OPENING.region) continue;
+    standOn(ctx, { x, z }, floor);
+    if (Math.abs(floor.y - from.y) > OPENING.rise) continue;
+    eye.set(from.x, from.y + OPENING.eye, from.z);
+    line.set(x - eye.x, floor.y + OPENING.eye - eye.y, z - eye.z);
+    const far = line.length();
+    if (ctx.solids.raycast(eye, line.divideScalar(far), far, 0) >= far) return { x, z };
+  }
+  return null;
+}
 /** Ejderhanın iki canı tek rakiptir. */
 const rivalOf = (kind: string): string => (kind === STORM ? CROWN : kind);
 /** 0..1, yalnız hücreye bağlı. */
@@ -55,7 +74,7 @@ export class Encounters {
   private due = 0;
   private outside = 0;
   private serial = 0;
-
+  /** İlk dövüşte önlerine konan it sayısı. */ private vanguard = 0;
   constructor(private readonly host: EncounterHost) {
     const { places } = host;
     this.returns = new Returns({ ...host, summon: (kind, place, tier) => this.summon(kind, place, tier), dismiss: (foe) => this.remove(foe) });
@@ -97,7 +116,7 @@ export class Encounters {
 
   /** Oyuncu düştü: herkes yerine döner. */
   standDown(): void { if (this.guardian) { const who = rivalOf(this.guardian.kind); this.losses.set(who, (this.losses.get(who) ?? 0) + 1); } for (const f of this.story) if (f.alive) f.reset(); this.disperse(); this.leave(false); this.returns.release(); }
-  clear(): void { this.returns.clear(); for (const f of this.story) this.remove(f); this.story.length = 0; this.disperse(); this.cleared.clear(); this.losses.clear(); this.leave(false); this.clock = this.due = this.outside = this.serial = 0; }
+  clear(): void { this.returns.clear(); for (const f of this.story) this.remove(f); this.story.length = 0; this.disperse(); this.cleared.clear(); this.losses.clear(); this.leave(false); this.clock = this.due = this.outside = this.serial = this.vanguard = 0; }
 
   dispose(): void { this.clear(); this.returns.dispose(); }
 
@@ -112,7 +131,7 @@ export class Encounters {
       for (let n = this.story.filter((f) => f.kind === kind && f.alive).length; n < left; n++) {
         const free = spots.find(({ place }) => !this.story.some((f) => f.kind === kind && f.alive && flatDistance(f.position, place) < 3)) ?? spots[n % Math.max(1, spots.length)];
         if (!free || flatDistance(free.place, this.host.player.position) > (guardianName(kind) ? LOOMS : SHOWN)) break;
-        this.story.push(this.birth(kind, free.place));
+        this.story.push(this.birth(kind, this.opening(kind, free.place)));
       }
     }
     this.lull();
@@ -123,6 +142,15 @@ export class Encounters {
     if (lying && this.returns.retired(CROWN)) this.forget(lying);
     if (!place || lying || !this.returns.ledger.knows(CROWN) || this.returns.retired(CROWN) || this.returns.foe || flatDistance(place, player.position) > LOOMS) return;
     this.story.push(this.birth(CROWN, place, { calmed: true }));
+  }
+  /** İlk dövüşün iki iti meydanda oyuncunun önünde doğar; yer bulunamazsa ya da uzaktaysa kendi durağında. */
+  private opening(kind: string, place: Place): Place {
+    const { host } = this, { player, ctx, places } = host;
+    if (kind !== OPENING.kind || this.vanguard >= OPENING.count || flatDistance(place, player.position) > OPENING.within) return place;
+    ctx.camera.getWorldDirection(ahead);
+    const spot = inFront(ctx, places.regionAt, player.position, ahead, this.vanguard);
+    if (spot) this.vanguard++;
+    return spot ?? place;
   }
   /** Sahnede bir koruyucu olur: çağrılan ya orada yatandır ya da ötekilerin yerine gelir. */
   private summon(kind: string, place: Place, tier: number): Foe {
