@@ -5,7 +5,7 @@ import { MESAS } from '../world/layout';
 import { hurt, playTo } from './testing';
 
 it('turnanın rüzgârı uçurumdan atınca kahraman tepeye döner, dövüş ve kalan can sürer', async () => {
-  const { game, player, flow } = await playTo('wind.4');
+  const { game, player, flow } = await playTo('wind.6');
   const run = (seconds: number, stop: () => boolean): void => { for (let t = 0; t < seconds && !stop(); t += MAX_FRAME) { flow.journey.talks.length = 0; game.advance(MAX_FRAME); } };
   game.input.releaseAll('script');
   const nest = flow.encounters.guardian?.foe.position ?? new Vector3(), mesa = MESAS.reduce((a, b) => (Math.hypot(a.x - player.position.x, a.z - player.position.z) < Math.hypot(b.x - player.position.x, b.z - player.position.z) ? a : b));

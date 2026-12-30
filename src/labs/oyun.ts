@@ -3,7 +3,7 @@
  * `an=bolge-<id>` bir bölgeye bakar; `an=koruyucu-<nobetci|turna|geyik|kok|firtina|tac>` dövüşür; `an=kisi-<id>` biriyle konuşur (`&sus=1` yalnız yanında durur); `an=serbest&yer=x,z,yaw,yükseklik&tus=forward,dash&adim=wind.0` istenen yere koyar (`&dus=1` o yükseklikten bırakır, `&don=<rad/sn>` bakışı çevirir, `&silah=bow` eline verir, `&kukla=x,z,yükseklik` hedef diker, `&bas=<sn>` tuşlara o anda basar, `&birak=<sn>` bırakır, `&cek=<sn>` bakışı dalıştan yukarı çeker, `&soluk=<0..1>` uçuş soluğunu kurar, `&mana=<n>` manayı orada tutar, `&dolum=<0..1>` Büyük Mührü doldurur).
  * `an=yeniden&kim=turna` hikâyesi bitmiş dünyada o koruyucunun arenasına girer: mühür çizilir, koruyucu doğar (`&dovus=1` robot dövüşür, `&son=1` darbelerle bitirir, `&harita=1` haritayı açar, `&uzak=`, `&aci=`).
  * `an=yaban&kim=ink-hound` yabanın seçkinini önüne çağırır (`&bolge=<bölge>`, `&adim=<adım>` hikâyenin neresi, `&yan=<n>` küçükler, `&hamle=quick|heavy|own` yalnız o hamle, `&dovus=1` robot dövüşür, `&uzak=`, `&aci=`, `&bak=`, `&kay=` bakışın yana payı, `&bos=1` aynı sahne seçkinsiz: süre karşılaştırması).
- * `an=adim&adim=herbs.1` adıma gelen oyuncunun gördüğünü, `&uzak=15` hedefe o kadar kalayı gösterir (`&aci=` çevresinde döndürür).
+ * `an=adim&adim=herbs.1` adıma gelen oyuncunun gördüğünü, `&uzak=15` hedefe o kadar kalayı gösterir (`&aci=` çevresinde döndürür); `&say=2` sayılan adımın ikisini yapılmış sayar.
  * `an=secim-<letters|answer>` seçim kutusunu, `an=mektup-<1..4>` okunan mektubu açar (`&soz=2` ikinci sözüyle).
  * `an=iz-<bölge>` Sehra'nın siluetinin karşısına koyar (`&aci=`, `&uzak=`), `an=cicek` finalden sonraki krateri gösterir.
  * `an=kiyi` Çekilen Deniz'in sekiz adımını dörder saniyeyle sırayla gösterir (`&ilk=<0..7>` ilk adım).
@@ -48,7 +48,7 @@ for (const [id, v] of Object.entries(REGION_VIEWS)) { const [dx, dz] = shiftOf(i
 /** `an=koruyucu-<ad>`: hikâyenin hangi adımı, kaç metreden ve hangi açıdan. */
 const GUARDIAN_VIEWS: Record<string, { step: string; away: number; angle: number; /** Bir aşamayı bitiren vuruş sayısı. */ blows?: number }> = {
   nobetci: { step: 'sentinel.1', away: 24, angle: 0, blows: 2 },
-  turna: { step: 'wind.4', away: 16, angle: 0 },
+  turna: { step: 'wind.6', away: 16, angle: 0 },
   geyik: { step: 'frost.4', away: 26, angle: -0.6 },
   kok: { step: 'root.4', away: 22, angle: 0.6 },
   firtina: { step: 'heart.2', away: 40, angle: 0.5 },
@@ -116,6 +116,8 @@ const lab: Lab = {
         passing?.();
         pass(need);
       }
+      for (let n = Number(query.get('say') ?? 0); n > 0; n--) pass(flow.journey.needs[0]!);
+      flow.thaw.reset();
       flow.journey.talks.length = 0; flow.cove.settle();
       (flow as unknown as { gear: { settle(): void } }).gear.settle(); // atlanan ödüller törensiz verilir
     };

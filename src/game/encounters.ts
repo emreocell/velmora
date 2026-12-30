@@ -10,10 +10,11 @@ import { anchorsOf, flatDistance, safePlaces, standOn, type Place, type Places }
 import { GuardianFoe } from './guardian';
 import { Returns } from './returns';
 import { StandInFoe } from './standin/foes';
+import { ICE_FISH, type Thaw } from './thaw';
 import { ARENA, WILD } from './tuning';
 import type { Power } from './wild';
 
-export interface EncounterHost { ctx: GameContext; places: Places; journey: Journey; player: Player; spawner: Spawner; /** Savaş sürüyor. */ fighting(): boolean; /** Adımın geçtiği yer. */ whereIs(need: Need): { x: number; z: number } | null; /** Oyuncunun geldiği yere göre yaban seçkininin gücü. */ power(region: RegionId): Power }
+export interface EncounterHost { ctx: GameContext; places: Places; journey: Journey; player: Player; spawner: Spawner; /** Balıkların içinden çıktığı buzlar. */ thaw: Thaw; /** Savaş sürüyor. */ fighting(): boolean; /** Adımın geçtiği yer. */ whereIs(need: Need): { x: number; z: number } | null; /** Oyuncunun geldiği yere göre yaban seçkininin gücü. */ power(region: RegionId): Power }
 interface Order { kind: string; region: RegionId; left: number }
 interface Pack { cell: number; foes: Foe[]; elite: Foe }
 
@@ -127,6 +128,7 @@ export class Encounters {
     if (!awake) return;
     for (const { kind, region, left } of orders) {
       if (guardianName(kind) && !this.returns.yields()) continue;
+      if (kind === ICE_FISH && !this.host.thaw.spent) { for (const place of this.host.thaw.hatch()) this.story.push(this.birth(kind, place)); continue; }
       const spots = anchorsOf(this.host.places, region, kind);
       for (let n = this.story.filter((f) => f.kind === kind && f.alive).length; n < left; n++) {
         const free = spots.find(({ place }) => !this.story.some((f) => f.kind === kind && f.alive && flatDistance(f.position, place) < 3)) ?? spots[n % Math.max(1, spots.length)];

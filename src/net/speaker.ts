@@ -49,9 +49,11 @@ export abstract class Speaker<Out extends { k: string }, In extends { k: string 
     link.listen({ message: (text) => { if (this.link === link) this.hear(text); }, close: () => { if (this.link !== link) return; this.link = null; this.inRoom = false; this.dropped(); } });
     this.send(this.knock(code, name, code === this.code ? this.key : ''));
   }
+  /** Vedalaşır; odayı `leave` unutur. */
+  bye(): void { this.send({ k: 'bye' } as Out); }
   /** Vedalaşır ve odayı unutur; donanım kalır. */
   leave(): void {
-    const { link } = this; if (link) { this.send({ k: 'bye' } as Out); this.link = null; link.close(); }
+    const { link } = this; if (link) { this.bye(); this.link = null; link.close(); }
     this.inRoom = false; this.code = this.key = ''; this.shots = 0; this.forget();
   }
   update(now: number, dt: number): void {

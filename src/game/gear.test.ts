@@ -85,7 +85,7 @@ describe('donanım', ROOM, () => {
   });
 
   it('tören sırasında kapanan oyun ödülü yitirmez', async () => {
-    const save = saved(upTo('wind', 4)), s = await open(save), { flow, game, player } = s;
+    const save = saved(upTo('wind', 6)), s = await open(save), { flow, game, player } = s;
     expect(flow.view.gear!.robes).toBe(2);
     game.ctx.events.emit('combat:death', { target: { kind: 'cliff-crane', position: player.position } as never });
     play(s, () => flow.scene instanceof Award); flow.store(); s.game.dispose();
@@ -157,7 +157,7 @@ describe('kıyafetler', ROOM, () => {
   });
   const EARN: [Outfit, QuestId, number, (g: Awaited<ReturnType<typeof open>>) => void][] = [
     ['gezgin', 'drawing', 1, ({ game }) => game.ctx.events.emit('story:talk', { npc: 'emeris' })],
-    ['gokcizer', 'wind', 4, ({ game, player }) => game.ctx.events.emit('combat:death', { target: { kind: 'cliff-crane', position: player.position } as never })],
+    ['gokcizer', 'wind', 6, ({ game, player }) => game.ctx.events.emit('combat:death', { target: { kind: 'cliff-crane', position: player.position } as never })],
     ['pelerinli', 'heart', 0, ({ game }) => game.ctx.events.emit('region:enter', { region: 'ashcrown' })],
   ];
   it.each(EARN)('%s kazanılınca törende kendiliğinden giyilir', async (outfit, quest, step, earn) => {

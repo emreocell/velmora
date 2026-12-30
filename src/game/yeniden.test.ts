@@ -136,7 +136,7 @@ describe('yeniden doğuş', () => {
     rest(s, 0.1); returns.ledger.tick(AGAIN.wait);
     expect(returns.retired(CROWN)).toBe(false);
     expect(returns.retired(CRANE)).toBe(true);
-    const t = await open(memory().save()); tell(t, 'wind.4'); go(t, CRANE); rest(t, 2);
+    const t = await open(memory().save()); tell(t, 'wind.6'); go(t, CRANE); rest(t, 2);
     expect([t.flow.encounters.guardian?.memory, t.flow.encounters.returns.foe]).toEqual([false, null]);
   });
   it('doğuş yerindeki oyuncu itilmez, koruyucu yana doğar; konuşma sürerken mühür bekler', async () => {
@@ -182,7 +182,7 @@ it('giden koruyucu ekran kartından bütün geometrisini, dokusunu ve malzemesin
 
 it('üst üste üç yenilgiden sonra koruyucu sessizce yumuşar, yatışınca unutur', async () => {
   const s = await open(memory().save()), { flow, player } = s;
-  tell(s, 'wind.4');
+  tell(s, 'wind.6');
   const { x, z } = flow.places.anchor('windteeth', CRANE)!, power = (): number => (flow.encounters.guardian!.foe as unknown as { model: { might: number } }).model.might;
   const meet = (): void => { player.spawn(x, z + 14, 0); for (let i = 0; i < 20 && !flow.encounters.guardian; i++) { flow.journey.talks.length = 0; rest(s, 0.5); } };
   const felt: number[] = [];

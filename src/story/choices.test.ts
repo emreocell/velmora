@@ -9,7 +9,8 @@ import type { ChoiceId, Cue, QuestId, StoryState } from './types';
 const stepsOf = (id: QuestId): number => QUESTS.find((q) => q.id === id)!.steps.length;
 const BEFORE: QuestId[] = ['herbs', 'spark', 'sentinel', 'drawing', 'wind', 'root', 'frost'];
 /** Verilen görevler bitmiş, bir görev yarıda. */
-const at = (done: QuestId[], more: Partial<StoryState> = {}): StoryState => ({ ...initialState(), ...more, step: { ...Object.fromEntries(done.map((id) => [id, stepsOf(id)])), ...more.step } });
+const flagsOf = (done: QuestId[]): StoryState['flags'] => done.flatMap((id) => QUESTS.find((q) => q.id === id)!.steps.flatMap(({ when }) => (when.on === 'flag' ? [when.flag] : [])));
+const at = (done: QuestId[], more: Partial<StoryState> = {}): StoryState => ({ ...initialState(), flags: flagsOf(done), ...more, step: { ...Object.fromEntries(done.map((id) => [id, stepsOf(id)])), ...more.step } });
 const said = (cues: Cue[]): string[] => cues.flatMap((c) => (c.type === 'dialogue' || c.type === 'murmur' || c.type === 'choice' ? [c.id] : []));
 const choose = (s: StoryState, choice: ChoiceId, option: string) => advance(s, { on: 'choose', choice, option });
 
@@ -72,6 +73,12 @@ describe('eski kayıt', () => {
     for (const q of QUESTS) expect(isDone(s, q.id), q.id).toBe(true);
     expect(REWARDS.every((r) => isEarned(s, r))).toBe(true);
     expect(activeQuests(s)).toEqual([]);
+  });
+
+  it.each([[2, 2], [3, 3], [4, 4], [5, 7]])('rüzgâr görevinin eski %i. adımı bugünkü %i. adımdır', (old, now) => {
+    const s = migrated(at(BEFORE.slice(0, 4), { step: { wind: old }, flags: old === 5 ? ['line.wind'] : [] }));
+    expect([s.step.wind, isDone(s, 'wind')]).toEqual([now, old === 5]);
+    expect(migrated(s)).toEqual(s);
   });
 
   it.each([1, 2, 3, 4, 5, 6])('yarıda kalmış son görev (%i. adım) aynı hedefte sürer', (old) => {

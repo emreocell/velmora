@@ -4,6 +4,7 @@ import { CHALK, Sheet, h, pen } from '../../ui/ink';
 import { SIGNS, glyph } from '../../ui/glyphs';
 import type { Drawing } from '../../ui/ink';
 import type { Bout } from '../bout';
+import type { Meetup } from '../meet';
 import type { Gear } from '../protocol';
 import type { Session } from '../session';
 import type { Terms } from '../terms';
@@ -11,18 +12,20 @@ import type { Terms } from '../terms';
 export interface Profile { name: string; gear: Gear; /** Açtığım odaların kuralları. */ terms: Terms }
 export interface Front {
   readonly session: Session;
+  /** Rakip bul, açık odalar, turnuva. */ readonly meet: Meetup;
   /** Oyun kurulana dek boş. */ readonly bout: Bout | null;
   readonly profile: Profile;
-  /** Arkadaşın bağlantısıyla gelen kod. */ readonly invited: string;
-  /** Kodun bağlantısı. */ link(code: string): string;
+  /** Arkadaşın bağlantısıyla gelen kod. */ readonly invited: string; /** Bağlantıyla çağrılan turnuvanın kodu. */ readonly summoned: string;
+  /** Odanın ve turnuvanın bağlantısı. */ link(code: string): string; cupLink(code: string): string;
   /** Ad ya da donanım değişti: saklanır, giyilir. */ keep(): void;
   /** Odayı kuran kural değiştirdi: saklanır, sunucuya gider. */ rule(terms: Terms): void;
   /** Hazırlığın yazısı soldan ekranın bu payını kaplar; kahramanlar gerisinde durur. */ clear(text: number): void;
+  /** Ağaç açık: bakış göğe kalkar. */ sky(on: boolean): void;
   /** Hikâyenin ana ekranına döner. */ home(): void;
 }
 
 /** Düellonun kendi ekranları; ortak `Screen` türüne eklenmeden onun yerine geçer. */
-export const DUEL = { entry: 'duel' as Screen, room: 'duel-room' as Screen, end: 'duel-end' as Screen };
+export const DUEL = { entry: 'duel' as Screen, room: 'duel-room' as Screen, end: 'duel-end' as Screen, vow: 'duel-vow' as Screen, find: 'duel-find' as Screen, rooms: 'duel-rooms' as Screen, cups: 'duel-cups' as Screen, cup: 'duel-cup' as Screen };
 
 const SIGN = 34;
 export const GOLD = '#FFD45C';

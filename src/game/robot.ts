@@ -11,6 +11,8 @@ import type { Foe, GameFlow } from '.';
 import { targetOf, type Need } from './journey';
 import { Lamp } from './lamp';
 import { flatDistance } from './places';
+import { ICE_FISH } from './thaw';
+import type { Spot as Thing } from './things';
 import { Draw } from './scenes';
 import { ELEMENTS } from './spellbook';
 
@@ -107,12 +109,13 @@ export class Robot {
     const { flow } = this, need = this.choose(), { position, motion } = flow.player;
     const threat = flow.encounters.foes.filter((f) => f.alive).sort((a, b) => a.position.distanceTo(position) - b.position.distanceTo(position))[0];
     if (!need) return;
-    const wanted = need.when.on === 'defeat' ? need.when.target : need.when.on === 'flag' && need.when.flag === 'sentinel.wrists' ? 'stone-sentinel' : null, foe = wanted ? flow.encounters.nearest(wanted) : null;
+    const wanted = need.when.on === 'defeat' ? need.when.target : need.when.on === 'flag' && need.when.flag === 'sentinel.wrists' ? 'stone-sentinel' : null, foe: (Combatant & Partial<Foe>) | null = wanted ? flow.encounters.nearest(wanted) ?? (wanted === ICE_FISH ? flow.thaw.nearest(position) : null) : null;
     if (foe && flatDistance(foe.position, position) < FLY_FROM) {
-      if (foe.weakPoints?.length === 0) this.open(foe, dt); else this.fight(foe, dt);
+      if (foe.weakPoints?.length === 0) this.open(foe as Foe, dt); else this.fight(foe, dt);
       return;
     }
     if (threat && motion.mode !== 'ride' && threat.position.distanceTo(position) < AFRAID && flow.journey.has('unlock.spells')) { this.fight(threat, dt); return; }
+    if (need.when.on === 'flag' && need.when.flag === 'windteeth.chimed' && flatDistance(flow.bells.top, position) < FLY_FROM) { this.ring(flow.bells.next, 1.4, dt); return; }
     const at = flow.whereIs(need);
     if (!at) return;
     if (need.when.on === 'region' || wanted) { this.travel(at, 4, dt); return; }
@@ -151,6 +154,10 @@ export class Robot {
   }
   private soar(at: Spot, d: number, yaw: number, deck: boolean, dt: number): void {
     const { player } = this.flow, { position: p } = player;
+    // Hedefin dibinde sütuna ya da köke dayanan geri çekilip öbür yandan iner.
+    if (this.detour > 0) { this.detour -= dt; this.face(yaw + this.away, 0.3, dt); this.held.add('forward'); return; }
+    this.pinned = player.motion.vel.length() < 1 ? this.pinned + dt : 0;
+    if (this.pinned > DETOUR.after) { this.pinned = 0; this.detour = DETOUR.seconds; this.away = -this.away; }
     // Güverteye üstünden inilir.
     if (deck && d < FLY_FROM && (d > OVER_DECK || p.y < at.y!)) {
       const rise = at.y! + ABOVE_DECK - p.y;
@@ -198,6 +205,11 @@ export class Robot {
     // Ağaca dayanan önce alanın ortasına döner.
     this.stuck = clamp(this.stuck + (motion.vel.length() < 2 ? dt : -dt / 2), 0, STUCK * 2);
     if (this.stuck > STUCK) this.face(Math.atan2(p.x - at.x, p.z - at.z), 0.3, dt * 3);
+  }
+  /** Yerdeki çizgilerden sıradaki çanı okur, yanına gidip çalar. */
+  private ring(bell: Thing, stop: number, dt: number): void {
+    const { things: { focus }, player } = this.flow;
+    if (focus === bell && player.motion.mode !== 'ride') this.tap('interact'); else this.travel(bell.position, stop, dt);
   }
   private dodge(): void { if (Math.sin(this.clock * 0.7) > 0) this.held.add('left'); else this.held.add('right'); }
 

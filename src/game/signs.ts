@@ -7,6 +7,7 @@ import { guardianName, type Foe } from './foe';
 import type { Journey } from './journey';
 import type { People } from './people';
 import { flatDistance } from './places';
+import { ICE_FISH, type Thaw } from './thaw';
 import type { Things } from './things';
 import { PEOPLE } from './tuning';
 
@@ -20,13 +21,13 @@ const MOST = 16;
 /** Ekrandaki yıldız bundan yakında söner, yerini dünyadaki işaret alır, m. */
 export const HANDOVER = { near: 13, far: 19 };
 /** Kovulacak düşmanın ve vurulacak yerin işareti bu kadar uzaktan görünür, m. */
-const FOE_SEEN = 130, HALF = 0.5;
+const FOE_SEEN = 130, HALF = 0.5, OVER_ICE = 0.9;
 /** Duvar ya da tepe ardındaki düşmanın işareti içi boş, küçük ve soluktur; gölgelendiricide `VEILED` türüdür. */
 const VEILED = 1.25, VEILED_SIZE = 0.85, VEILED_ALPHA = 0.7;
 /** Görüş düşman başına bu aralıkla sınanır, sn; gövdenin bu yüksekliğine bakılır, ışının son payı sayılmaz, m. */
 const LOOK_EVERY = 0.25, CHEST = 0.7, SHORT = 0.5;
 
-export interface SignHost { ctx: GameContext; journey: Journey; people: People; encounters: Encounters; bells: Bells; things: Things }
+export interface SignHost { ctx: GameContext; journey: Journey; people: People; encounters: Encounters; bells: Bells; things: Things; thaw: Thaw; /** Bu adımda ipucu veriliyor. */ shows(step: string): boolean }
 export interface Sign { kind: SignKind; x: number; y: number; z: number; alpha: number; /** Görüş kesik. */ veiled: boolean }
 
 const fade = (d: number, near: number, far: number): number => Math.min(1, Math.max(0, (far - d) / (far - near)));
@@ -85,6 +86,8 @@ export class Signs {
         this.put('foe', f.position, fade(flatDistance(f.position, player), FOE_SEEN * HALF, FOE_SEEN) * (veiled ? VEILED_ALPHA : 1), f.height, veiled);
       }
     }
+    if (journey.waiting('defeat', ICE_FISH)) for (const { position, height } of this.host.thaw.closed()) this.put('strike', position, fade(flatDistance(position, player), FOE_SEEN * HALF, FOE_SEEN), height + OVER_ICE);
+    if (this.host.shows('windteeth.chimed')) this.put('bell', bells.next.position, 1);
     for (const s of things.left) if (s.kind === 'match') this.put('sky', s.position, fade(flatDistance(s.position, player), HANDOVER.near, HANDOVER.far));
   }
   /** Kamerayla düşmanın göğsü arasında duvar ya da tepe var mı. */

@@ -166,8 +166,8 @@ export function lastWord(s: StoryState): Line | null {
 export function objective(s: StoryState): Objective {
   const active = activeQuests(s), q = current(s, active);
   if (q) {
-    const step = stepOf(s, q)!;
-    return { quest: q.id, title: q.title, goal: step.goal, have: s.count[q.id] ?? 0, need: need(step.when) };
+    const step = stepOf(s, q)!, have = s.count[q.id] ?? 0, count = need(step.when);
+    return { quest: q.id, title: q.title, goal: step.last && have === count - 1 ? step.last : step.goal, have, need: count };
   }
   if (!active.length) return { quest: null, title: FREE_TITLE, goal: FREE_GOAL, have: 0, need: 1 };
   const places = (lang: 'tr' | 'en'): string => CHOOSE_GOAL[lang].replace('{places}', active.map((a) => REGION_NAMES[a.region][lang]).join(' · '));

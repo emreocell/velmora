@@ -29,7 +29,7 @@ export class Session extends Line<ClientMsg, ServerMsg> {
   readonly client = new DuelClient();
   /** `Bout.hooks` içine katılır. */
   readonly heard: DuelEvents = {
-    room: () => this.seated(), no: (why) => this.refused(why), lost: () => this.dropped(),
+    room: () => this.seated(), no: (why) => this.refused(why), lost: () => this.parted(),
     peer: r => { if (r.present && this.client.view.phase === 'pause') this.notice(); },
   };
   private room: LocalRoom | null = null;
@@ -46,6 +46,8 @@ export class Session extends Line<ClientMsg, ServerMsg> {
 
   open(name: string, terms: Terms = USUAL): void { this.leave(); this.client.propose(terms); this.ask('', name); }
   enter(code: string, name: string): void { this.leave(); this.ask(code, name); }
+  /** Yenilenen sayfa, sakladığı anahtarla maçtaki koltuğuna döner. */
+  resume(code: string, key: string, name: string): void { this.leave(); Object.assign(this.client, { code, key }); this.ask(code, name); }
   /** Sunucusuz: aynı kurallar, karşıda robot. */
   async spar(name: string, terms: Terms = USUAL): Promise<void> {
     this.leave(); this.client.propose(terms); const { w } = this, turn = this.turn, room = this.room = new LocalRoom(Math.floor(w.rng.next() * 1e6), HOME); this.waiting = true; this.askedAt = this.now();
@@ -59,6 +61,11 @@ export class Session extends Line<ClientMsg, ServerMsg> {
   override leave(): void { this.turn++; super.leave(); this.robot?.table.game.dispose(); this.robot = this.room = null; }
   override step(dt: number): void { if (this.room) this.spare(this.room, dt); else super.step(dt); }
 
+  /** Odayı açan vedalaşıp gittiyse oda bitmiştir: aranmaz, biten maçın sonucu ekranda kalır. */
+  private parted(): void {
+    const { client: { rival, view }, direct } = this; if (this.practice || !direct || this.hosting || !rival || rival.present) { this.dropped(); return; }
+    if (view.phase !== 'done') this.refused('closed');
+  }
   private spare(room: LocalRoom, dt: number): void {
     room.step(dt); const { robot, client } = this; if (!robot) return; const { rng } = room;
     if (!robot.seated && client.inRoom) { robot.seated = true; room.join(robot.client, client.code, ROBOT); }

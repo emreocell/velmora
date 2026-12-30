@@ -2,7 +2,7 @@
 import type { Localized } from '../../contracts';
 import { t } from '../../story/types';
 import type { Trouble } from '../session';
-import type { Terms } from '../terms';
+import { CHOICES, type Terms } from '../terms';
 
 export const WORDS = {
   duel: t('Düello', 'Duel'),
@@ -96,5 +96,8 @@ export const RULES: { [K in keyof Terms]: { label: Localized; said: readonly Sai
   life: { label: t('Can', 'Health'), said: [[t('Normal', 'Normal'), t('normal can', 'normal health')], [t('Bir buçuk kat', 'One and a half'), t('bir buçuk kat can', '1.5× health')], [t('İki kat', 'Double'), t('iki kat can', 'double health')]] },
   wins: { label: t('Raunt', 'Rounds'), said: [[t('Üçte iki', 'Best of three'), t('2 raunt', 'first to 2')], [t('Beşte üç', 'Best of five'), t('3 raunt', 'first to 3')], [t('Tek raunt', 'Single'), t('tek raunt', 'one round')]] },
 };
+const ROWS = Object.keys(CHOICES) as (keyof Terms)[];
+/** Kuralların tek satırlık özeti. */
+export const sumOf = (terms: Terms): Localized => { const said = ROWS.map((k) => RULES[k].said[(CHOICES[k] as readonly unknown[]).indexOf(terms[k])]![1]); return { tr: said.map((s) => s.tr).join(' · '), en: said.map((s) => s.en).join(' · ') }; };
 /** Silah satırının altındaki söz: maça neyle girildiği. `key` değiştirme tuşudur. */
 export const opening = (first: Localized, key: string): Localized => ({ tr: `Maça bununla başlarsın: ${first.tr}. ${key} ile değiştirirsin.`, en: `You start with this: ${first.en}. ${key} switches weapons.` });

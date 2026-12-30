@@ -6,11 +6,14 @@ import { MAX_FRAME } from '../core/loop';
 import { createRng } from '../core/rng';
 import { SocketLink } from '../net/socket';
 import type { HeroFigure } from '../player/hero/body';
+import { SalonClient, type Socket } from '../salon/client';
 import type { Screen } from '../ui';
 import { prepareGlyphs } from '../ui/glyphs';
 import type { ArenaStage } from './arena';
 import type { Bout } from './bout';
 import { Board } from './board';
+import { Meetup } from './meet';
+import type { Seat } from './meet/tour';
 import { openBlind, openSeen } from './open';
 import { cleanCode, cleanName, readGear } from './protocol';
 import { Session, type Wiring } from './session';
@@ -18,13 +21,15 @@ import { Showcase } from './showcase';
 import { readTerms, type Terms } from './terms';
 import { DuelUi } from './ui';
 import { DUEL, type Front, type Profile } from './ui/front';
+import { SALON } from './ui/salonText';
+import { WORDS } from './ui/text';
 
 /** Labın değiştirdikleri: sahte hat, betikli saat, kayıt. */
-export interface DuelOptions extends BoothOptions { wiring?: Partial<Wiring> }
+export interface DuelOptions extends BoothOptions { wiring?: Partial<Wiring>; /** Salonun hattı; verilmezse sitenin kendi salonu. */ hall?: (url: string) => Socket }
 
 /** Sekme arkadayken hattın nabzı, ms. Rakip beklerken oda düşmesin diye. */
 const HIDDEN_BEAT = 250;
-const PARAM = 'duello';
+const PARAM = 'duello', CUP = 'turnuva', TAB = 'salon';
 
 export class DuelApp extends Booth implements Front {
   stage!: ArenaStage;
@@ -33,10 +38,12 @@ export class DuelApp extends Booth implements Front {
   readonly session: Session;
   readonly profile: Profile;
   readonly invited = cleanCode(new URLSearchParams(location.search).get(PARAM) ?? '');
+  readonly summoned = cleanCode(new URLSearchParams(location.search).get(CUP) ?? '');
+  readonly meet: Meetup;
   private readonly board: Board;
   private showcase!: Showcase;
   private mine!: HeroFigure;
-  private hidden = 0;
+  private hidden = 0; /** Kapanışta üzerimde birincinin kılığı var. */ private dressed = false; private gazing = false;
 
   private constructor(o: DuelOptions, server: string) {
     super(o, PARAM); const { kept, model } = this, was = kept.read<Partial<Profile>>('kisi');
@@ -47,6 +54,7 @@ export class DuelApp extends Booth implements Front {
       rng: createRng(o.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]!), ...o.wiring,
     });
     this.session.client.gear = this.profile.gear; this.board = new Board(model, this.session.client);
+    this.meet = this.gather(o);
   }
 
   /** Giriş ekranı oyun kurulurken açılır; `loading` o an çağrılır. */
@@ -68,39 +76,64 @@ export class DuelApp extends Booth implements Front {
     document.addEventListener('visibilitychange', () => this.hide(document.hidden), { signal });
     if (session.direct) (await import('../net/way')).warm();
     this.obey(settings); this.enter(model.screen); model.loading = 1;
+    this.meet.salon.connect(); if (this.summoned) this.meet.summon(this.summoned);
   }
 
   // --- kare ---
 
   advance(elapsed: number): void {
-    const { game, model, session, ui } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); this.devices?.poll(real);
+    const { game, model, session, ui } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); this.devices?.poll(real); this.meet.step();
     // Robot, menü açıkken bekler; gerçek rakibe karşı zaman durmaz.
     if (session.practice && !this.bout!.meeting && (model.screen === 'pause' || model.screen === 'settings')) { game.input.endFrame(); this.audio.update(real); ui.update(real); return; }
     session.step(real); this.frame(); game.advance(real); this.fly(real); this.board.sync(this.bout!); ui.update(real);
   }
-  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.game.dispose(); }
+  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.meet.salon.close(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.game.dispose(); }
 
   // --- ekranların istediği ---
 
   keep(): void {
-    const { bout, kept, profile, session: { client } } = this; kept.write('kisi', profile); kept.flush();
+    const { bout, kept, profile, session: { client } } = this; this.meet.salon.rename(this.called()); kept.write('kisi', profile); kept.flush();
     const fresh = client.gear.outfit !== profile.gear.outfit; client.wear(profile.gear, false); if (bout?.meeting) bout.wear(profile.gear, !fresh);
   }
   rule(terms: Terms): void { const { kept, profile, session } = this; profile.terms = terms; kept.write('kisi', profile); kept.flush(); session.propose(terms); }
   clear(text: number): void { this.showcase.text = text; }
+  sky(on: boolean): void { this.gazing = on; }
   protected get trip(): number { const { client, practice } = this.session; return practice || !client.inRoom ? 0 : client.trip; }
+  cupLink(code: string): string { return `${location.origin}${location.pathname}?${PARAM}&${CUP}=${code}`; }
   protected quit(): void { this.session.leave(); }
   protected calm(k: number): void { this.showcase.calm = k; }
   protected enter(to: Screen): void { this.audio.setTitle(to === DUEL.entry); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
+  /** Ad boşsa herkese verilen ad. */
+  private called(): string { return this.profile.name || this.ui?.text(WORDS.someone) || WORDS.someone[this.model.settings.lang]; }
+  private readonly title = document.title;
+  private gather(o: DuelOptions): Meetup {
+    const { kept, session } = this, tab = this.unpack(), clock = o.wiring?.clock ?? ((): number => performance.now() / 1000);
+    const meet = new Meetup({
+      salon: new SalonClient({ name: this.called(), ...(tab && { key: tab.key }), ...(o.hall && { dial: o.hall, url: '' }) }), session, clock, name: () => this.called(),
+      ring: () => { this.audio.play('ui_quest'); if (document.hidden) document.title = `● ${SALON.foundOne[this.model.settings.lang]}`; },
+      vowed: () => kept.read<boolean>('yabanci') === true, vow: () => { kept.write('yabanci', true); kept.flush(); },
+    });
+    meet.tour.seat = tab?.seat ?? null; return meet;
+  }
+  /** Turnuvadaki yer sekmeyle yaşar. Yalnız sayfa giderken yazılır: çoğaltılan sekme aynı yere oturmaz. */
+  override store(): void { super.store(); const { meet } = this; if (!meet.salon.view.cup || meet.salon.view.cup.phase === 'done') return; try { sessionStorage.setItem(TAB, JSON.stringify({ key: meet.salon.key, seat: meet.pack() })); } catch { /* gizli sekme */ } }
+  private unpack(): { key: string; seat: Seat | null } | null {
+    try { const was = JSON.parse(sessionStorage.getItem(TAB) ?? 'null') as { key?: unknown; seat?: Seat | null } | null; sessionStorage.removeItem(TAB); return typeof was?.key === 'string' ? { key: was.key, seat: was.seat ?? null } : null; } catch { return null; }
+  }
   /** Kadraj ve yüz, maçın evresine uyar. */
   private frame(): void {
-    const { model, showcase, mine, session: { client: { view, seat } } } = this, meeting = this.bout!.meeting, over = view.phase === 'done' && !meeting;
-    showcase.show(meeting ? 'meet' : view.phase === 'rest' ? 'rest' : over && model.screen === DUEL.end ? 'end' : 'fight');
-    mine.mood(meeting || (over && view.winner === seat) ? 'smile' : over ? 'calm' : 'determined', false);
+    const { model, showcase, mine, session: { client: { view, seat } } } = this, meeting = this.bout!.meeting, closing = this.closing(), sky = showcase.sky = this.gazing && model.screen === DUEL.cup, over = view.phase === 'done' && !meeting;
+    showcase.show(closing && !sky ? 'end' : meeting ? 'meet' : view.phase === 'rest' ? 'rest' : over && model.screen === DUEL.end ? 'end' : 'fight');
+    mine.mood(closing || meeting || (over && view.winner === seat) ? 'smile' : over ? 'calm' : 'determined', false);
+  }
+  /** Turnuva bitti: dört ekranda da birinci durur. Hiç karşılaşmadığımın kılığını bilmem; o zaman kendi kılığım kalır. */
+  private closing(): boolean {
+    const { bout, meet, meet: { salon: { view: { cup } }, tour }, session: { client }, profile } = this, on = meet.page === 'cup' && cup?.phase === 'done' && client.code === ''; if (on === this.dressed) return on;
+    this.dressed = on; const best = on ? cup!.ranking![0]! : -1; bout!.wear((best === cup?.you ? null : tour.looks[best]) ?? profile.gear); return on;
   }
   /** Kare döngüsü arkada durur; çevrimiçi oda yavaş bir nabızla açık kalır. */
   private hide(hidden: boolean): void {
-    clearInterval(this.hidden); if (!hidden) return; const { session } = this;
-    this.hidden = window.setInterval(() => { if (session.practice || !session.client.code) return; session.step(0); session.client.update(session.now(), HIDDEN_BEAT / 1000); }, HIDDEN_BEAT);
+    clearInterval(this.hidden); if (!hidden) { document.title = this.title; this.unpack(); return; } const { session } = this;
+    this.hidden = window.setInterval(() => { this.meet.step(); if (session.practice || !session.client.code) return; session.step(0); session.client.update(session.now(), HIDDEN_BEAT / 1000); }, HIDDEN_BEAT);
   }
 }

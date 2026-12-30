@@ -46,7 +46,7 @@ export interface GameView {
   /** Nişan alınıyor; büyüler öğrenildi mi. */ aiming?: boolean; armed?: boolean;
   /** Kilitlenen düşmanın ekrandaki yeri, -1..1. */ lock?: { x: number; y: number } | null;
   /** Asa elde mi, üstünde mi; dokunmatik düğmeleri buna göre değişir. */ canFly?: boolean; flying?: boolean;
-  /** Şu an gösterilecek tuş dersi. */ lesson?: Lesson | null;
+  /** Şu an gösterilecek tuş dersi. */ lesson?: Lesson | null; /** Adımda takılana ipucu. */ hint?: Localized | null;
   /** Basılı tutmanın yavaşlaması, 0..1. */ focus?: number;
   /** Elementlerin basamakları ve basamak anı. */ mastery?: MasteryView;
   /** Atın ve uçuşun basamakları; atı çağıran kapı ve ipucu. */ strides?: StrideView; steed?: SteedCue;

@@ -37,7 +37,7 @@ export class Cue implements Panel {
     const { model } = this.shell, free = model.screen === 'play' && !model.quiet && !model.award?.live && !(model.talk && !model.talk.murmur);
     // Yürüme dersi iç sesle birlikte durur, öteki dersler sözü bekler. Dokunmatikte ders üstte durur, başlığa yer verir.
     const lesson = (model.talk && model.lesson !== 'move') || model.award || (this.touch && this.shell.titling) ? null : model.lesson;
-    const want = !free ? null : model.scene?.kind ?? model.prompt ?? lesson ?? (model.talk || model.award ? null : model.steed?.hint ?? null);
+    const want = !free ? null : model.scene?.kind ?? model.prompt ?? lesson ?? (model.talk || model.award ? null : model.hint) ?? (model.talk || model.award ? null : model.steed?.hint ?? null);
     if (want !== this.shown && this.box.p === 0) { this.shown = want; if (want) this.compose(want); }
     this.box.shown = want !== null && want === this.shown;
     this.el.classList.toggle('over', this.shell.murmuring);
@@ -46,9 +46,9 @@ export class Cue implements Panel {
   }
 
   private compose(want: object | string): void {
-    const { shell: { model, text }, touch } = this, scene = model.scene?.kind, { prompt } = model, lesson = !scene && want !== prompt ? HINTS[want as Hint] : null, size = scene ? RING_SCENE : RING;
+    const { shell: { model, text }, touch } = this, scene = model.scene?.kind, { prompt } = model, tip = want === model.hint ? model.hint : null, lesson = !scene && want !== prompt ? tip ?? HINTS[want as Hint][touch ? 1 : 0] : null, size = scene ? RING_SCENE : RING;
     this.el.classList.toggle('scene', !!scene); this.el.classList.toggle('hint', !!lesson);
-    if (lesson) writeKeys(this.words, text(lesson[touch ? 1 : 0]), model);
+    if (lesson) writeKeys(this.words, text(lesson), model);
     else this.words.textContent = scene ? text(CUES[scene][touch ? 1 : 0]) : prompt ? text(prompt.text) + (prompt.name ? ` · ${prompt.name}` : '') : '';
     const key = scene || lesson || touch ? '' : keyName('interact', model.settings.lang), over = Math.max(0, this.widthOf(key) - ROOM);
     this.sheet.fit(size + over, size); this.drawn = -1;

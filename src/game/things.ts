@@ -8,7 +8,7 @@ import { anchorsOf, standOn, type Places } from './places';
 import { PEOPLE, TOUCH } from './tuning';
 
 export type SpotKind = 'talk' | 'take' | 'read' | 'view' | 'match' | 'ring';
-export interface Spot { kind: SpotKind; /** Olaya yazılan ad: kişi, eşya ya da keşif. */ id: string; /** Tekil durak adı. */ key: string; position: Vector3; look?: readonly [number, number] }
+export interface Spot { kind: SpotKind; /** Olaya yazılan ad: kişi, eşya ya da keşif. */ id: string; /** Tekil durak adı. */ key: string; position: Vector3; look?: readonly [number, number]; /** Kaçan son sayfa: yerini ve gövdesini `chase.ts` verir. */ loose?: boolean }
 /** Eşya ve keşfin görünüşü. `found` ise sönük durur. */
 export interface Prop { readonly object: Object3D; update(time: number, found: boolean): void; dispose(): void }
 export type PropMaker = (spot: Spot, ctx: GameContext) => Prop | null;
@@ -16,7 +16,7 @@ export type PropMaker = (spot: Spot, ctx: GameContext) => Prop | null;
 export const PROMPTS: Record<SpotKind, Localized> = {
   talk: t('Konuş', 'Talk'), take: t('Topla', 'Pick up'), read: t('İncele', 'Read'), view: t('Seyret', 'Take in the view'), match: t('Çizimi göğe tut', 'Hold up the sketch'), ring: t('Çanı çal', 'Ring the bell'),
 };
-const /** Rüzgârda dönen, değince alınan tek eşya. */ DRIFTS = 'half-drawing', CHEST = 1, /** Görev eşyasının ışığı bu kadar uzaktan görünür, m. */ QUEST_SHOWN = 420;
+const /** Rüzgârda dönen, değince alınan tek eşya. */ DRIFTS = 'half-drawing', /** Sonuncusu kaçan. */ FLEES = 'root-page', CHEST = 1, /** Görev eşyasının ışığı bu kadar uzaktan görünür, m. */ QUEST_SHOWN = 420;
 const look = new Vector3(), to = new Vector3();
 
 interface Thing { spot: Spot; prop: Prop | null; floats: boolean; base: number }
@@ -88,7 +88,7 @@ export class Things {
       }
       if (when.on !== 'collect') return [];
       return anchorsOf(places, quest.region, when.item).filter(({ id }) => !this.taken.includes(id)).slice(0, count - have)
-        .map(({ id, place }) => this.thing({ kind: 'take', id: when.item, key: id, position: standOn(ctx, place, new Vector3()) }, when.item === DRIFTS));
+        .map(({ id, place }) => this.thing({ kind: 'take', id: when.item, key: id, position: standOn(ctx, place, new Vector3()), loose: when.item === FLEES && count - have === 1 }, when.item === DRIFTS));
     });
   }
   private thing(spot: Spot, floats: boolean): Thing {

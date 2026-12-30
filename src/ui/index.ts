@@ -107,7 +107,7 @@ export interface UiModel {
   talk: Talk | null;
   /** E'nin şu an yapacağı iş; `name` kişinin adıdır. */ prompt: { kind: 'talk' | 'take' | 'read' | 'view' | 'match' | 'ring'; text: Localized; name: string | null } | null;
   /** Süren sahne ve ilerlemesi 0..1. */ scene: { kind: 'tear' | 'match' | 'draw' | 'lamp'; progress: number } | null;
-  /** Asa elde mi, üstünde mi; gösterilecek tuş dersi. */ canFly: boolean; flying: boolean; lesson: Lesson | null;
+  /** Asa elde mi, üstünde mi; gösterilecek tuş dersi. */ canFly: boolean; flying: boolean; lesson: Lesson | null; /** Adımda takılana ipucu. */ hint?: Localized | null;
   /** Kamera açılıştan süzülürken gösterge bekler. */ quiet: boolean;
   finale: Finale | null;
   /** Silah kademeleri, kuşanılanlar ve süren ödül töreni. */ gear?: GearState; award: AwardView | null;

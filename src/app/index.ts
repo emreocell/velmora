@@ -145,7 +145,7 @@ export class App {
     if (ctx.quality === 'ultra') await breath();
     this.world = world;
     game.provide('terrain', world.terrain);
-    game.nature = withUpdraft(() => this.flow.bells.awake);
+    game.nature = withUpdraft(() => this.flow.bells.rising);
     game.walls = (centre, reach) => world.homes.walls(centre, reach);
     game.scan = (centre, reach) => world.homes.scan(centre, reach);
     const sky = ctx.scene.children.slice();

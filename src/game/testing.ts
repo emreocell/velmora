@@ -84,7 +84,7 @@ export async function open(save: Save, order: LineId[] = ORDERS[0]!, picks?: Req
   const player: Player = new Player(game), nothing = () => ({ object: new Object3D(), update() {}, dispose() {} });
   const guard = await keepers(game.ctx), cove = await coveHere();
   const flow: GameFlow = new GameFlow(game, player, { body: nothing, prop: nothing, cove, spawner: { spawn: (_, { kind, at, yaw, calmed = false, tier }) => guard[kind]?.wake(kind, at, yaw, calmed, tier) ?? null } });
-  game.nature = withUpdraft(() => flow.bells.awake);
+  game.nature = withUpdraft(() => flow.bells.rising);
   await game.systems.add(flow);
   await game.systems.add(player);
   player.wear(bareBody(() => player));

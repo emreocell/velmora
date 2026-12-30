@@ -121,7 +121,7 @@ export class Nav {
       if (step === 'right' || (step !== 'left' && wing(at))) return;
     }
     if (step === 'left' || step === 'right') {
-      if (at instanceof HTMLInputElement) { if (side > 0) at.stepUp(); else at.stepDown(); at.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      if (at instanceof HTMLInputElement && at.type === 'range') { if (side > 0) at.stepUp(); else at.stepDown(); at.dispatchEvent(new Event('input', { bubbles: true })); return; }
       const next = all[i + side];
       if (next && row(next) === row(at)) next.focus(); else beyond(side);
       return;

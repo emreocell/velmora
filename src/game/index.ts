@@ -15,6 +15,7 @@ import { migrated } from '../story/migrate';
 import type { Gift, GearTier } from '../story/rewards';
 import type { StoryState } from '../story/types';
 import { Bells } from './bells';
+import { Chase } from './chase';
 import { Cove, type CoveParts } from './cove';
 import { Encounters } from './encounters';
 import { Fight, type FightHost } from './fight';
@@ -33,6 +34,7 @@ import { Traces, type TraceMaker } from './traces';
 import { Journey, sealOf, type Need, type Talk } from './journey';
 import { LESSONS, Lessons } from './lessons';
 import { Craft } from './mastery';
+import { Nudge } from './nudge';
 import { People, type NpcBodyMaker } from './people';
 import { arrival } from '../world/layout/arrival';
 import { anchorsOf, flatDistance, realPlaces, safePlaces, standOn, type Place, type Places } from './places';
@@ -45,7 +47,8 @@ import { standInProp } from './standin/props';
 import { Strides } from './strides';
 import { Focus } from './focus';
 import { Toll } from './toll';
-import { Things, PROMPTS, type PropMaker } from './things';
+import { ICE_FISH, Thaw } from './thaw';
+import { Things, PROMPTS, type PropMaker, type Spot } from './things';
 import { CHAT, DOWN, SCENE } from './tuning';
 import { Vitals } from './vitals';
 import { createView, type GameView, type GuardianView, type Settings } from './view';
@@ -83,7 +86,7 @@ export class GameFlow implements PhasedSystem {
   places!: Places;
   journey!: Journey;
   people!: People; encounters!: Encounters;
-  things!: Things; bells!: Bells; cove!: Cove;
+  things!: Things; bells!: Bells; cove!: Cove; chase!: Chase; thaw!: Thaw;
   fight!: Fight; focus!: Focus; lessons!: Lessons; craft!: Craft; strides!: Strides;
   scene: Scene | null = null;
   /** Gök mührünün doluluğu 0..1; gökyüzünü çizen bunu okur. */ seal = 1;
@@ -103,6 +106,7 @@ export class GameFlow implements PhasedSystem {
   /** Açılış ekranı: kayda dokunulmaz. */ private resting = false;
   private readonly pen = { x: 0, y: 0, down: false };
   private aim!: Aim;
+  private nudge!: Nudge;
   private signs!: Signs;
   traces!: Traces; pieces!: SetPieces;
   private gaze!: Gaze;
@@ -121,14 +125,17 @@ export class GameFlow implements PhasedSystem {
     this.ctx = ctx;
     const { player, parts } = this, places = (this.places = parts.places ?? realPlaces), journey = (this.journey = new Journey(ctx.events));
     this.people = new People({ ctx, places, journey, body: parts.body ?? standInBody });
-    this.encounters = new Encounters({ ctx, places, journey, player, spawner: mighty(withHush(parts.spawner, parts.cove?.hush), this.vitals), fighting: () => this.vitals.fighting, whereIs: (need) => this.whereIs(need), power: (region) => powerOf(region, this.craft.mastery.wins, WEAPONS.reduce((n, w) => n + this.vitals.tiers[w], 0) / WEAPONS.length) });
+    this.thaw = new Thaw(ctx, places, journey);
+    this.encounters = new Encounters({ ctx, places, journey, player, thaw: this.thaw, spawner: mighty(withHush(parts.spawner, parts.cove?.hush), this.vitals), fighting: () => this.vitals.fighting, whereIs: (need) => this.whereIs(need), power: (region) => powerOf(region, this.craft.mastery.wins, WEAPONS.reduce((n, w) => n + this.vitals.tiers[w], 0) / WEAPONS.length) });
     this.things = new Things({ ctx, places, journey, people: this.people, player, prop: parts.prop ?? standInProp, bells: (this.bells = new Bells(ctx, journey, () => this.encounters.guardian?.foe.kind === 'cliff-crane')).spots });
     this.cove = new Cove({ ctx, journey, parts: parts.cove ?? {}, left: () => this.things.left });
+    this.chase = new Chase(ctx, player);
     this.craft = new Craft({ ctx, player, vitals: this.vitals, view: this.view });
     this.strides = new Strides({ ctx, player, view: this.view, say: (line) => journey.reply('hero', line), fighting: () => this.encounters.guardian !== null, busy: () => !!this.view.mastery?.rise });
     this.fight = new Fight({ ctx, input: this.game.input, player, vitals: this.vitals, allowed: (key) => this.allowed(key), mastery: (e) => this.craft.rank(e) });
     this.focus = new Focus({ fx: this.game.fx, on: () => this.view.settings.slowHold !== false });
     this.aim = new Aim({ journey, player, whereIs: (need) => this.whereIs(need), ground: (x, z) => this.terrainAt(x, z) });
+    this.nudge = new Nudge({ journey, whereIs: (need) => this.whereIs(need), progress: ({ have }) => have + this.bells.done + this.chase.hops + this.thaw.opened, quiet: ({ when }) => when.on === 'defeat' && this.encounters.nearest(when.target) !== null });
     this.lessons = new Lessons({ ctx, input: this.game.input, player, vitals: this.vitals, journey, whereIs: (need) => this.whereIs(need), holds: () => this.craft.holds });
     this.traces = new Traces({ ctx, places, player, journey, make: parts.trace, armed: () => this.vitals.weapon === 'staff' });
     this.pieces = new SetPieces({ ctx, places, journey, make: parts.pieces });
@@ -136,7 +143,7 @@ export class GameFlow implements PhasedSystem {
     this.gear = new Gear({ ctx, player, vitals: this.vitals, journey, view: this.view });
     this.foes = new FoeWatch(ctx, this.view);
     this.spoils = new Spoils({ ctx, player, vitals: this.vitals });
-    this.signs = new Signs({ ctx, journey, people: this.people, encounters: this.encounters, bells: this.bells, things: this.things });
+    this.signs = new Signs({ ctx, journey, people: this.people, encounters: this.encounters, bells: this.bells, things: this.things, thaw: this.thaw, shows: (step) => this.nudge.shows(step) });
     this.stops.push(
       ctx.events.on('combat:hit', ({ target, damage }) => {
         if (target === player) { this.vitals.stir(); return; }
@@ -270,6 +277,7 @@ export class GameFlow implements PhasedSystem {
     this.bells.update(dt); this.spoils.update(dt);
     this.pieces.update(dt, time, player.position);
     this.traces.update(dt, this.free && !this.vitals.fighting);
+    this.chase.update(dt, this.loose); this.thaw.update(dt);
     this.things.update(time, this.free, this.encounters.guardian !== null);
     this.cove.update(dt, time, player.motion.pos);
     this.play(dt);
@@ -280,7 +288,7 @@ export class GameFlow implements PhasedSystem {
       this.view.goalAt = this.aim.update();
     }
     this.signs.update(time, player.position, this.free, this.vitals.fighting);
-    this.lessons.update(dt, this.free);
+    this.lessons.update(dt, this.free); this.nudge.update(dt, this.free && !(this.vitals.fighting && this.encounters.foes.length), player.position);
     this.foes.update(dt, player.position, this.fight.lock.foe);
     const changed = this.seen !== journey.version;
     this.publish();
@@ -290,7 +298,7 @@ export class GameFlow implements PhasedSystem {
   dispose(): void {
     for (const stop of this.stops) stop();
     this.scene?.dispose(); this.gear.dispose(); this.craft.dispose(); this.strides.dispose(); this.signs.dispose(); this.foes.dispose(); this.lessons.dispose();
-    this.fight.dispose(); this.spoils.dispose(); this.encounters.dispose(); this.things.dispose(); this.bells.dispose(); this.cove.dispose(); this.pieces.dispose(); this.traces.dispose(); this.people.dispose(); this.journey.dispose();
+    this.fight.dispose(); this.spoils.dispose(); this.encounters.dispose(); this.things.dispose(); this.chase.dispose(); this.thaw.dispose(); this.bells.dispose(); this.cove.dispose(); this.pieces.dispose(); this.traces.dispose(); this.people.dispose(); this.journey.dispose();
   }
 
   /** Adımın geçtiği yer; hedef oku ve robot aynı yeri izler. */
@@ -299,13 +307,17 @@ export class GameFlow implements PhasedSystem {
     if (when.on === 'region') return places.regions.find((r) => r.id === when.region) ?? null;
     if (when.on === 'talk') return this.whoIs(when.npc);
     if (when.on === 'collect') return near(this.things.left.filter((s) => s.id === when.item) as { position: Vector3 }[]);
-    if (when.on === 'defeat') return this.encounters.nearest(when.target)?.position ?? anchorsOf(places, quest.region, when.target)[0]?.place ?? null;
+    if (when.on === 'defeat') return this.encounters.nearest(when.target)?.position ?? (when.target === ICE_FISH ? this.thaw.target(this.player.position) : null) ?? anchorsOf(places, quest.region, when.target)[0]?.place ?? null;
     if (when.flag === 'sky.torn') return this.whoIs('oda');
     if (when.flag === 'sentinel.wrists') return this.encounters.nearest('stone-sentinel')?.position ?? places.anchor(quest.region, 'stone-sentinel') ?? null;
     if (when.flag === 'tide.returned') return this.lampAt();
-    return places.anchor(quest.region, when.flag === 'drawing.matched' ? 'sky' : 'dragon-side') ?? null;
+    if (when.flag === 'windteeth.chimed' && this.nudge.shows(when.flag)) return this.bells.next.position;
+    if (when.flag === 'windteeth.risen') return this.bells.top;
+    return places.anchor(quest.region, when.flag === 'drawing.matched' ? 'sky' : when.flag === 'windteeth.chimed' ? 'cliff-crane' : 'dragon-side') ?? null;
   }
 
+  /** Kaçan sayfa: üçünden sona kalan. */
+  private get loose(): Spot | null { return this.things.left.find((s) => s.loose && !this.things.taken.includes(s.key)) ?? null; }
   private lampAt(): Vector3 | null { const at = this.places.anchor('mirrorcove', 'lamp'); return at ? standOn(this.ctx, at, new Vector3()) : null; }
 
   // ── Kilitler ve etkileşim ───────────────────────────────────────────────────────────────────────────────
@@ -369,6 +381,7 @@ export class GameFlow implements PhasedSystem {
     const { journey, player, ctx } = this, host = { ctx, player, seal: this.sealDirection };
     if (this.free) {
       const oda = journey.waiting('flag', 'sky.torn') && this.whoIs('oda'), side = journey.waiting('flag', 'seal.drawn') && this.places.anchor('ashcrown', 'dragon-side');
+      if (journey.waiting('flag', 'windteeth.risen') && this.bells.through(player.position)) { ctx.audio.play('ui_quest'); ctx.events.emit('story:flag', { flag: 'windteeth.risen' }); }
       const lamp = journey.waiting('flag', 'tide.returned') && this.lampAt();
       if (oda && oda.distanceTo(player.position) < SCENE.tearNear) this.open(new Tear(host));
       else if (side && flatDistance(side, player.position) < SCENE.drawNear && player.motion.grounded) this.open(new Draw(host, this.holder));
@@ -431,7 +444,7 @@ export class GameFlow implements PhasedSystem {
     this.view.visited.fill(0);
     this.game.marks.restore('[]');
     this.fight.reset();
-    this.encounters.clear(); this.spoils.clear(); this.people.reset(); this.cove.reset(); this.pieces.reset(); this.traces.restore(); this.craft.clear(); this.strides.clear();
+    this.encounters.clear(); this.spoils.clear(); this.people.reset(); this.cove.reset(); this.pieces.reset(); this.traces.restore(); this.craft.clear(); this.strides.clear(); this.nudge.reset(); this.chase.reset(); this.thaw.reset();
     this.journey.restore({} as StoryState);
     this.things.restore([], []);
     this.vitals.reset();
@@ -461,7 +474,7 @@ export class GameFlow implements PhasedSystem {
     if (view.scene && scene) view.scene.progress = scene.progress;
     view.aiming = player.rig.aiming; view.lock = this.fight.lock.foe ? this.fight.lock.mark : null; view.armed = this.journey.has('unlock.spells');
     view.canFly = player.motion.canFly; view.flying = player.motion.mode === 'ride';
-    view.lesson = this.lessons.current; this.craft.publish(); this.strides.publish();
+    view.lesson = this.lessons.current; view.hint = this.thaw.word ?? this.nudge.text; this.craft.publish(); this.strides.publish();
     if (this.seen === journey.version) return;
     this.seen = journey.version;
     view.objective = objective(journey.state); view.said = lastWord(journey.state);

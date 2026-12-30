@@ -4,6 +4,7 @@ import type { Host } from './host';
 import type { Link } from './link';
 import type { Failure, Table } from './queue';
 import type { Speaker } from './speaker';
+import type { Status } from './meet';
 
 /** `lost` geri dönülemedi, `silent` sunucu hiç karşılık vermedi. */
 export type Trouble = Failure | Refusal | 'lost' | 'silent';
@@ -22,6 +23,7 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
   abstract readonly client: Speaker<M, S>;
   /** Son sorun; yeni denemeyle silinir. */ trouble: Trouble | null = null;
   /** Odanın açılması ya da robot bekleniyor. */ waiting = false;
+  /** Beklerken neredeyiz: açan daha gelmedi ya da hat kuruluyor; bilinmiyorsa boş. */ stage: Status | null = null;
   protected host?: Host<M>;
   protected askedAt = 0;
   protected noticeUntil = -Infinity;
@@ -44,8 +46,10 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
   /** Hakem bu sekmede. */ get hosting(): boolean { return this.host !== undefined; }
 
   leave(): void {
-    this.attempt++; this.client.leave();
-    this.disconnect?.(); this.disconnect = this.host = undefined; this.noticeUntil = -Infinity;
+    this.attempt++;
+    // Açanın vedası konuğa ulaşır: kopan hat değil, ayrılan kişi görülür.
+    const { host } = this; this.host = undefined; if (host) { this.client.bye(); host.step(); }
+    this.client.leave(); this.disconnect?.(); this.disconnect = undefined; this.stage = null; this.noticeUntil = -Infinity;
     this.lostAt = -1; this.waiting = false; this.trouble = null;
   }
   /** Oyundan önce, her karede. */
@@ -59,7 +63,7 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
 
   protected ask(code: string, name: string): void { if (!this.online) return; this.waiting = true; this.askedAt = this.now(); this.dial(code, name, this.askedAt); }
   protected notice(): void { this.noticeUntil = this.now() + NOTICE; }
-  protected seated(): void { if (this.broken) this.notice(); this.waiting = false; this.lostAt = -1; this.trouble = null; }
+  protected seated(): void { if (this.broken) this.notice(); this.waiting = false; this.stage = null; this.lostAt = -1; this.trouble = null; }
   /** Dönerken odası silinmiş bulan için sözün aslı "geri dönülemedi"dir. */
   protected refused(why: Refusal): void { this.fail(this.broken && why === 'missing' ? 'lost' : why); }
   protected dropped(): void {
@@ -93,7 +97,7 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
         if (attempt !== this.attempt) return;
         if (this.host) this.host.accept(link, code);
         else this.client.join(link, code, name, this.now());
-      }, failed, this.table);
+      }, failed, this.table, (status) => { if (attempt === this.attempt) this.stage = status; });
     }).catch(() => failed('peer-connect-failed'));
   }
   /** Bağlantının oyunu, büyüklüğü ve bu ekranın yeri. */ protected abstract get table(): Table;

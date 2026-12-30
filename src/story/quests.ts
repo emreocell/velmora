@@ -61,6 +61,8 @@ export const QUESTS: Quest[] = [
       { goal: t('Kırmızı şallı rehber Kurra ile konuş {{key:interact}}', 'Talk to Kurra, the guide in the red shawl {{key:interact}}'), when: { on: 'talk', npc: 'kurra' }, say: 'windteeth.guide' },
       { goal: t('Hava akımlarıyla yüksel, üç tepeden üç çan dilini topla {{key:interact}}', 'Ride the air currents and gather three clappers from three peaks {{key:interact}}'), when: { on: 'collect', item: 'bell-clapper', count: 3 }, say: 'windteeth.clappers' },
       { goal: t('Çan dillerini çan ustası Bodo\'ya götür {{key:interact}}', 'Bring the clappers to Bodo the bellwright {{key:interact}}'), when: { on: 'talk', npc: 'bodo' }, say: 'windteeth.bells' },
+      { goal: t('Üç çanı yerdeki çizgi sayısıyla çal: bir, iki, üç {{key:interact}}', 'Ring the three bells by the chalk strokes at their feet: one, two, three {{key:interact}}'), when: { on: 'flag', flag: 'windteeth.chimed' } },
+      { goal: t('Çanların ortasındaki akıma bin, tepedeki halkadan geç {{key:jump}}', 'Ride the current between the bells up through the ring {{key:jump}}'), when: { on: 'flag', flag: 'windteeth.risen' } },
       { goal: t('Çanı çal {{key:interact}}. Turna yavaşlayınca altın halkaya vur {{key:attack}}', 'Ring a bell {{key:interact}}. When the crane slows, strike the gold ring {{key:attack}}'), when: { on: 'defeat', target: 'cliff-crane' }, say: 'windteeth.crane', sets: ['line.wind'] },
     ],
   },
@@ -69,7 +71,8 @@ export const QUESTS: Quest[] = [
     steps: [
       { goal: t('Kuzeybatıdaki Kök Kütüphane\'ye uç', 'Fly northwest to the Root Library'), when: { on: 'region', region: 'rootlibrary' } },
       { goal: t('Giriş salonunda baş arşivci Seyrel ile konuş {{key:interact}}', 'Talk to Head Archivist Seyrel in the entrance hall {{key:interact}}'), when: { on: 'talk', npc: 'seyrel' }, say: 'rootlibrary.archivist' },
-      { goal: t('Köklerin kaçırdığı üç ışıklı katalog sayfasını topla {{key:interact}}', 'Collect the three glowing pages the roots ran off with {{key:interact}}'), when: { on: 'collect', item: 'root-page', count: 3 }, say: 'rootlibrary.pages' },
+      { goal: t('Köklerin kaçırdığı üç ışıklı katalog sayfasını topla {{key:interact}}', 'Collect the three glowing pages the roots ran off with {{key:interact}}'), when: { on: 'collect', item: 'root-page', count: 3 },
+        last: t('Son sayfa salona kaçtı: kovala ya da rüzgârla, ayazla durdur {{key:frost wind}}', 'The last page fled to the hall. Chase it, or stop it with frost or wind {{key:frost wind}}'), say: 'rootlibrary.pages' },
       { goal: t('Sayfaları tutkal odasında ciltçi Orvan\'a götür {{key:interact}}', 'Take the pages to Orvan the bookbinder in the glue room {{key:interact}}'), when: { on: 'talk', npc: 'orvan' }, say: 'rootlibrary.map' },
       { goal: t('Kök Ana\'nın önce iki yanındaki, sonra göğsündeki halkaya vur. Ateş kullanma!', 'Strike the rings on the Root Mother\'s sides, then her chest. No fire!'), when: { on: 'defeat', target: 'root-mother' }, say: 'rootlibrary.mother', more: 'rootlibrary.fire.{fire}', sets: ['line.root'] },
     ],
@@ -79,7 +82,7 @@ export const QUESTS: Quest[] = [
     steps: [
       { goal: t('Kuzeydoğudaki Ayaz Boğazı\'na uç', 'Fly northeast to the Frost Strait'), when: { on: 'region', region: 'froststrait' } },
       { goal: t('Buza saplı gemiye uç, Kaptan Sanna ile konuş {{key:interact}}', 'Fly up to the icebound ship and talk to Captain Sanna {{key:interact}}'), when: { on: 'talk', npc: 'sanna' }, say: 'froststrait.captain' },
-      { goal: t('Geminin çevresindeki üç Buz Balığını kov {{key:fire frost wind storm}}', 'Chase the three Ice Fish away from the ship {{key:fire frost wind storm}}'), when: { on: 'defeat', target: 'ice-fish', count: 3 }, say: 'froststrait.fish' },
+      { goal: t('Halatları tutan üç buzu ateşle ya da ağır vuruşla kır, balıkları kov {{key:fire attack}}', 'Break the ice on three ropes with fire or heavy blows, chase the fish {{key:fire attack}}'), when: { on: 'defeat', target: 'ice-fish', count: 3 }, say: 'froststrait.fish' },
       { goal: t('Dalgıç Lirre\'yi bul, geyiği sor {{key:interact}}', 'Find Lirre the diver and ask about the stag {{key:interact}}'), when: { on: 'talk', npc: 'lirre' }, say: 'froststrait.diver' },
       { goal: t('Ayaz Geyiği\'nin boynuzundaki dört altın halkaya vur, kırılan buzdan kaç', 'Strike the four gold rings on the Frost Stag\'s antlers. Mind the breaking ice'), when: { on: 'defeat', target: 'frost-stag' }, say: 'froststrait.stag', sets: ['line.frost'] },
     ],

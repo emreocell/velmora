@@ -9,6 +9,8 @@ import { other } from './rules';
 export type Shot = 'meet' | 'rest' | 'end' | 'fight';
 /** Hazırlık: ikisi yazıdan artan boşluğun ortasında, arkada kubbeli yıkık. `span` salınım ve silahlarla iki kahramanın eni, `edge` ekranın kenarındaki pay. Metre, radyan. */
 const MEET = { near: 5.9, far: 17, span: 3.6, edge: 0.012, up: 1.38, pitch: 0.035, fov: 37, sway: 0.16, swaySeconds: 23 };
+/** Turnuva ağacı açıkken bakış göğe kalkar: çizgilerin arkası boştur. Eğim, radyan; kalkış, sn. */
+const SKY = { pitch: 0.4, seconds: 0.7 };
 /** Yazının eni değişince yeni kadraja geliş, sn. */
 const RESET = 0.4;
 /** Sonuç: kazananın önünden başlayan yavaş yay. */
@@ -27,6 +29,7 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 export class Showcase {
   /** 0..1 hareket azaltma. */ calm = 0;
   /** Hazırlıkta soldan yazının kapladığı pay, 0..1. */ text = 0;
+  /** Bakış gökte. */ sky = false; private rise = 0;
   private left = 0;
   private shot: Shot = 'meet';
   /** Sinema kamerasının payı: 1 onun, 0 omuzun. */ private share = 1;
@@ -63,9 +66,9 @@ export class Showcase {
 
   private meet(aspect: number, dt: number): void {
     this.left = lerp(this.text, this.left, this.age > RESET ? Math.exp(-dt / RESET) : 0);
-    const { left } = this, room = 1 - MEET.edge - left, half = Math.tan((MEET.fov / 360) * Math.PI) * aspect, far = Math.min(MEET.far, Math.max(MEET.near, MEET.span / (2 * half * room)));
+    this.rise = lerp(this.sky ? 1 : 0, this.rise, Math.exp(-dt / SKY.seconds)); const { left } = this, room = 1 - MEET.edge - left, half = Math.tan((MEET.fov / 360) * Math.PI) * aspect, far = Math.min(MEET.far, Math.max(MEET.near, MEET.span / (2 * half * room)));
     const x = (1 - 2 * left - room) * half * far, z = RING.meet(0).z + far, sway = Math.sin((this.age / MEET.swaySeconds) * Math.PI * 2) * MEET.sway * (1 - this.calm);
-    this.at.set(x + sway, this.ground(x, z) + MEET.up, z); this.turn.setFromEuler(euler.set(MEET.pitch, sway * -0.05, 0)); this.fov = MEET.fov;
+    this.at.set(x + sway, this.ground(x, z) + MEET.up, z); this.turn.setFromEuler(euler.set(lerp(MEET.pitch, SKY.pitch, this.rise), sway * -0.05, 0)); this.fov = MEET.fov;
   }
   /** Kazananın yüzünün baktığı yan bir kez alınır; düşen rakip kadrajın içinde kalabilir. */
   private aim(): void {

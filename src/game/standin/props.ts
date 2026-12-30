@@ -53,7 +53,7 @@ class Marker implements Prop {
   constructor(private readonly spot: Spot) {
     let seed = 0;
     for (const c of spot.key) seed = (seed * 31 + c.charCodeAt(0)) % 997;
-    const parts = SHAPES[spot.id]?.() ?? (spot.id.startsWith('stone.') ? stone(seed) : spot.kind === 'match' || BODIED.has(spot.id) ? null : cairn(seed));
+    const parts = spot.loose ? null : SHAPES[spot.id]?.() ?? (spot.id.startsWith('stone.') ? stone(seed) : spot.kind === 'match' || BODIED.has(spot.id) ? null : cairn(seed));
     this.spins = spot.id === 'half-drawing';
     if (parts) {
       const own = OWN_LIGHT[spot.id];

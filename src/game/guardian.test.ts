@@ -55,10 +55,11 @@ describe('koruyucular', () => {
 
 describe('çanlar', () => {
   it('turna dövüşünde uyanır; çalan çan bir süre susar', async () => {
-    const s = await playTo('wind.4'), { bells } = s.flow, rung: string[] = [];
+    const s = await playTo('wind.6'), { bells } = s.flow, rung: string[] = [];
     s.game.ctx.events.on('story:flag', ({ flag }) => { rung.push(flag); });
     s.game.advance(0.05);
     expect(bells.awake).toBe(true);
+    bells.update(10); // sıra bulmacasında çalanlar dinlensin
     const all = bells.spots.length, [first] = bells.spots;
     expect(all).toBeGreaterThan(3);
     s.game.ctx.events.emit('spell:impact', { id: 'test-wind', point: first!.position.clone() } as never);

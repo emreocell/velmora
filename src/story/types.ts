@@ -5,6 +5,8 @@ export const SIGNALS = {
   'sky.torn': 'Sepet dolunca ustaya yaklaşınca oynayan gök yırtılma sahnesi bitti',
   'sentinel.wrists': 'Taş Nöbetçi\'nin iki bileği de kırıldı',
   'drawing.matched': 'Gözlemevinde yarım çizim gökle üst üste getirildi',
+  'windteeth.chimed': 'Üç çan yerdeki sırayla çalındı, aralarında yükselen akım açıldı',
+  'windteeth.risen': 'Akıma binen oyuncu tepedeki halkadan geçti',
   'tide.returned': 'Fenerin ışığı Camsırt\'ın üstünde tutuldu, deniz döndü',
   'seal.drawn': 'Oyuncu son çizgiyi kendi eliyle çizdi',
   'rootlibrary.burned': 'Kök Ana dövüşünde ateş kullanıldı; adım beklemez, son sözünü seçer',
@@ -48,7 +50,7 @@ export interface Choices { letters?: 'read' | 'sealed'; answer?: 'anger' | 'hurt
 export type ChoiceId = keyof Choices;
 
 export interface Step {
-  goal: Localized; when: Trigger;
+  goal: Localized; when: Trigger; /** Sayılan adımda sona kalan tek için hedef cümlesi. */ last?: Localized;
   /** Adım bitince söylenen; `{letters}` yerine seçim gelir. */ say?: string;
   /** Hemen ardından söylenen. */ more?: string;
   /** Sonunda oyuncuya sorulan. */ asks?: ChoiceId;

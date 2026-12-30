@@ -1,0 +1,112 @@
+/* Rakip bulma, açık odalar ve turnuva; ortak dil duel.css'tedir. */
+.duel-ui .page.hall .column { width: max-content; max-width: min(36em, 100cqw - 56px); max-height: calc(100% - 24px); overflow: hidden auto; scrollbar-width: thin; padding: 8px 22px; margin-inline: -22px; box-sizing: border-box; }
+.duel-ui .page.hall h1 { font-size: calc(74px * max(0.8, var(--k))); padding-bottom: 0.2em; }
+.hall .say { max-width: 29em; margin-bottom: 0.7em; font-size: 1.08em; text-wrap: pretty; }
+.duel-ui .hall .warn { color: #ffd45c; }
+
+/* Giriş: tek büyük yol, gerisi sakin */
+.duel-ui .find { position: relative; font-size: calc(66px * max(0.8, var(--k))); padding: 0 0.12em 0.14em 0; }
+.duel-ui .door .lead-way { margin-top: 0.7em; }
+.duel-ui .find .count { display: none; }
+.duel-ui .door .friend .large { font-size: calc(30px * max(0.9, var(--k))); }
+.duel-ui .door .friend { gap: 0 1.5em; }
+.duel-ui .door .friend .label { width: auto; }
+.duel-ui .door .friend .code input { font-size: 1.35em; }
+.duel-ui .door .calm { gap: 0 2em; font-size: 1.06em; }
+.count:not(:empty) { margin-left: 0.4em; color: #ffd45c; font-weight: 700; }
+.duel-ui .door .shut { max-width: 30em; margin-top: 0.2em; font-size: 0.94em; opacity: 0.88; }
+
+.seek { position: absolute; left: 0; top: 0; pointer-events: none; }
+.seeking { position: absolute; left: 0; right: 0; top: calc(196px * var(--k)); text-align: center; pointer-events: none; }
+.seeking p { display: inline-block; font-size: 1.05em; font-variant-numeric: tabular-nums; }
+.seeking.called p { font: 500 calc(40px * max(0.8, var(--k)))/1.1 var(--font-display); color: #ffd45c; }
+.narrow .seeking { top: 262px; }
+
+.duel-ui.narrow .page.hall .column { left: 24px; max-width: calc(100cqw - 4px); }
+.narrow .duel-find .column { top: auto; bottom: 28px; transform: none; }
+.duel-ui.narrow .page.hall h1 { font-size: 50px; }
+@container (max-height: 700px) {
+  .duel-ui .door .find { font-size: 50px; }
+  .duel-ui .page.hall h1 { font-size: 52px; }
+  .duel-ui .door .shut { margin: 0; font-size: 0.86em; }
+}
+@container (max-width: 539px) {
+  .duel-ui .door .row.friend { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.1em; }
+  .duel-ui .door .row.friend .label { display: none; }
+  .duel-ui .door .find { font-size: 54px; }
+  .duel-ui .door .calm { flex-wrap: wrap; }
+}
+
+/* Liste: odalar ve turnuvalar */
+.duel-ui .entries { max-height: min(46cqh, 430px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgb(255 243 201 / 0.4) transparent; pointer-events: auto; padding: 4px 4px 0 4px; margin-left: -4px; box-sizing: content-box; }
+.entries.writing { mask-image: none; opacity: var(--p); }
+.duel-ui .entry { display: grid; grid-template-columns: 40px minmax(0, max-content) auto 1fr; align-items: center; column-gap: 14px; width: 100%; min-height: 60px; padding: 4px 0 2px; }
+.entry .icon { grid-row: 1 / 3; }
+.entry .display { font-size: calc(29px * max(0.92, var(--k))); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry .seats { font-weight: 700; color: #ffd45c; }
+.entry .sum { grid-column: 2 / -1; font-size: 0.95em; opacity: 0.86; text-wrap: pretty; }
+.item .said { margin: 0 0 0.35em 54px; opacity: 1; }
+.item .said:not(.warn) { opacity: 0.86; }
+.item .pass { margin-left: 54px; gap: 0 1.1em; }
+.duel-ui .item .pass .label { width: auto; }
+.item .pass .display { font-size: calc(26px * max(0.92, var(--k))); padding: 0 0.1em 0.1em; }
+.field.secret input { font-size: 1.1em; }
+.duel-ui .hall .none { display: flex; align-items: center; gap: 22px; margin: 0.1em 0 0.7em; }
+.hall .none .display { font-size: calc(34px * max(0.85, var(--k))); padding-bottom: 0.1em; }
+.duel-ui .hall .menu { margin-top: 0.5em; }
+.hall .note:empty { display: none; }
+.duel-room .share { min-height: 44px; }
+.duel-room .share .field { margin-left: -0.3em; }
+.narrow .duel-room .share .label { width: auto; }
+@container (max-height: 560px) {
+  .duel-ui .page.hall h1 { font-size: 38px; padding-bottom: 0; }
+  .hall .say { margin-bottom: 0.2em; font-size: 1em; }
+  .duel-ui .hall .menu { flex-direction: row; align-items: baseline; gap: 0 2em; margin-top: 0.2em; }
+  .duel-ui .entries { max-height: 54cqh; }
+  .duel-ui .entry { min-height: 50px; }
+}
+
+/* Turnuva kapısı */
+.duel-ui .hall .none.display { display: block; font-size: calc(30px * max(0.85, var(--k))); padding-bottom: 0.1em; opacity: 0.85; }
+.duel-ui .hall .row { flex-wrap: wrap; }
+.duel-ui .hall .row > .label { width: 8.6em; opacity: 0.85; }
+.duel-ui .hall .item .row > .label { width: auto; opacity: 1; }
+.duel-ui .hall .coded { margin-top: 0.5em; }
+.narrow .page.hall .row:not(.pass) > .label { width: 100%; font-size: 0.92em; }
+.duel-ui.narrow .hall .picks { min-height: 0; padding-bottom: 6px; }
+.duel-ui.narrow .hall .picks button { min-height: 34px; }
+.duel-ui.narrow .hall .row { row-gap: 0; }
+.duel-ui .hall .coded .field input { font-size: 1.4em; }
+.duel-ui .hall .large { font-size: calc(40px * max(0.85, var(--k))); }
+.duel-ui .hall .picks { gap: 0 1.7em; min-height: 46px; }
+
+/* Turnuvanın içi */
+.duel-cup .tree { position: absolute; left: 0; top: 0; pointer-events: none; }
+.duel-cup .over { margin-bottom: -0.2em; opacity: 0.85; font-size: 1.1em; }
+.duel-cup .head { gap: 1.8em; align-items: baseline; }
+.duel-cup h1.letters { font-family: var(--font-text); font-weight: 700; letter-spacing: 0.16em; user-select: text; -webkit-user-select: text; cursor: text; }
+.duel-cup .lobby .sum { opacity: 0.86; }
+.duel-cup .chairs { margin: 0.5em 0 0.4em; max-width: 100%; }
+.duel-cup .head-line { position: absolute; left: max(28px, 6%); right: max(28px, 6%); top: calc(34px * var(--k)); }
+.duel-cup .head-line h1 { font-size: calc(62px * max(0.8, var(--k))); padding-bottom: 0.1em; }
+.duel-cup .head-line .say { margin: 0; max-width: none; }
+.duel-cup .foot-line { position: absolute; left: max(28px, 6%); right: max(28px, 6%); bottom: calc(22px * var(--k)); gap: 0 2em; align-items: baseline; }
+.duel-cup .end h1 { font-size: calc(104px * max(0.7, var(--k))); padding: 0 0.1em 0.14em 0; }
+.duel-cup .ranks { margin: 0.4em 0 0.5em; padding: 0; list-style: none; }
+.duel-cup .ranks li { display: grid; grid-template-columns: 46px minmax(0, max-content) auto; align-items: center; justify-content: start; column-gap: 14px; min-height: 52px; }
+.duel-cup .ranks .display { font-size: calc(30px * max(0.9, var(--k))); padding-bottom: 0.08em; }
+.duel-cup .ranks .place { opacity: 0.8; }
+.duel-cup .ranks .me .display { color: #ffd45c; }
+@container (max-height: 560px) {
+  .duel-ui .duel-cup .end h1 { font-size: 50px; }
+  .duel-cup .ranks { display: grid; grid-template-columns: repeat(2, max-content); gap: 0 2em; margin: 0.1em 0; }
+  .duel-cup .ranks li { min-height: 46px; }
+  .duel-cup .foot-line { bottom: 6px; }
+  .duel-ui .duel-cup .lobby { max-height: 100%; padding-block: 2px; }
+  .duel-cup .chairs { margin: 0.1em 0; }
+  .duel-ui .duel-cup .lobby .large { font-size: 28px; }
+}
+.narrow .duel-cup .head-line, .narrow .duel-cup .foot-line { left: 24px; right: 24px; }
+.narrow .duel-cup .head-line { top: 18px; }
+.narrow .duel-cup .head { gap: 0 1em; justify-content: space-between; }
+.duel-ui.narrow .duel-cup .end { top: auto; bottom: 16px; transform: none; }
