@@ -1,0 +1,85 @@
+--- a/src/player/hero/arsenal.ts
++++ b/src/player/hero/arsenal.ts
+@@ -11,6 +11,9 @@
+ export const TIERS: readonly Tier[] = [1, 2, 3, 4];
+ export const TOP: Tier = 4;
+ export type Part = Weapon | 'sheath';
++/** Her silah türünün kendi boyası ve payı (r metal, g pürüz, b gece) vardır; kın kılıcınkini kullanır. */
++interface Skin { map: Texture; share: Texture }
++const SKINS: Record<Weapon, string> = { sword: 'kilic', staff: 'asa', bow: 'yay' };
+ const FILES: Record<Part, string> = { sword: 'kilic', staff: 'asa', bow: 'yay', sheath: 'kin' };
+ /** Kendi boyunca çizilmeye başladığı ve bittiği yükseklik, m. */
+ const SPAN: Record<Weapon, readonly [number, number]> = { sword: [-0.16, 0.95], staff: [-1.02, 0.98], bow: [-0.72, 0.88] };
+@@ -27,8 +30,8 @@
+   private readonly loader = new GLTFLoader();
+   private outlined = true;
+   private gone = false;
+-  constructor(private readonly ctx: GameContext, private readonly dir: string, private readonly map: Texture) {
+-    for (const w of ['sword', 'staff', 'bow'] as const) { const drawn = { value: WHOLE }; this.coats.set(w, { drawn, paint: paintMaterial(map, 'gear', drawn), line: lineMaterial(map, LINE_WIDTH, null, drawn), light: shine(map, drawn) }); }
++  constructor(private readonly ctx: GameContext, private readonly dir: string, private readonly skins: Record<Weapon, Skin>) {
++    for (const w of ['sword', 'staff', 'bow'] as const) { const drawn = { value: WHOLE }, { map, share } = skins[w]; this.coats.set(w, { drawn, paint: paintMaterial(map, 'gear', drawn, share), line: lineMaterial(map, LINE_WIDTH, null, drawn), light: shine(map, drawn) }); }
+   }
+ 
+   /** Kademenin modelini verir; aynı dosya bir kez iner. */
+@@ -57,11 +60,15 @@
+   outline(on: boolean): void { this.outlined = on; for (const r of this.held.values()) void r.then((x) => { for (const l of x.lines) l.visible = on; }, () => undefined); }
+   dispose(): void {
+     this.gone = true; for (const r of this.held.values()) void r.then((x) => x.dispose(), () => undefined);
+-    for (const c of this.coats.values()) { c.paint.dispose(); c.line.dispose(); c.light.glow.dispose(); c.light.smoke.dispose(); } this.map.dispose();
++    for (const c of this.coats.values()) { c.paint.dispose(); c.line.dispose(); c.light.glow.dispose(); c.light.smoke.dispose(); } for (const s of Object.values(this.skins)) { s.map.dispose(); s.share.dispose(); }
+   }
+ }
+ 
+ export async function loadArsenal(ctx: GameContext, dir: string): Promise<Arsenal> {
+-  const map = await ctx.loadTexture(`${dir}silahlar.webp`); map.flipY = false; map.colorSpace = SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
+-  return new Arsenal(ctx, dir, map);
++  const skin = async (w: Weapon): Promise<Skin> => {
++    const [map, share] = await Promise.all([ctx.loadTexture(`${dir}${SKINS[w]}.webp`), ctx.loadTexture(`${dir}${SKINS[w]}-pay.webp`, { srgb: false })]);
++    for (const t of [map, share]) { t.flipY = false; t.anisotropy = 8; } map.colorSpace = SRGBColorSpace; map.needsUpdate = share.needsUpdate = true; return { map, share };
++  };
++  const [sword, staff, bow] = await Promise.all([skin('sword'), skin('staff'), skin('bow')]);
++  return new Arsenal(ctx, dir, { sword, staff, bow });
+ }
+--- a/src/player/hero/material.ts
++++ b/src/player/hero/material.ts
+@@ -84,16 +84,14 @@
+ const GEAR = /* glsl */ `
+   if (vGear.y > uDrawn) discard;
+   vec4 texel = texture2D(map, vMapUv); diffuseColor.rgb *= texel.rgb;
+-  float special = step(0.875, vMapUv.y), starry = special * step(vMapUv.x, 0.25), gem = special * step(0.25, vMapUv.x) * step(vMapUv.x, 0.375), ember = clamp((1.0 - texel.a) * 2.0, 0.0, 1.0);
+-  float metal = max(max(step(0.5, vMapUv.y) * step(vMapUv.y, 0.75) * step(vMapUv.x, 0.5), step(vMapUv.y, 0.5) * step(vMapUv.x, 0.2813)), step(0.75, vMapUv.y) * step(vMapUv.y, 0.875) * step(0.625, vMapUv.x) * step(vMapUv.x, 0.875));
++  vec4 share = texture2D(uShare, vMapUv); float metal = share.r, gloss = 1.0 - share.g, deepNight = share.b, ember = clamp((1.0 - texel.a) * 2.0, 0.0, 1.0);
+   float ink = uDrawn < 100.0 ? smoothstep(uDrawn - 0.16, uDrawn, vGear.y) : 0.0;
+-  vec3 lining = starry > 0.5 ? night(vec2(vGear.x + vGear.z, vGear.y) * 2.1, vViewPosition.xy / vViewPosition.z * 1.2, 0.22, uTime) : vec3(0.0);`;
++  vec3 lining = deepNight > 0.05 ? night(vec2(vGear.x + vGear.z, vGear.y) * 2.1, vViewPosition.xy / vViewPosition.z * 1.2, 0.22, uTime) : vec3(0.0);`;
+ const GEAR_LIGHT = /* glsl */ `
+-  vec3 mirror = reflect(-heroV, heroN); float gleam = pow(max(0.0, dot(mirror, uSunDir)), 12.0) * sun;
+-  painted += metal * occl * (albedo * uSunColor * 0.42 * gleam + (albedo * 0.75 + 0.03) * uAmbientSky * 0.60 * smoothstep(0.0, 0.9, mirror.y));
+-  vec3 play = 0.5 + 0.5 * cos(6.2832 * (edge * 0.8 + dot(vGear, vec3(4.0, 7.0, 5.0)) + vec3(0.0, 0.33, 0.67)));
+-  painted += gem * (albedo * (0.30 + 0.55 * edge + 0.9 * gleam) + mix(albedo, vec3(1.0), 0.35) * play * 0.16);
+-  painted = mix(painted, painted * 0.16 + lining * vec3(0.64, 0.50, 0.58) * mix(0.6, 1.0, occl) + vec3(0.20, 0.14, 0.40) * edge * edge * edge, starry);
++  vec3 mirror = reflect(-heroV, heroN); float gleam = pow(max(0.0, dot(mirror, uSunDir)), mix(5.0, 42.0, gloss * gloss)) * sun;
++  painted += occl * gleam * uSunColor * mix(vec3(0.05), albedo, metal) * gloss * mix(0.25, 1.15, metal);
++  painted += metal * occl * ( (albedo * 0.75 + 0.03) * uAmbientSky * 0.60 * smoothstep(0.0, 0.9, mirror.y));
++  painted += deepNight * (lining * vec3(0.40, 0.32, 0.40) + vec3(0.20, 0.14, 0.40) * edge * edge * edge);
+   painted += diffuseColor.rgb * ember * (0.75 + 0.35 * sin(uTime * 2.6 - vGear.y * 16.0));
+   painted = mix(painted, vec3(1.45, 0.98, 0.46), ink * ink * 0.9);`;
+ const PARS = `const vec3 FLASH_TONE = vec3(1.0, 0.80, 0.46); uniform float uDress; uniform vec2 uGlow;\nvarying vec3 vHeroWorld;\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) * 6.283; }\n${NOISE}${LIGHT}${SHADOW}${FOG}`;
+@@ -120,7 +118,7 @@
+ 
+ export type PaintKind = 'cloth' | 'cape' | 'regal' | 'kit' | 'skin' | 'decal' | 'gear';
+ /** `drawn` yalnız silahta: bu yükseklikten yukarısı henüz çizilmemiştir. */
+-export function paintMaterial(map: Texture, kind: PaintKind = 'cloth', drawn: { value: number } | null = null): MeshLambertMaterial {
++export function paintMaterial(map: Texture, kind: PaintKind = 'cloth', drawn: { value: number } | null = null, share: Texture | null = null): MeshLambertMaterial {
+   const cutout = kind === 'decal', m = new MeshLambertMaterial({ map, side: DoubleSide, vertexColors: !cutout, transparent: cutout, depthWrite: !cutout });
+   if (cutout) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+   m.fog = false;
+@@ -130,7 +128,7 @@
+     if (kind === 'cape' || kind === 'regal' || kind === 'kit') s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${PULLS[kind]}`);
+     if (kind === 'regal' || kind === 'kit') s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', kind === 'kit' ? INSIDE : LINING);
+     if (drawn) {
+-      s.uniforms.uDrawn = drawn; s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', GEAR).replace('#include <common>', '#include <common>\nvarying vec3 vGear; uniform float uDrawn;');
++      s.uniforms.uDrawn = drawn; s.uniforms.uShare = { value: share }; s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', GEAR).replace('#include <common>', '#include <common>\nvarying vec3 vGear; uniform float uDrawn; uniform sampler2D uShare;');
+       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGear; uniform float uTime;').replace('#include <project_vertex>', `${FLUTTER}\n#include <project_vertex>`);
+     }
+     const start = s.fragmentShader.indexOf('#include <lights_lambert_fragment>'), end = s.fragmentShader.indexOf('#include <envmap_fragment>');

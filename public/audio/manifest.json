@@ -1,0 +1,456 @@
+{
+ "files": {
+  "bolt_strike": {
+   "src": "ses/bolt_strike.mp3",
+   "gain": 7,
+   "from": 0
+  },
+  "bow_charge": {
+   "src": "ses/bow_charge.mp3",
+   "gain": 3.1,
+   "from": 0.021
+  },
+  "bow_draw": {
+   "src": "ses/bow_draw.mp3",
+   "gain": 1.5,
+   "from": 0.051
+  },
+  "bow_fire_cast": {
+   "src": "ses/bow_fire_cast.mp3",
+   "gain": 0.3,
+   "from": 0.016
+  },
+  "bow_fire_hit": {
+   "src": "ses/bow_fire_hit.mp3",
+   "gain": 4.5,
+   "from": 0.001
+  },
+  "bow_frost_cast": {
+   "src": "ses/bow_frost_cast.mp3",
+   "gain": 3.9,
+   "from": 0.011
+  },
+  "bow_frost_hit": {
+   "src": "ses/bow_frost_hit.mp3",
+   "gain": 0.2,
+   "from": 0.016
+  },
+  "bow_hit": {
+   "src": "ses/bow_hit.mp3",
+   "gain": 4.5,
+   "from": 0
+  },
+  "bow_loose": {
+   "src": "ses/bow_loose.mp3",
+   "gain": 3.1,
+   "from": 0.011
+  },
+  "bow_release": {
+   "src": "ses/bow_release.mp3",
+   "gain": 3.5,
+   "from": 0.006
+  },
+  "bow_storm_cast": {
+   "src": "ses/bow_storm_cast.mp3",
+   "gain": 0.3,
+   "from": 0.006
+  },
+  "bow_storm_hit": {
+   "src": "ses/bow_storm_hit.mp3",
+   "gain": 3.1,
+   "from": 0.011
+  },
+  "bow_wind_cast": {
+   "src": "ses/bow_wind_cast.mp3",
+   "gain": 0.6,
+   "from": 0.016
+  },
+  "bow_wind_hit": {
+   "src": "ses/bow_wind_hit.mp3",
+   "gain": -2.3,
+   "from": 0.011
+  },
+  "charge_full": {
+   "src": "ses/charge_full.mp3",
+   "gain": 8.7,
+   "from": 0
+  },
+  "charge_ready": {
+   "src": "ses/charge_ready.mp3",
+   "gain": 7.6,
+   "from": 0
+  },
+  "cliff_crane_attack": {
+   "src": "ses/cliff_crane_attack.mp3",
+   "gain": 5.4,
+   "from": 0.516
+  },
+  "cliff_crane_calm": {
+   "src": "ses/cliff_crane_calm.mp3",
+   "gain": 0.6,
+   "from": 0.381
+  },
+  "cliff_crane_hurt": {
+   "src": "ses/cliff_crane_hurt.mp3",
+   "gain": 11.9,
+   "from": 0.201
+  },
+  "cliff_crane_phase": {
+   "src": "ses/cliff_crane_phase.mp3",
+   "gain": 9.5,
+   "from": 0.266
+  },
+  "cliff_crane_wake": {
+   "src": "ses/cliff_crane_wake.mp3",
+   "gain": 6.7,
+   "from": 0.636
+  },
+  "dash": {
+   "src": "ses/dash.mp3",
+   "gain": -0.3,
+   "from": 0
+  },
+  "fly_boost": {
+   "src": "ses/fly_boost.mp3",
+   "gain": -0.2,
+   "from": 0
+  },
+  "fly_flap": {
+   "src": "ses/fly_flap.mp3",
+   "gain": 0.7,
+   "from": 0
+  },
+  "fly_start": {
+   "src": "ses/fly_start.mp3",
+   "gain": -0.9,
+   "from": 0.461
+  },
+  "fly_stop": {
+   "src": "ses/fly_stop.mp3",
+   "gain": 9.9,
+   "from": 0.146
+  },
+  "frost_stag_attack": {
+   "src": "ses/frost_stag_attack.mp3",
+   "gain": -0.9,
+   "from": 0.301
+  },
+  "frost_stag_calm": {
+   "src": "ses/frost_stag_calm.mp3",
+   "gain": 0.8,
+   "from": 0.231
+  },
+  "frost_stag_hurt": {
+   "src": "ses/frost_stag_hurt.mp3",
+   "gain": 12.5,
+   "from": 0.081
+  },
+  "frost_stag_phase": {
+   "src": "ses/frost_stag_phase.mp3",
+   "gain": 4.7,
+   "from": 0
+  },
+  "frost_stag_wake": {
+   "src": "ses/frost_stag_wake.mp3",
+   "gain": 4,
+   "from": 0.116
+  },
+  "jump": {
+   "src": "ses/jump.mp3",
+   "gain": 2.6,
+   "from": 0.091
+  },
+  "land": {
+   "src": "ses/land.mp3",
+   "gain": 11.5,
+   "from": 0.036
+  },
+  "last_guardian_attack": {
+   "src": "ses/last_guardian_attack.mp3",
+   "gain": 0.9,
+   "from": 0
+  },
+  "last_guardian_calm": {
+   "src": "ses/last_guardian_calm.mp3",
+   "gain": -1.3,
+   "from": 0.341
+  },
+  "last_guardian_hurt": {
+   "src": "ses/last_guardian_hurt.mp3",
+   "gain": 0.6,
+   "from": 0
+  },
+  "last_guardian_phase": {
+   "src": "ses/last_guardian_phase.mp3",
+   "gain": 3.1,
+   "from": 0.371
+  },
+  "last_guardian_wake": {
+   "src": "ses/last_guardian_wake.mp3",
+   "gain": 10.2,
+   "from": 0.286
+  },
+  "perfect_dodge": {
+   "src": "ses/perfect_dodge.mp3",
+   "gain": -2.3,
+   "from": 0.416
+  },
+  "player_hurt": {
+   "src": "ses/player_hurt.mp3",
+   "gain": 5.8,
+   "from": 0.216
+  },
+  "plunge_fall": {
+   "src": "ses/plunge_fall.mp3",
+   "gain": 4.6,
+   "from": 0.166
+  },
+  "plunge_land": {
+   "src": "ses/plunge_land.mp3",
+   "gain": 8,
+   "from": 0.046
+  },
+  "plunge_start": {
+   "src": "ses/plunge_start.mp3",
+   "gain": 13.8,
+   "from": 0.106
+  },
+  "poise_break": {
+   "src": "ses/poise_break.mp3",
+   "gain": 7.6,
+   "from": 0.041
+  },
+  "root_mother_attack": {
+   "src": "ses/root_mother_attack.mp3",
+   "gain": 1.3,
+   "from": 0.171
+  },
+  "root_mother_calm": {
+   "src": "ses/root_mother_calm.mp3",
+   "gain": 13.3,
+   "from": 0.386
+  },
+  "root_mother_hurt": {
+   "src": "ses/root_mother_hurt.mp3",
+   "gain": 0.5,
+   "from": 0.106
+  },
+  "root_mother_phase": {
+   "src": "ses/root_mother_phase.mp3",
+   "gain": 3.1,
+   "from": 0.311
+  },
+  "root_mother_wake": {
+   "src": "ses/root_mother_wake.mp3",
+   "gain": 2.4,
+   "from": 0.331
+  },
+  "seal_close": {
+   "src": "ses/seal_close.mp3",
+   "gain": 9.7,
+   "from": 0
+  },
+  "staff_charge": {
+   "src": "ses/staff_charge.mp3",
+   "gain": -3,
+   "from": 0
+  },
+  "staff_fire_hit": {
+   "src": "ses/staff_fire_hit.mp3",
+   "gain": 3.8,
+   "from": 0
+  },
+  "staff_frost_hit": {
+   "src": "ses/staff_frost_hit.mp3",
+   "gain": 1.5,
+   "from": 0
+  },
+  "staff_hit": {
+   "src": "ses/staff_hit.mp3",
+   "gain": -1,
+   "from": 0
+  },
+  "staff_release": {
+   "src": "ses/staff_release.mp3",
+   "gain": -3.2,
+   "from": 0
+  },
+  "staff_shot": {
+   "src": "ses/staff_shot.mp3",
+   "gain": -0.4,
+   "from": 0
+  },
+  "staff_storm_hit": {
+   "src": "ses/staff_storm_hit.mp3",
+   "gain": -2.4,
+   "from": 0.131
+  },
+  "staff_wind_hit": {
+   "src": "ses/staff_wind_hit.mp3",
+   "gain": -3.3,
+   "from": 0
+  },
+  "stone_sentinel_attack": {
+   "src": "ses/stone_sentinel_attack.mp3",
+   "gain": 8.8,
+   "from": 0.131
+  },
+  "stone_sentinel_calm": {
+   "src": "ses/stone_sentinel_calm.mp3",
+   "gain": 3.5,
+   "from": 0.161
+  },
+  "stone_sentinel_hurt": {
+   "src": "ses/stone_sentinel_hurt.mp3",
+   "gain": 1.1,
+   "from": 0.126
+  },
+  "stone_sentinel_phase": {
+   "src": "ses/stone_sentinel_phase.mp3",
+   "gain": 4.1,
+   "from": 0.186
+  },
+  "stone_sentinel_wake": {
+   "src": "ses/stone_sentinel_wake.mp3",
+   "gain": 5.9,
+   "from": 0.566
+  },
+  "sword_charge": {
+   "src": "ses/sword_charge.mp3",
+   "gain": 6,
+   "from": 0.166
+  },
+  "sword_fire_hit": {
+   "src": "ses/sword_fire_hit.mp3",
+   "gain": -6.1,
+   "from": 0.036
+  },
+  "sword_frost_hit": {
+   "src": "ses/sword_frost_hit.mp3",
+   "gain": 2.5,
+   "from": 0
+  },
+  "sword_hit": {
+   "src": "ses/sword_hit.mp3",
+   "gain": -6.4,
+   "from": 0
+  },
+  "sword_release": {
+   "src": "ses/sword_release.mp3",
+   "gain": -5.1,
+   "from": 0
+  },
+  "sword_storm_hit": {
+   "src": "ses/sword_storm_hit.mp3",
+   "gain": -2.5,
+   "from": 0
+  },
+  "sword_swing": {
+   "src": "ses/sword_swing.mp3",
+   "gain": 12,
+   "from": 0
+  },
+  "sword_wind_hit": {
+   "src": "ses/sword_wind_hit.mp3",
+   "gain": -7.3,
+   "from": 0.121
+  },
+  "thunder_far": {
+   "src": "ses/thunder_far.mp3",
+   "gain": -5.9,
+   "from": 0.031
+  },
+  "ui_done": {
+   "src": "ses/ui_done.mp3",
+   "gain": -12.1,
+   "from": 0.021
+  },
+  "ui_quest": {
+   "src": "ses/ui_quest.mp3",
+   "gain": -9.7,
+   "from": 0.001
+  }
+ },
+ "music": {
+  "ashcrown": {
+   "src": "muzik/ashcrown.mp3",
+   "gain": -5.8,
+   "end": 72.77
+  },
+  "cliff_crane": {
+   "src": "muzik/cliff_crane.mp3",
+   "gain": -9.5,
+   "end": 88.83
+  },
+  "combat": {
+   "src": "muzik/combat.mp3",
+   "gain": -6.3,
+   "end": 79.43
+  },
+  "finale": {
+   "src": "muzik/finale.mp3",
+   "gain": -6.5,
+   "end": 97.66
+  },
+  "flight": {
+   "src": "muzik/flight.mp3",
+   "gain": -8.9,
+   "end": 88.08
+  },
+  "frost_stag": {
+   "src": "muzik/frost_stag.mp3",
+   "gain": -8,
+   "end": 90
+  },
+  "froststrait": {
+   "src": "muzik/froststrait.mp3",
+   "gain": -5.4,
+   "end": 77.75
+  },
+  "goldenfield": {
+   "src": "muzik/goldenfield.mp3",
+   "gain": -6.3,
+   "end": 76.83
+  },
+  "last_guardian": {
+   "src": "muzik/last_guardian.mp3",
+   "gain": -9.9,
+   "end": 109
+  },
+  "mirrorcove": {
+   "src": "muzik/mirrorcove.mp3",
+   "gain": -5.6,
+   "end": 80
+  },
+  "observatory": {
+   "src": "muzik/observatory.mp3",
+   "gain": 1,
+   "end": 80
+  },
+  "root_mother": {
+   "src": "muzik/root_mother.mp3",
+   "gain": -7.9,
+   "end": 90
+  },
+  "rootlibrary": {
+   "src": "muzik/rootlibrary.mp3",
+   "gain": -6.9,
+   "end": 76.83
+  },
+  "stone_sentinel": {
+   "src": "muzik/stone_sentinel.mp3",
+   "gain": -8.7,
+   "end": 80
+  },
+  "title": {
+   "src": "muzik/title.mp3",
+   "gain": -8.5,
+   "end": 80
+  },
+  "windteeth": {
+   "src": "muzik/windteeth.mp3",
+   "gain": -7,
+   "end": 80
+  }
+ }
+}

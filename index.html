@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* Oyunun eski bağlantıları (?q=, ?an= ...) doğrudan oyuna gider; yalnız sayfanın kendi parametreleri burada kalır. */
+(function () { var q = new URLSearchParams(location.search), site = /^(dil|ref|fbclid|gclid|utm_.+|an-site)$/, game = false; q.forEach(function (_, k) { if (!site.test(k)) game = true; }); if (game) location.replace('%BASE_URL%oyun' + location.search + location.hash); })();
+</script>
+<title data-m="ad">%GAME_NAME%: tarayıcıda oynanan macera oyunu</title><meta name="description" data-m="tanim" content="Kılıç, asa ve yayla dövüş, buğday tarlalarının üstünde uç, beş dev bossla karşılaş. Tarayıcıda açılır, kurulum yok.">
+%SITE_META%
+<link rel="preload" as="image" type="image/avif" href="/site/film/acilis.avif" fetchpriority="high">
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/GrenzeGotisch-logo.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/HankenGrotesk.woff2" crossorigin>
+<meta name="theme-color" content="#F6ECD8">
+<link rel="stylesheet" href="/src/site/site.css">
+</head>
+<body>
+<a class="atla" href="#oyun" data-m="atla">İçeriğe geç</a>
+<header class="cubuk" id="cubuk">
+  <a class="logo" href="#bas" lang="en">%GAME_NAME%</a>
+  <nav id="menu" aria-label="Sayfa">
+    <a href="#oyun" data-m="navOyun">Oyun</a><a href="#bosslar" data-m="navBoss">Bosslar</a><a href="#silahlar" data-m="navSilah">Silahlar</a><a href="#dunya" data-m="navDunya">Dünya</a><a href="#duello" data-m="navDuello">1'e 1</a>
+  </nav>
+  <div class="araclar">
+    <button id="dil"></button>
+    <button id="ses" aria-pressed="false"><svg viewBox="0 0 24 20" width="24" height="20" aria-hidden="true"><path d="M2 7v6h4l5 4.5v-15L6 7z"/><path class="acik" d="M15 6.5a5 5 0 0 1 0 7M18 3.5a9.4 9.4 0 0 1 0 13"/><path class="kapali" d="M16 7.5l5 5M21 7.5l-5 5"/></svg></button>
+    <a class="oyna" href="%BASE_URL%oyun" data-oyna>Oyna</a>
+    <button id="ac" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 12" width="24" height="12" aria-hidden="true"><path d="M0 1h24M0 11h24"/></svg></button>
+  </div>
+</header>
+<main>
+  <section class="acilis" id="bas" data-muzik="title">
+    <div class="zemin"><img src="/site/film/acilis.avif" alt="" width="1920" height="1080" fetchpriority="high"><video id="acilis" muted loop playsinline preload="none" width="1920" height="1080" aria-hidden="true"></video></div>
+    <div class="yazi">
+      <h1 class="logo" lang="en">%GAME_NAME%</h1>
+      <p class="soz" data-m="tagline">%GAME_TAGLINE%</p>
+      <div class="eylem"><a class="oyna" href="%BASE_URL%oyun" data-oyna="hemen">Hemen oyna</a><button class="filmac" id="filmac"><i class="kucuk"><img src="/site/film/kare.avif" alt="" width="320" height="180"></i><span data-m="filmac">Filmi izle</span></button></div>
+      <p class="not" data-m="not">Tarayıcıda açılır. Kurulum yok.</p>
+    </div>
+    <button class="dur" id="dur"></button>
+  </section>
+
+  <section class="oyun" id="oyun">
+    <h2 class="gizli" data-m="oyun">Oyun böyle</h2>
+    <div class="cerceve"></div>
+    <div class="dortlu">
+      <button data-film="anime/oyun-savas"><i aria-hidden="true"></i><b data-m="savasAd">Savaş</b><span data-m="savas">Yumruk inerken yana kaç. Boss tökezleyince kılıcı, asayı ya da yayı çek ve vur.</span></button>
+      <button data-film="anime/oyun-ucus"><i aria-hidden="true"></i><b data-m="ucusAd">Uçuş</b><span data-m="ucus">İki kez zıpla, uçuyorsun. Dalışta hızlan, o hızla yeniden yüksel.</span></button>
+      <button data-film="anime/oyun-at"><i aria-hidden="true"></i><b data-m="atAd">At</b><span data-m="atSoz">Islıkla çağır, koşarken bin, buğdayı yara yara geç.</span></button>
+      <button data-film="anime/oyun-buyu"><i aria-hidden="true"></i><b data-m="buyuAd">Büyü</b><span data-m="buyu">Mührü havaya çiz. Ateş, ayaz, rüzgâr ya da yıldırım: hangisini istersen o gelir.</span></button>
+    </div>
+  </section>
+
+  <section class="icinden" id="icinden" data-muzik="flight">
+    <div class="bas"><h2 data-m="icinden"><span>Bunlar çizim değil.</span> <span>Oyunun kendisi.</span></h2><div class="sozler"></div></div>
+    <div class="cerceve"></div>
+    <div class="sayfala" role="group"><button class="geri"><svg viewBox="0 0 64 34" width="64" height="34" aria-hidden="true"><path d="M2.6 17.9C14.6 14.6 35.6 13.7 57 15.3c1.9.2 1.9 2.7 0 2.8-20.4-.8-39.4.3-53.7 2.7-1.9.3-2.5-2.4-.7-2.9z"/><path d="M42.9 3.7c4.4 5.2 10.3 9.4 17.9 12 1.5.5 1.5 1.9.1 2.4-7.2 2.7-12.7 7.2-16.2 12-1 1.3-3.1.2-2.3-1.3 2.7-5.1 6.9-9.1 11.7-11.8C48.5 14.2 43.8 10.2 40.7 5.4 39.7 3.9 41.7 2.4 42.9 3.7z"/></svg></button><span class="kacinci"></span><button class="ileri"><svg viewBox="0 0 64 34" width="64" height="34" aria-hidden="true"><path d="M2.6 17.9C14.6 14.6 35.6 13.7 57 15.3c1.9.2 1.9 2.7 0 2.8-20.4-.8-39.4.3-53.7 2.7-1.9.3-2.5-2.4-.7-2.9z"/><path d="M42.9 3.7c4.4 5.2 10.3 9.4 17.9 12 1.5.5 1.5 1.9.1 2.4-7.2 2.7-12.7 7.2-16.2 12-1 1.3-3.1.2-2.3-1.3 2.7-5.1 6.9-9.1 11.7-11.8C48.5 14.2 43.8 10.2 40.7 5.4 39.7 3.9 41.7 2.4 42.9 3.7z"/></svg></button><i aria-hidden="true"></i><button class="tam"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg><span data-m="tamEkran">Tam ekran izle</span></button></div>
+  </section>
+
+  <section class="bosslar" id="bosslar" data-muzik="stone_sentinel">
+    <h2 class="gizli" data-m="bosslar">Bosslar</h2>
+    <div class="zemin"><div class="sahne gel"><img src="/site/anime/boss-nobetci.avif" srcset="/site/anime/boss-nobetci-kucuk.avif 960w, /site/anime/boss-nobetci.avif 1672w" sizes="(max-aspect-ratio: 1/1) 130vw, 100vw" alt="" fetchpriority="low" decoding="async" width="1672" height="941"></div></div>
+    <div class="yazi" aria-live="polite">
+      <article data-boss="nobetci"><h3 data-m="nobetciAd"><span>Taş</span> <span>Nöbetçi</span></h3><p data-m="nobetci">Duvar sandığın kalıntı ayağa kalkar. Göğsündeki çan hâlâ çalıyor.</p><dl><div><dt data-m="nerede">Nerede</dt><dd data-m="nobetciYer">Altınova'nın tepesinde</dd></div><div><dt data-m="nasil">Nasıl yenilir</dt><dd data-m="nobetciNasil">Yumruğu yere saplanınca parlayan iki bileğini kır.</dd></div></dl></article>
+      <article data-boss="turna" hidden><h3 data-m="turnaAd"><span>Uçurum</span> <span>Turnası</span></h3><p data-m="turna">Kanadını açınca iki köye öğle vakti akşam olur.</p><dl><div><dt data-m="nerede">Nerede</dt><dd data-m="turnaYer">Rüzgâr Dişleri'nde, bulutların üstünde</dd></div><div><dt data-m="nasil">Nasıl yenilir</dt><dd data-m="turnaNasil">Çanı çal. Sese yavaşlayınca boynundaki altın halkaya vur.</dd></div></dl></article>
+      <article data-boss="kok" hidden><h3 data-m="kokAd"><span>Kök</span> <span>Ana</span></h3><p data-m="kok">Bütün orman aynı köke bağlı. Bir dala basarsan haberi olur.</p><dl><div><dt data-m="nerede">Nerede</dt><dd data-m="kokYer">Kök Kütüphane'nin salonunda</dd></div><div><dt data-m="nasil">Nasıl yenilir</dt><dd data-m="kokNasil">Önce iki yanı, sonra göğsü. Ateş kullanma, kitaplar yanar.</dd></div></dl></article>
+      <article data-boss="geyik" hidden><h3 data-m="geyikAd"><span>Ayaz</span> <span>Geyiği</span></h3><p data-m="geyik">Kuzey ışıkları boynuzlarında kışlar. Ziyaretçi sevmez.</p><dl><div><dt data-m="nerede">Nerede</dt><dd data-m="geyikYer">Ayaz Boğazı'nda, donmuş denizin ortasında</dd></div><div><dt data-m="nasil">Nasıl yenilir</dt><dd data-m="geyikNasil">Boynuzlarındaki dört halkayı kır. Durduğun buz da kırılacak.</dd></div></dl></article>
+      <article data-boss="ejder" hidden><h3 data-m="ejderAd"><span>Son</span> <span>Koruyucu</span></h3><p data-m="ejder">Kraterin dibinde yatıyor. İnenlerden anlatmaya dönen olmadı.</p><dl><div><dt data-m="nerede">Nerede</dt><dd data-m="ejderYer">Kül Tacı'nda, fırtınanın içinde</dd></div><div><dt data-m="nasil">Nasıl yenilir</dt><dd data-m="ejderNasil">Bulutunu rüzgârla dağıt, sonra boynuzlarındaki mühürleri kır.</dd></div></dl></article>
+    </div>
+    <button id="dovus"></button>
+    <div class="sira" role="group" aria-label="Boss" data-ad="bosslar">
+      <button data-boss="nobetci"><img src="/site/anime/boss-nobetci-yuz.avif" alt="" loading="lazy" decoding="async" width="360" height="225"></button><button data-boss="turna"><img src="/site/anime/boss-turna-yuz.avif" alt="" loading="lazy" decoding="async" width="360" height="225"></button><button data-boss="kok"><img src="/site/anime/boss-kok-yuz.avif" alt="" loading="lazy" decoding="async" width="360" height="225"></button><button data-boss="geyik"><img src="/site/anime/boss-geyik-yuz.avif" alt="" loading="lazy" decoding="async" width="360" height="225"></button><button data-boss="ejder"><img src="/site/anime/boss-ejder-yuz.avif" alt="" loading="lazy" decoding="async" width="360" height="225"></button>
+    </div>
+  </section>
+
+  <section class="silahlar" id="silahlar" data-muzik="observatory">
+    <h2 class="gizli" data-m="silahlar">Silahlar</h2>
+    <div class="leke" aria-hidden="true"></div>
+    <div class="dizi" role="group"></div>
+    <div class="yazi">
+      <div class="tur" role="group"><button data-silah="kilic" data-m="kilic">Kılıç</button><button data-silah="asa" data-m="asa">Asa</button><button data-silah="yay" data-m="yay">Yay</button></div>
+      <div class="hal" aria-live="polite"><h3></h3><p></p></div>
+      <div class="vurus"><div class="kasa cerceve"></div><div class="element" role="group"><button data-element="ates" data-m="ates">Ateş</button><button data-element="buz" data-m="buz">Ayaz</button><button data-element="ruzgar" data-m="ruzgar">Rüzgâr</button><button data-element="simsek" data-m="simsek">Yıldırım</button></div><p class="buyuadi" aria-live="polite"></p></div>
+    </div>
+  </section>
+
+  <section class="dunya" id="dunya" data-muzik="goldenfield">
+    <h2 class="gizli" data-m="dunya">Dünya</h2>
+    <div class="paneller">
+      <article data-yer="altinova"><img src="/site/dunya/altinova.avif" srcset="/site/dunya/altinova-kucuk.avif 960w, /site/dunya/altinova.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="true"><b data-m="altinovaAd">Altınova</b></button><div><h3 data-m="altinovaAd">Altınova</h3><p data-m="altinova">Burada herkes buğdaydan anlar. Gökten anlayan tek kişi bu sabah gitti.</p></div></article>
+      <article data-yer="ruzgar"><img src="/site/dunya/ruzgar.avif" srcset="/site/dunya/ruzgar-kucuk.avif 960w, /site/dunya/ruzgar.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="false"><b data-m="ruzgarAd">Rüzgâr Dişleri</b></button><div><h3 data-m="ruzgarAd">Rüzgâr Dişleri</h3><p data-m="ruzgarSoz">Köprü ustası işe yürüyerek gelir, eve uçarak döner.</p></div></article>
+      <article data-yer="kok"><img src="/site/dunya/kok.avif" srcset="/site/dunya/kok-kucuk.avif 960w, /site/dunya/kok.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="false"><b data-m="kutupAd">Kök Kütüphane</b></button><div><h3 data-m="kutupAd">Kök Kütüphane</h3><p data-m="kutup">Kitapları rafa kökler kaldırır. Kimin geç getirdiğini de onlar hatırlar.</p></div></article>
+      <article data-yer="ayaz"><img src="/site/dunya/ayaz.avif" srcset="/site/dunya/ayaz-kucuk.avif 960w, /site/dunya/ayaz.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="false"><b data-m="ayazAd">Ayaz Boğazı</b></button><div><h3 data-m="ayazAd">Ayaz Boğazı</h3><p data-m="ayaz">Gemiler kırk üç gündür demirli. Demir atan olmadı.</p></div></article>
+      <article data-yer="ayna"><img src="/site/dunya/ayna.avif" srcset="/site/dunya/ayna-kucuk.avif 960w, /site/dunya/ayna.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="false"><b data-m="aynaAd">Ayna Koyu</b></button><div><h3 data-m="aynaAd">Ayna Koyu</h3><p data-m="ayna">Balığın fiyatını kediler belirler. Pazarlık kısa sürer.</p></div></article>
+      <article data-yer="kul"><img src="/site/dunya/kul.avif" srcset="/site/dunya/kul-kucuk.avif 960w, /site/dunya/kul.avif 1920w" sizes="(max-aspect-ratio: 1/1) 140vw, 60vw" alt="" loading="lazy" decoding="async" width="1920" height="1080"><button aria-expanded="false"><b data-m="kulAd">Kül Tacı</b></button><div><h3 data-m="kulAd">Kül Tacı</h3><p data-m="kul">Bir krater. Geniş, sessiz ve boş değil.</p></div></article>
+    </div>
+  </section>
+
+  <section class="at" id="at" data-muzik="flight">
+    <h2 data-m="at">Islık çal, gelsin.</h2>
+    <div class="ikili"><div class="cizim cerceve"></div><div class="oyunda cerceve"></div></div>
+    <div class="haller">
+      <button><i aria-hidden="true"></i><b data-m="at1Ad">İlk gün</b><span data-m="at1">Eyeri eski, huyu iyi.</span></button>
+      <button><i aria-hidden="true"></i><b data-m="at2Ad">Yarı yol</b><span data-m="at2">Yokuşta yavaşlamaz. Düşerken çağır, altına koşar.</span></button>
+      <button><i aria-hidden="true"></i><b data-m="at3Ad">Son hâli</b><span data-m="at3">Suyun üstünde koşar, sıçrayınca süzülür.</span></button>
+    </div>
+  </section>
+
+  <section class="duello" id="duello">
+    <div class="bas"><h2 data-m="duello">Arkadaşınla 1'e 1</h2><p data-m="duelloSoz">Hikâyedeki bütün silahlar ve büyüler. Bu kez karşındaki de gerçek biri.</p></div>
+    <div class="cerceve"></div>
+    <div class="alt">
+      <ol>
+        <li><b data-m="adim1">Odayı aç</b><span data-m="adim1Soz">Silah sayısını, uçuşu, canı ve raundu sen seçersin.</span></li>
+        <li><b data-m="adim2">Kodu gönder</b><span data-m="adim2Soz">Arkadaşın kodu yazar, karşına çıkar.</span></li>
+        <li><b data-m="adim3">Meydana çıkın</b><span data-m="adim3Soz">Dövüşün ortasında üç silahın arasında geçersin.</span></li>
+      </ol>
+      <a class="oyna" href="%BASE_URL%oyun?duello" data-m="duelloAc">Arkadaşını çağır</a>
+    </div>
+  </section>
+</main>
+<footer class="altlik" id="altlik" data-muzik="title">
+  <div class="zemin"><img src="/site/anime/altlik.avif" srcset="/site/anime/altlik-kucuk.avif 960w, /site/anime/altlik.avif 1672w" sizes="(max-aspect-ratio: 1/1) 170vh, 100vw" alt="" loading="lazy" decoding="async" width="1672" height="941"></div>
+  <div class="yazi"><h2 class="logo" lang="en">%GAME_NAME%</h2><a class="oyna" href="%BASE_URL%oyun" data-oyna="hemen">Hemen oyna</a></div>
+  <a class="imza" href="https://emreocel.com"><img src="/site/imza.svg" alt="Emre Öcel, emreocel.com" width="1052" height="326" loading="lazy"></a>
+  <a class="kucukbag" href="%BASE_URL%kaynaklar" data-m="kaynaklar">Kaynaklar</a>
+</footer>
+<dialog class="sinema" id="sinema">
+  <video playsinline preload="none" width="1920" height="1080"></video>
+  <div class="kumanda"><button data-is="oynat"></button><input type="range" min="0" max="1000" value="0" step="1"><output>0:00</output><button data-is="ses"></button><button data-is="kapat"></button></div>
+</dialog>
+<script type="module" src="/src/site/main.ts"></script>
+</body>
+</html>

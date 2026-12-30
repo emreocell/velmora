@@ -1,0 +1,14 @@
+{
+  "name": "duello-sunucu",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node start.mjs",
+    "dene": "node start.mjs --dene"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}

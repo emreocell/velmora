@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-m="ad">Kaynaklar: %GAME_NAME%</title><meta name="description" data-m="tanim" content="Oyunda kullanılan hazır parçalar: at modeli, hareket kütüphaneleri, yazı tipleri, kod kütüphaneleri, yapanları ve lisansları.">
+<meta name="theme-color" content="#F6ECD8">
+%SITE_META%
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/GrenzeGotisch-logo.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/HankenGrotesk.woff2" crossorigin>
+<link rel="stylesheet" href="/src/site/site.css">
+</head>
+<body class="kaynak">
+<header><a class="logo" href="%BASE_URL%" lang="en">%GAME_NAME%</a><button id="dil"></button></header>
+<main>
+  <div class="giris">
+    <h1 data-m="baslik">Kaynaklar</h1>
+    <p data-m="giris">Oyunda kullanılan, başkasının emeği olan her şey burada yazar. Listede olmayan her şey bu oyun için üretildi.</p>
+    <div class="cerceve"><img src="/site/anime/at-2.avif" srcset="/site/anime/at-2-kucuk.avif 960w, /site/anime/at-2.avif 1672w" sizes="(max-aspect-ratio: 1/1) 100vw, 34vw" alt="" width="1672" height="941"></div>
+  </div>
+  <dl>
+    <div><dt lang="en">Akhal-Teke Stallion — Rigged &amp; Animated 3D Model</dt>
+      <dd class="kim"><a href="https://sketchfab.com/animalanimator">Animal Animator</a> (animalanimator.com), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></dd>
+      <dd data-m="at">Binek at. Değiştirildi: gövde sadeleştirildi ve yeniden oranlandı, dokular baştan boyandı, iskelet 56 kemiğe indi, yele, kuyruk ve koşum eklendi; dörtnal ve tırıs yeni iskelete aktarıldı, öteki hareketler onlardan üretildi.</dd></div>
+    <div><dt lang="en">Universal Animation Library 1 (Standard)</dt>
+      <dd class="kim"><a href="https://quaternius.com">Quaternius</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></dd>
+      <dd data-m="hareket1">Kahramanın yürüyüş, hafif koşu, tam hız, yan ve geri adım, sıçrama, iniş, takla ve yüzme kliplerinin gövde hareketi.</dd></div>
+    <div><dt lang="en">Universal Animation Library 2 (Standard)</dt>
+      <dd class="kim"><a href="https://quaternius.com">Quaternius</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></dd>
+      <dd data-m="hareket2">Üç kılıç vuruşunun, sırtüstü düşüşün ve kalkışın gövde hareketi. İki kütüphanenin de modeli ve dosyaları oyunda yoktur; gereken klipler kahramanın iskeletine aktarıldı, elden yazılmış duruşlarla birleştirildi.</dd></div>
+    <div><dt data-m="yazi">Yazı tipleri</dt>
+      <dd class="kim"><a href="https://openfontlicense.org">SIL Open Font License 1.1</a></dd>
+      <dd><a href="https://github.com/Omnibus-Type/Grenze-Gotisch">Grenze Gotisch</a>, <a href="https://github.com/DylanYoungKoto/FacultyGlyphic">Faculty Glyphic</a>, <a href="https://github.com/marcologous/hanken-grotesk">Hanken Grotesk</a>, <a href="https://github.com/huertatipografica/Alegreya-Sans">Alegreya Sans</a>. <span data-m="yaziSoz">Her biri kendi proje yazarlarınındır.</span></dd></div>
+    <div><dt data-m="kod">Kod kütüphaneleri</dt>
+      <dd class="kim"><a href="https://opensource.org/license/mit">MIT</a></dd>
+      <dd><a href="https://github.com/mrdoob/three.js">three.js</a> <span data-m="kodUc">(çizim),</span> <a href="https://github.com/dmotz/trystero">Trystero</a> <span data-m="kodAg">(1'e 1 bağlantısı). Her biri kendi yazarlarınındır.</span></dd></div>
+  </dl>
+</main>
+<script type="module" src="/src/site/kaynaklar.ts"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "altinova": { "region": "goldenfield", "eye": [-12, 660, 3], "look": [4, 520, 10], "fov": 45, "hour": 17.6 },
+  "ruzgar": { "region": "windteeth", "eye": [-794, 142, 6], "look": [-900, 240, 20], "fov": 50, "hour": 8.5 },
+  "kok": { "region": "rootlibrary", "eye": [-440, -580, 4], "look": [-490, -640, 14], "fov": 55, "hour": 10 },
+  "ayaz": { "region": "froststrait", "eye": [628, -408, 10], "look": [740, -540, 12], "fov": 45, "hour": 18.6 },
+  "ayna": { "region": "mirrorcove", "eye": [752, 684, 10], "look": [900, 716, 6], "fov": 45, "hour": 17.6 },
+  "kul": { "region": "ashcrown", "eye": [34, -926, 7], "look": [-60, -1040, 28], "fov": 62, "hour": 17.5 }
+}

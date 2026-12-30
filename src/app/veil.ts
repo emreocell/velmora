@@ -1,0 +1,29 @@
+/** Uzak iki yer arasındaki geçiş: ekran gölge rengine iner, iş görülür, açılır. */
+const SECONDS = 0.42, COLOR = '#2B3158', PATIENCE = 8;
+
+export class Veil {
+  private readonly el = document.createElement('div');
+  private shade = 0;
+  private work: (() => void) | null = null;
+
+  constructor(parent: HTMLElement) {
+    this.el.style.cssText = `position:absolute;inset:0;background:${COLOR};opacity:0;pointer-events:none`;
+    parent.append(this.el);
+  }
+  /** `ready` verilirse perde o doğru olana, en çok `PATIENCE` saniye kapalı kalır. */
+  over(work: () => void, ready: () => boolean = () => true): void { this.work = work; this.ready = ready; }
+  private ready: () => boolean = () => true;
+  private wait = 0;
+  update(dt: number): void {
+    if (!this.work && (this.wait -= dt) > 0 && !this.ready()) return;
+    const to = this.work ? 1 : 0;
+    if (this.shade === to) return;
+    this.shade = to ? Math.min(1, this.shade + dt / SECONDS) : Math.max(0, this.shade - dt / SECONDS);
+    this.el.style.opacity = this.shade.toFixed(3);
+    if (this.shade < 1 || !this.work) return;
+    this.work();
+    this.work = null;
+    this.wait = PATIENCE;
+  }
+  dispose(): void { this.el.remove(); }
+}

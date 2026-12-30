@@ -1,0 +1,59 @@
+/** Düellonun oyununu kurar: çizen uç bütün arenayla, kör uç yalnız zemin ve katılarla. İkisinde de aynı kahraman ve aynı savaş çalışır. */
+import { Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
+import { inSlices, warmAll } from '../app/warmup';
+import type { Lang, Quality } from '../contracts';
+import { Game } from '../core/game';
+import { createSave, type Save } from '../core/save';
+import { prepareAtlas } from '../fx/particles/atlas';
+import { Player } from '../player';
+import type { HeroBody } from '../player/figure';
+import { createHeroBody, type HeroFigure } from '../player/hero/body';
+import { ArenaPlan, ArenaStage, HOUR, RING } from './arena';
+import { Bout, fence } from './bout';
+import type { DuelClient } from './client';
+import { clearSight } from './visibility';
+import { RANK } from './foeSpells';
+
+export interface Side {
+  client: DuelClient; /** Saniye; iki uç aynı saati paylaşmak zorunda değildir. */ clock: () => number;
+  seed?: number; lang?: Lang; quality?: Quality; save?: Save;
+}
+export interface Table { game: Game; player: Player; bout: Bout }
+export interface Seen extends Table { stage: ArenaStage; mine: HeroFigure; his: HeroFigure }
+export interface Screen { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera; /** Yükleme payı, 0..1. */ loading?(k: number): void; /** Çekirdek hazır, arena daha yok: ekranlar burada açılır. */ begun?(table: Table): Promise<void>; /** Her şey yerinde, son derlemeden önce. */ framed?(table: Table): void }
+
+const WEAPONS = ['sword', 'staff', 'bow'] as const;
+const SHARE = { fight: 0.2, stage: 0.55, hero: 0.68 };
+
+/** Hikâyenin kaydına dokunmayan, sayfayla birlikte unutulan defter. */
+export const forgetful = (): Save => { const kept = new Map<string, string>(); return createSave({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) }); };
+
+/** Çizmeyen ekran kartı: sorulan yeteneği söyler, gerisini yutar. */
+const KNOWN: Record<string, unknown> = { extensions: { has: () => false }, capabilities: { isWebGL2: true, maxTextureSize: 4096, getMaxAnisotropy: () => 1 }, domElement: { width: 640, height: 360 }, getRenderTarget: () => null };
+const DUMB = new Proxy(KNOWN, { get: (t, k) => (k in t ? t[k as string] : () => undefined) }) as unknown as WebGLRenderer;
+const HAND = new Vector3(0, 1.2, 0);
+const bare = (player: Player): HeroBody => ({ object: new Object3D(), update() {}, settle() {}, hold() {}, dispose() {}, tail: (out) => out.copy(player.position), tip: (out) => out.copy(player.position).add(HAND) });
+
+function sit({ renderer, scene, camera }: Pick<Screen, 'renderer' | 'scene' | 'camera'>, { client, clock, seed = 1, lang, quality, save = forgetful() }: Side, plan: ArenaPlan): Table {
+  const game = new Game({ renderer, scene, camera, seed, save, ...(lang && { lang }), ...(quality && { quality }) }); game.provide('terrain', plan.ground); game.air.hour = HOUR;
+  for (const s of plan.solids) game.solids.add(s);
+  const player = new Player(game); return { game, player, bout: new Bout(game, player, client, RING, clock) };
+}
+
+/** Robotun ve sınamanın ucu. */
+export async function openBlind(side: Side): Promise<Table> {
+  const table = sit({ renderer: DUMB, scene: new Scene(), camera: new PerspectiveCamera(50, 16 / 9, 0.1, 4000) }, side, new ArenaPlan()), { game, player, bout } = table;
+  await game.systems.add(bout); await game.systems.add(player); player.wear(bare(player)); await game.systems.add(fence(bout)); return table;
+}
+
+/** Oyuncunun ucu. Büyülerin ışıkları arena derlenmeden önce sahnededir; ışık sayısı bir daha değişmez. */
+export async function openSeen(screen: Screen, side: Side): Promise<Seen> {
+  const plan = new ArenaPlan(), table = sit(screen, side, plan), { game, player, bout } = table, { systems, ctx } = game, tell = screen.loading ?? ((): void => undefined);
+  clearSight(ctx.scene, player.position);
+  await screen.begun?.(table); await prepareAtlas(ctx.renderer); const stage = new ArenaStage(ctx, plan, () => game.fx.gray);
+  await systems.add(bout); await inSlices(bout.fight.combat.rehearse()); tell(SHARE.fight);
+  await stage.init(); tell(SHARE.stage);
+  const mine = await createHeroBody(ctx, player.motionView), his = await createHeroBody(ctx, bout.foe.view); await Promise.all(WEAPONS.flatMap((w) => [mine.rank(w, RANK), his.rank(w, RANK)])); tell(SHARE.hero);
+  await systems.add(player); player.wear(mine); bout.foe.wear(his); await systems.add(fence(bout)); systems.adopt(stage); game.draw = () => { stage.painter.render(); };
+  screen.framed?.(table); game.advance(0); await warmAll(game, (k) => tell(SHARE.hero + (1 - SHARE.hero) * k)); return { ...table, stage, mine, his };
+}

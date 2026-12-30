@@ -1,0 +1,7 @@
+node_modules/** -text
+*.jpg binary
+*.png binary
+*.ttf binary
+*.woff2 binary
+*.glb binary
+* text=auto eol=lf

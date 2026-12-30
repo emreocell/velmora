@@ -1,0 +1,23 @@
+[
+  {"out": "gok-ova.jpg", "cols": 3, "width": 800, "cells": [
+    {"file": "docs/ref/cevre/bugun-ova.png", "name": "bugün"}, {"query": "yer=altinova&hour=17.5&bak=-12,660,3,4,300,46", "name": "yeni"}, {"file": "docs/ref/cevre/c-ova.png", "name": "hedef: ova"},
+    {"query": "hour=17.5&bak=200,100,230,560,-200,300", "name": "yeni: kümeler"}, {"query": "hour=17.5&bak=-120,40,400,-412,200,410", "name": "yeni: bulutların arasında"}, {"file": "docs/ref/cevre/c-gok.png", "name": "hedef: gök"}
+  ]},
+  {"out": "gok-saat.jpg", "cols": 2, "width": 960, "cells": [
+    {"query": "hour=6.9&bak=-12,660,6,4,300,60", "name": "sabah"}, {"query": "hour=12&bak=-12,660,6,4,300,60", "name": "gün"},
+    {"query": "hour=17.6&bak=-12,660,6,4,300,60", "name": "altın saat"}, {"query": "hour=23&bak=-12,660,6,4,300,60", "name": "gece"}
+  ]},
+  {"out": "gok-bolge.jpg", "cols": 3, "width": 640, "cells": [
+    {"query": "yer=altinova&hour=17.6", "name": "Altınova"}, {"query": "yer=ayna&bak=752,684,40,900,780,50", "name": "Ayna Koyu"}, {"query": "yer=dis&bak=-400,330,40,-700,120,30", "name": "Rüzgâr Dişleri"},
+    {"query": "yer=kok&bak=-270,-420,60,-510,-650,60", "name": "Kök Kütüphane"}, {"query": "yer=ayaz&bak=560,-372,40,830,-570,100", "name": "Ayaz Boğazı"}, {"query": "yer=kul&bak=-120,-700,30,60,-960,230", "name": "Kül Tacı"},
+    {"query": "yer=gozlemevi&bak=122,176,1.8,10,10,40", "name": "Eski Gözlemevi"}, {"query": "yer=altinova&storm=1", "name": "fırtına"}, {"query": "yer=kok", "name": "Kök Kütüphane, orman altı"}
+  ]},
+  {"out": "gok-ucus.jpg", "cols": 3, "width": 640, "lab": "oyun", "cells": [
+    {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 1}, {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 4}, {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 7},
+    {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 10}, {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 13}, {"query": "an=serbest&yer=-12,900,0,395&bak=0.03&tus=forward,dash&saat=17.5", "t": 17}
+  ]},
+  {"out": "gok-donus.jpg", "cols": 4, "width": 560, "cells": [
+    {"query": "hour=17.4&bak=60,260,140,60,-140,190", "name": "0°"}, {"query": "hour=17.4&bak=60,260,140,343,-23,190", "name": "45°"}, {"query": "hour=17.4&bak=60,260,140,460,260,190", "name": "90°"}, {"query": "hour=17.4&bak=60,260,140,343,543,190", "name": "135°"},
+    {"query": "hour=17.4&bak=60,260,140,60,660,190", "name": "180°"}, {"query": "hour=17.4&bak=60,260,140,-223,543,190", "name": "225°"}, {"query": "hour=17.4&bak=60,260,140,-340,260,190", "name": "270°"}, {"query": "hour=17.4&bak=60,260,140,-223,-23,190", "name": "315°"}
+  ]}
+]

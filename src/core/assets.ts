@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { modelLoader } from './modelLoader';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import type { GameContext } from '../contracts';
+
+const ANISOTROPY = 8;
+const KTX2_WORKERS = 2;
+const PHONE_EDGE = 1024;
+
+/** Yalnız bu yükleyicinin sahip olduğu renk atlasları. Ters çevrilmiş resmin yönü korunur. */
+export async function phoneBitmap(image: ImageBitmap): Promise<ImageBitmap> {
+  const scale = PHONE_EDGE / Math.max(image.width, image.height);
+  if (scale >= 1) return image;
+  const small = await createImageBitmap(image, {
+    resizeWidth: Math.round(image.width * scale), resizeHeight: Math.round(image.height * scale),
+    resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+  });
+  image.close();
+  return small;
+}
+
+/** Aynı adres bir kez iner. Modeller her istekte iskeletiyle kopyalanır; geometri ve malzeme paylaşılır. */
+export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
+  private readonly ktx2: KTX2Loader;
+  private readonly gltf: ReturnType<typeof modelLoader>;
+  private readonly images = new THREE.TextureLoader();
+  private readonly sheets = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  private readonly skins = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  private readonly models = new Map<string, Promise<THREE.Object3D>>();
+  private readonly textures = new Map<string, Promise<THREE.Texture>>();
+  private readonly anisotropy: number;
+
+  constructor(renderer: THREE.WebGLRenderer, private readonly phone = false) {
+    this.ktx2 = new KTX2Loader().setWorkerLimit(KTX2_WORKERS).detectSupport(renderer);
+    this.gltf = modelLoader().setKTX2Loader(this.ktx2);
+    this.anisotropy = Math.min(ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
+  }
+
+  loadModel = async (url: string): Promise<THREE.Object3D> => clone(await once(this.models, url, async () => {
+    const { scene, animations } = await this.gltf.loadAsync(url);
+    scene.animations = animations;
+    return scene;
+  }));
+
+  /** ImageBitmap yönü yüklemede sabitlenir. UV yönü sonradan değişebilen dokular eski yoldan gider. */
+  private async image(url: string): Promise<THREE.Texture> {
+    if (url.endsWith('.ktx2')) return this.ktx2.loadAsync(url);
+    if (typeof createImageBitmap !== 'undefined') {
+      const skin = url.startsWith('models/kahraman2/') && !url.endsWith('/gece.webp');
+      const sheet = /^(world\/gok\/|img\/doga\/|world\/doga\/(dal|kabuk|basak|cicek)\.|\/?models\/halk\/)/.test(url);
+      if (skin || sheet) {
+        try {
+          const bitmap = await (skin ? this.skins : this.sheets).loadAsync(url);
+          return new THREE.Texture(this.phone ? await phoneBitmap(bitmap) : bitmap);
+        }
+        catch { /* Tarayıcının normal resim çözücüsünü dene. */ }
+      }
+    }
+    return this.images.loadAsync(url);
+  }
+
+  loadTexture = (url: string, o: { srgb?: boolean; repeat?: boolean } = {}): Promise<THREE.Texture> =>
+    once(this.textures, `${url}|${o.srgb !== false}|${!!o.repeat}`, async () => {
+      const t = await this.image(url);
+      t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+      if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = this.anisotropy;
+      t.needsUpdate = true;
+      return t;
+    });
+
+  dispose(): void { this.ktx2.dispose(); for (const t of this.textures.values()) void t.then((x) => { x.dispose(); if (typeof ImageBitmap !== 'undefined' && x.image instanceof ImageBitmap) x.image.close(); }, () => {}); }
+}
+
+/** Başarısız indirme bellekte kalmaz; sonraki istek yeniden dener. */
+const once = <T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> => {
+  let hit = cache.get(key);
+  if (!hit) {
+    hit = load();
+    cache.set(key, hit);
+    hit.catch(() => cache.delete(key));
+  }
+  return hit;
+};

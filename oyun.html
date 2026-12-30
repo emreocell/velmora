@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="%BASE_URL%">
+<title data-en="Play %GAME_NAME%">Oyna: %GAME_NAME%</title><meta name="description" data-en="The game opens in this tab. Play the story, or open a room and duel a friend one on one." content="Oyun bu sekmede açılır. Hikâyeyi oyna ya da oda açıp arkadaşınla 1'e 1 düello yap.">
+<meta name="theme-color" content="#2b3158">
+%SITE_META%
+<script>if(!navigator.language.startsWith("tr")){document.documentElement.lang="en";document.title=document.querySelector("title").dataset.en;(function(m){m.content=m.dataset.en})(document.querySelector("[name=description]"))}</script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2b3158}
+#app{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 108%,#d98a5a 0,#9a5f6c 26%,#51497a 55%,#2b3158 100%)}
+#app>canvas{display:block;opacity:0;transition:opacity 1.8s ease-out}#app>canvas.hazir{opacity:1}
+#bekle{position:fixed;left:50%;top:45%;width:calc(2*min(38.5vh,41vw));transform:translate(-50%,-50%);pointer-events:none}#bekle path{fill:none;stroke:#FFF3C9;stroke-width:1.5px;stroke-opacity:.42;stroke-dasharray:.2137 .7863;stroke-dashoffset:-.5;vector-effect:non-scaling-stroke}#bekle svg{display:block;overflow:visible}
+body>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+@media(prefers-reduced-motion:reduce){#app>canvas{transition:none}}
+</style>
+</head>
+<body><h1 lang="en">%GAME_NAME%</h1><div id="app"></div><div id="bekle"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path pathLength="46" d="M71.93 -69.47A100 100 0 0 1 -24.19 97.03"/></svg></div>
+<script>/* Sayfanın bıraktığı çember, oyun kendi çemberini çizene dek durur; düelloda çember yoktur. */
+(function(){var c=document.getElementById("bekle");if(/[?&]duello/.test(location.search)){c.remove();return}new MutationObserver(function(_,m){if(document.querySelector("#app .halo")){m.disconnect();c.remove()}}).observe(document.getElementById("app"),{childList:true,subtree:true})})()</script>
+<script type="module" src="/src/main.ts"></script></body>
+</html>
