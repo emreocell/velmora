@@ -5,7 +5,7 @@ import { BRUSH_GLSL } from '../terrain/brush';
 import { LIGHT_GLSL, type WorldUniforms } from '../terrain/light';
 import { CURRENT_LINES } from './currents';
 
-const RIBBONS: Record<Quality, number> = { low: 3, mid: 5, high: 6 }, STEP = 1, TWIST = 0.012, STRIDE = 6;
+const RIBBONS: Record<Quality, number> = { low: 3, mid: 5, high: 6, ultra: 6 }, STEP = 1, TWIST = 0.012, STRIDE = 6;
 
 const VERTEX = /* glsl */ `
 attribute vec3 aAlong; attribute vec4 aTrack; varying vec4 vTrack; varying vec3 vWorld; uniform float uTime;

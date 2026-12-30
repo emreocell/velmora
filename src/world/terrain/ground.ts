@@ -6,7 +6,7 @@ import type { GameContext, Quality } from '../../contracts';
 const LAYERS = ['SOIL', 'STONE', 'MEADOW', 'FOREST', 'ASH', 'SAND', 'SNOW', 'LITTER', 'CLIFF'] as const;
 const FACE = LAYERS.length - 1, LITTER = FACE - 1;
 /** Dosyadaki karo boyu ve ekran kartına giden boy, piksel. */
-const SOURCE = 1024, SIZE: Record<Quality, number> = { low: 512, mid: 1024, high: 1024 }, ANISOTROPY: Record<Quality, number> = { low: 1, mid: 2, high: 4 };
+const SOURCE = 1024, SIZE: Record<Quality, number> = { low: 512, mid: 1024, high: 1024, ultra: 1024 }, ANISOTROPY: Record<Quality, number> = { low: 1, mid: 2, high: 4, ultra: 16 };
 /** Karoların ortalama baytı; rengi okurken kare alınır ve buna bölünür, ton çarpanının ortalaması 1 çıkar. */
 const MEAN_BYTE = 129, HALF = 128;
 
@@ -21,16 +21,19 @@ for (let i = 0; i < LAYERS.length; i++) plain.set([...Array<number>(3).fill(i ==
 export const groundUniforms: { uGround: { value: DataArrayTexture } } = { uGround: { value: layered(plain, 1) } };
 
 export async function loadGround(ctx: Pick<GameContext, 'loadTexture' | 'quality'>): Promise<void> {
-  const [colour, height, face] = (await Promise.all(['zemin', 'zemin-yukseklik', 'kaya'].map((n) => ctx.loadTexture(`world/doga/${n}.webp`, { srgb: false })))).map((t) => t.image as CanvasImageSource), size = SIZE[ctx.quality];
+  const quality = ctx.quality;
+  const [colour, height, face] = (await Promise.all(['zemin', 'zemin-yukseklik', 'kaya'].map((n) => ctx.loadTexture(`world/doga/${n}.webp`, { srgb: false })))).map((t) => t.image as CanvasImageSource), size = SIZE[quality];
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d', { willReadFrequently: true })!, all = new Uint8Array(size * size * 4 * LAYERS.length);
   canvas.width = canvas.height = size;
   const read = (image: CanvasImageSource, layer: number): Uint8ClampedArray => { pen.drawImage(image, 0, layer * SOURCE, SOURCE, SOURCE, 0, 0, size, size); return pen.getImageData(0, 0, size, size).data; };
   for (let layer = 0; layer < FACE; layer++) {
+    if (ctx.quality !== quality) return;
     const from = layer * size * size * 4, h = read(height!, layer);
     all.set(read(colour!, layer), from);
     for (let k = 0; k < h.length; k += 4) all[from + k + 3] = h[k]!;
     await new Promise((done) => setTimeout(done));
   }
+  if (ctx.quality !== quality) return;
   all.set(read(face!, 0), FACE * size * size * 4);
   const t = layered(all, size); t.anisotropy = ANISOTROPY[ctx.quality];
   // Karta geçen verinin işlemci kopyası bırakılır.

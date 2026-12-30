@@ -1,7 +1,7 @@
 /** Bütün modüllerin ortak dili. Yalnız orkestratör değiştirir. Birim metre/saniye, y yukarı. */
 import type { Camera, Color, Object3D, Scene, Texture, Vector3, WebGLRenderer } from 'three';
 
-export type Quality = 'low' | 'mid' | 'high';
+export type Quality = 'low' | 'mid' | 'high' | 'ultra';
 export type Lang = 'tr' | 'en';
 export type Weapon = 'sword' | 'staff' | 'bow';
 export type Element = 'fire' | 'frost' | 'wind' | 'storm';

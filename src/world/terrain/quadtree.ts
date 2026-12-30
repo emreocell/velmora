@@ -1,21 +1,25 @@
 /** Kameraya göre karo seçimi. Kare başına nesne üretmez; sonuç iki sabit diziye yazılır. */
+import type { Quality } from '../../contracts';
 import type * as THREE from 'three';
 import { CELL, CELLS, EXTENT, LEVELS, TILE, type HeightField } from './field';
 
 const HALF = EXTENT / 2, ROOTS = CELLS / TILE / 2 ** (LEVELS - 1);
-export const MAX_TILES = 2048;
+export const MAX_TILES: Record<Quality, number> = { low: 2048, mid: 2048, high: 2048, ultra: 8192 };
 /** Morf, kat aralığının bu payında başlar ve biter. Gölgelendiriciyle ortak. */
 export const MORPH_START = 0.7, MORPH_SPAN = 0.25;
 
 export class Quadtree {
   /** Örnek başına: köşe hücresi x, z, adım, kat */
-  readonly full = new Float32Array(MAX_TILES * 4);
-  readonly quarter = new Float32Array(MAX_TILES * 4);
+  readonly full: Float32Array;
+  readonly quarter: Float32Array;
   fullCount = 0; quarterCount = 0;
   private x = 0; private z = 0; private lift = 0; private range = 200;
   private planes: readonly THREE.Plane[] = [];
 
-  constructor(private readonly field: HeightField) {}
+  constructor(private readonly field: HeightField, capacity = MAX_TILES.high) {
+    this.full = new Float32Array(capacity * 4);
+    this.quarter = new Float32Array(capacity * 4);
+  }
 
   /** `lift`: kameranın araziden yüksekliği; yükseldikçe ince katlar bırakılır. */
   select(x: number, z: number, lift: number, range: number, frustum: THREE.Frustum): void {
@@ -48,7 +52,7 @@ export class Quadtree {
 }
 
 function put(to: Float32Array, n: number, x: number, z: number, l: number): number {
-  if (n >= MAX_TILES) return n;
+  if (n * 4 >= to.length) return n;
   to[n * 4] = x; to[n * 4 + 1] = z; to[n * 4 + 2] = 2 ** l; to[n * 4 + 3] = l;
   return n + 1;
 }

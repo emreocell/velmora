@@ -46,12 +46,12 @@ const SPECS: Record<RegionId, Spec> = {
     },
     motes: { leaf: 1, fluff: 0.15 }, numbers: { density: 0.0006, falloff: 0.02, base: 105, clouds: 1, veil: 0.7, wisps: 1, sunPower: 1.25, ambient: 0.84 }, wispColor: '#f4f8ff', wispLift: 2.4,
   },
-  rootlibrary: {
+  rootlibrary: {   // kubbe yaprağının arasından inen ışık kuyusu: gölge yeşil ve derin, sis parlak
     tints: {
-      sun: ['#fff0b4', 0.7, 1.1], zenith: ['#4f7274', 0.7, 0.72], mid: ['#96ae9e', 0.75, 0.86], horizon: ['#e6e2b8', 0.75, 1.02], glow: ['#fff0a0', 0.6, 1.1],
-      ambientSky: ['#86a094', 0.8, 0.74], ambientGround: ['#4c5a40', 0.8, 0.66], shadow: ['#1a3230', 0.85], fog: ['#84a39a', 0.9, 0.72], fogSun: ['#e6dfa8', 0.85, 0.92], cloudLit: ['#f4ecc0', 0.6], cloudShade: ['#8a9f84', 0.6, 0.85],
+      sun: ['#ffefb0', 0.75, 1.3], zenith: ['#6d9488', 0.7, 0.98], mid: ['#b9cca4', 0.75, 1.12], horizon: ['#f6eeb8', 0.8, 1.6], glow: ['#fff0a0', 0.7, 1.6],
+      ambientSky: ['#8fae9e', 0.8, 0.98], ambientGround: ['#5f6c44', 0.8, 0.9], shadow: ['#1a3a3a', 0.85], fog: ['#b4cba4', 0.9, 1.6], fogSun: ['#fbeea6', 0.9, 2.1], cloudLit: ['#f8f0c4', 0.6, 1.1], cloudShade: ['#9fb492', 0.6, 1],
     },
-    motes: { spore: 1, fluff: 0.2 }, numbers: { density: 0.0014, falloff: 0.026, base: 48, sunPower: 1.4, ambient: 0.74, cover: 0.76, clouds: 0.5, veil: 1, shafts: 1, wisps: 0.35, glow: 1 }, wispColor: '#dfe4b4', wispLift: 1.1,
+    motes: { spore: 1, fluff: 0.2 }, numbers: { density: 0.0016, falloff: 0.026, base: 48, sunPower: 2.1, ambient: 0.86, cover: 0.84, clouds: 0.5, veil: 1, shafts: 9, wisps: 0.35, glow: 1 }, wispColor: '#eef0bc', wispLift: 1.1,
   },
   froststrait: {
     tints: {
@@ -60,12 +60,12 @@ const SPECS: Record<RegionId, Spec> = {
     },
     motes: { snow: 1 }, numbers: { density: 0.0013, falloff: 0.02, clouds: 1, veil: 1, aurora: 1, wisps: 1, sunPower: 1.15, ambient: 1.8 }, wispColor: '#f4f7ff', wispLift: 0.9,
   },
-  ashcrown: {
+  ashcrown: {   // ufuk yanar, tepe lacivert kalır: gövdeler ışığın önünde okunur
     tints: {
-      sun: ['#ffd08c', 0.75, 0.88], zenith: ['#22305f', 0.85, 0.62], mid: ['#55608c', 0.8, 0.66], horizon: ['#f0b468', 0.75, 0.84], glow: ['#ffb450', 0.6, 1.1],
-      ambientSky: ['#9a86a0', 0.85, 0.95], ambientGround: ['#b06a4c', 0.75, 1], shadow: ['#2c2648', 0.8], fog: ['#6d6a8c', 0.82, 0.74], fogSun: ['#e8b078', 0.8, 0.46], cloudLit: ['#ffc988', 0.75, 0.66], cloudShade: ['#36426e', 0.85, 0.5],
+      sun: ['#ffd08c', 0.75, 1.1], zenith: ['#263a78', 0.85, 0.74], mid: ['#c98f86', 0.75, 1.08], horizon: ['#ffbe66', 0.85, 1.7], glow: ['#ffb450', 0.7, 1.7],
+      ambientSky: ['#a592ac', 0.85, 1.12], ambientGround: ['#b8765a', 0.75, 1.2], shadow: ['#342e58', 0.8], fog: ['#9c8098', 0.82, 1], fogSun: ['#f8b468', 0.85, 1.25], cloudLit: ['#ffc988', 0.75, 0.95], cloudShade: ['#424e80', 0.85, 0.62],
     },
-    motes: { ash: 1, ember: 1 }, numbers: { density: 0.0012, falloff: 0.014, base: 190, clouds: 1, veil: 1.1, wisps: 0.7, glow: 1, sunPower: 1.3, ambient: 1.35 }, wispColor: '#a08c94', wispLift: 0.9,
+    motes: { ash: 1, ember: 1 }, numbers: { density: 0.0012, falloff: 0.014, base: 190, clouds: 1, veil: 1.1, wisps: 0.7, glow: 1, sunPower: 1.45, ambient: 1.45 }, wispColor: '#a08c94', wispLift: 0.9,
   },
 };
 

@@ -28,14 +28,19 @@ class FakeRoom {
   }
 }
 
+const TURN = { urls: ['turn:a:1?transport=udp'], username: 'u', credential: 'c' };
+vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ turn: [TURN, { urls: ['https://kotu'], username: 'u', credential: 'c' }] }))));
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
 it('tek eş, parola, hatanın aktarımı ve tıkanan sırada yalnız son konum', async () => {
   const room = new FakeRoom('a'), accept = vi.fn(), failed = vi.fn(), message = vi.fn();
   join.mockReturnValueOnce(room);
   const leave = peers.connect('ABCDE', accept, failed);
-  expect(join).toHaveBeenCalledWith(expect.objectContaining({ password: 'ABCDE', maxUsers: 2 }), 'ABCDE');
-  room.error({ code: 'peer-connect-failed' }); expect(failed).toHaveBeenCalledWith('peer-connect-failed');
+  await flush();
+  expect(join).toHaveBeenCalledWith(expect.objectContaining({ password: 'ABCDE', maxUsers: 2, turnConfig: [TURN] }), 'ABCDE');
+  for (const code of ['peer-connect-failed', 'handshake-failed', 'identity-failed']) room.error({ code });
+  expect(failed).not.toHaveBeenCalled(); expect(room.leave).not.toHaveBeenCalled(); // takılan tanışma odayı kapatmaz
+  room.error({ code: 'room-full' }); expect(failed).toHaveBeenCalledWith('full');
   room.enter({ peerId: 'b' }); room.enter({ peerId: 'c' }); expect(accept).toHaveBeenCalledTimes(1);
   const link = accept.mock.calls[0]![0] as peers.PeerLink;
   link.listen({ message, close() {} }); room.message('x', { peerId: 'c' }); expect(message).not.toHaveBeenCalled();
@@ -78,4 +83,21 @@ it('iki oturum, yerel hakem, kopma ve anahtarla aynı koltuğa dönüş', async 
   expect(a.restored && b.restored).toBe(true); expect(b.client.key).toBe(key);
   expect([a.client.view.phase, b.client.view.phase]).toEqual(['count', 'count']);
   b.leave(); a.leave();
+});
+
+it('yıldız: ev sahibi üç konuk alır, konuk yalnız onu dinler; her koltuğun son konumu ayrı birikir', async () => {
+  const home = new FakeRoom('ev'), seat = new FakeRoom('b'), table = { app: 'x', channel: 'y', most: 4 };
+  join.mockReturnValueOnce(home).mockReturnValueOnce(seat);
+  const guests = vi.fn(), hosts = vi.fn(), failed = vi.fn();
+  const leave = peers.connect('ABCDE', guests, failed, { ...table, star: 'host' }); const out = peers.connect('ABCDE', hosts, failed, { ...table, star: 'guest' }); await flush();
+  for (const id of ['b', 'c', 'd', 'e']) home.enter({ peerId: id }); expect(guests).toHaveBeenCalledTimes(3);
+  seat.enter({ peerId: 'c' }); seat.message('{"k":"pose"}', { peerId: 'c' }); expect(hosts).not.toHaveBeenCalled();
+  seat.message('ev', { peerId: 'ev' }); expect(hosts).toHaveBeenCalledTimes(1);
+  await flush(); home.send.mockClear();
+  const link = guests.mock.calls[0]![0] as peers.PeerLink, pose = (s: number, t: number) => `{"k":"pose","seat":${s},"t":${t}}`;
+  let resume!: () => void; home.send.mockImplementationOnce(() => new Promise<void>(r => { resume = r; }));
+  link.send('start'); for (let t = 0; t < 9; t++) for (const s of [1, 2]) link.send(pose(s, t)); link.send('{"k":"guard","t":1}'); link.send('{"k":"guard","t":2}');
+  vi.useFakeTimers(); link.send('veda'); leave(); expect(home.leave).not.toHaveBeenCalled(); resume(); await flush();
+  expect(home.send.mock.calls.map(([t]) => t)).toEqual(['start', pose(1, 8), pose(2, 8), '{"k":"guard","t":2}', 'veda']);
+  vi.runAllTimers(); expect(home.leave).toHaveBeenCalledTimes(1); out(); expect(seat.leave).toHaveBeenCalledTimes(1); vi.useRealTimers();
 });

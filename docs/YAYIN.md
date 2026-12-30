@@ -11,15 +11,18 @@ Siteyi ve medyayı iki ayrı HTTPS alt alanının kökünde sun. Adreslerde klas
 ```powershell
 $site = (Read-Host "Site kökü (https://...)").TrimEnd('/')
 $medya = (Read-Host "Medya kökü (https://...)").TrimEnd('/')
+$onceki = Read-Host "Canlıdaki sürümün site klasörü"
 npm ci
 npm run typecheck
 npm test -- --maxWorkers 2
 npm run check:name
 node tools/yayin-sina.mjs
-node tools/yayin.mjs --adres $site --medya $medya
+node tools/yayin.mjs --adres $site --medya $medya --onceki $onceki
 ```
 
 Her adım başarılıysa sonrakine geç. HTTP testi geçici bir kopyada sınama adı kullanır. İki yerel kapıda tek ve çift kökü dener, tarayıcı açmaz. Test kopyası işlem sonunda kaldırılır.
+
+`--onceki` canlıdaki sürümün saklanan `site/` klasörüdür. Eski parçalar yeni pakete de konur; yayın anında açık olan sekmeler dosyasını bulmaya devam eder. İlk yayında seçeneği kaldır. Oyun dosyaları `/v/<özet>/…` altından bir yıl saklanır, içerik değişince adres de değişir; bu yüzden site tarafında önbellek temizliği gerekmez.
 
 `--adres` derlemede `SITE_URL` olur. Paylaşım resmi, dil bağlantıları, asıl sayfa adresi, robots.txt ve sitemap.xml buradan çıkar. `--medya` yalnız `MEDYA_URL` değerini belirler. Boş bırakmak için seçeneği kaldır. Bu durumda bütün dosyalar sitede olur ve medya klasörü boş kalır. Yerel Vite sunucusunda da varsayılan budur. Tek kökü ancak Range destekleyen bir sunucuda kullan.
 

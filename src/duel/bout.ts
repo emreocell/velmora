@@ -2,8 +2,8 @@
 import { Vector3 } from 'three';
 import type { HuntCast } from '../combat/act';
 import { ELEMENTS, HEAVY_BLOW, MANA, PLUNGE, SEALS, WEAPONS } from '../combat/balance';
-import { reactionMight, mightOf } from '../combat/mastery';
-import type { Damage, Element, GameContext, Rng, System, Weapon } from '../contracts';
+import { mightOf } from '../combat/mastery';
+import type { Damage, Element, System, Weapon } from '../contracts';
 import type { Game } from '../core/game';
 import type { PhasedSystem } from '../core/systems';
 import { Fight } from '../game/fight';
@@ -13,10 +13,11 @@ import { PLUNGE as BODY_PLUNGE } from '../player/tuning';
 import { FLIGHT, HOLD_LEAST, LEAP_PLUNGE, LIMITS, ROWS, SWAP_REST, isPlunge, isReaction, isTop } from './balance';
 import type { DuelClient, DuelEvents } from './client';
 import { FoeSpells, RANK } from './foeSpells';
+import { Herald } from './herald';
 import { SEAL_FROM, topRest } from './judge';
 import { Ledger } from './ledger';
-import { MODES, type Gear, type Triple } from './protocol';
-import { Gestures, Puppet } from './puppet';
+import type { Gear, Triple } from './protocol';
+import { Gestures, Puppet, poseOf } from './puppet';
 import { other, type Seat } from './rules';
 import { fullHealth, kitOf } from './terms';
 
@@ -48,9 +49,7 @@ export class Bout implements System {
   /** İkinci kademenin yeniden açılmasına kalan, sn: biri atılınca hepsi dinlenir, baş element daha kısa. */ readonly topLeft: Record<Element, number> = { fire: 0, frost: 0, wind: 0, storm: 0 };
   private readonly ledger = new Ledger();
   private readonly gestures = new Gestures();
-  private readonly seeds: Partial<Record<Element, number>> = {};
-  private readonly blow = new Vector3(0, 0, 1);
-  private omen: { id: string; point: Vector3; dir: Vector3 } | null = null;
+  private readonly herald: Herald;
   /** Son atışım ve inmesine dek kaçışla bozulabildiği an. */ private rising: { n: number; until: number } | null = null;
   private time = 0;
   private air: number = FLIGHT.seconds;
@@ -68,9 +67,9 @@ export class Bout implements System {
     const dive = player.plunge.start; player.plunge.start = (prey) => { if (this.time - this.plungeAt < LIMITS.plungeRest || !dive(prey)) return false; this.plungeAt = this.time; return true; };
     this.foe = new Puppet(ctx); this.foe.struck = (d) => this.claim(d); ctx.combat.register(this.foe);
     this.spells = new FoeSpells(ctx, this.foe, player, client.own);
-    this.fight = new Fight({ ctx: Object.create(ctx, { rng: { value: this.listening(ctx.rng) } }) as GameContext, input: this.limited(), player, vitals: this.vitals, allowed: () => true, kit: () => this.kit, swapRest: SWAP_REST, least: () => (client.terms.fly ? PLUNGE.from : LEAP_PLUNGE), mastery: (e) => this.mastery(e), tether: 1 });
+    this.herald = new Herald(ctx, (id, seed, point, dir, power) => this.send(id, seed, point, point, dir, power));
+    this.fight = new Fight({ ctx: this.herald.ctx, input: this.limited(), player, vitals: this.vitals, allowed: () => true, kit: () => this.kit, swapRest: SWAP_REST, least: () => (client.terms.fly ? PLUNGE.from : LEAP_PLUNGE), mastery: (e) => this.mastery(e), tether: 1 });
     ctx.events.on('spell:cast', ({ id, cast }) => this.report(id, cast));
-    ctx.events.on('reaction', ({ a, b, point }) => { this.omen = { id: `${a}-${b}`, point, dir: this.blow.clone() }; });
     client.events = {
       room: () => { this.player.hp = client.hp; this.hooks.room?.(); }, peer: (r) => { this.outfit(r.gear, r.present); this.hooks.peer?.(r); },
       match: (view, was) => { if (view.phase === 'count' && (was.phase !== 'count' || was.round !== view.round)) this.begin(was.phase === 'pause' && was.round === view.round); if (!this.gathered) { this.foe.hp = client.foeHp; this.player.hp = client.hp; } this.hooks.match?.(view, was); },
@@ -122,10 +121,9 @@ export class Bout implements System {
   update(dt: number, time: number): void { this.foe.draw(dt, time); }
   /** Bu karenin son hâli karşıya gider. */
   tell(): void {
-    const { client, player } = this; if (!client.due) return; const { motion } = player, { loading } = this.fight.combat;
-    client.pose({ p: triple(motion.pos), v: triple(motion.vel), r: [motion.yaw % (Math.PI * 2), motion.pitch, motion.roll], mode: MODES.indexOf(motion.mode), f: Number(motion.dashLeft > 0) | (Number(motion.rollLeft > 0) << 1) | (Number(!player.alive) << 2) | (Number(player.rig.aiming) << 3), act: this.gestures.act, an: this.gestures.an, load: loading?.key ?? '', lt: Math.min(LIMITS.hold + 1, loading?.load.time ?? 0) });
+    const { client, player } = this; if (client.due) client.pose(poseOf(player, this.gestures, this.fight.combat.loading, LIMITS.hold + 1));
   }
-  dispose(): void { this.fight.dispose(); this.spells.clear(); this.foe.dispose(); }
+  dispose(): void { this.herald.dispose(); this.fight.dispose(); this.spells.clear(); this.foe.dispose(); }
 
   // --- raunt ---
 
@@ -142,8 +140,8 @@ export class Bout implements System {
   }
   /** Her raunt temiz taşta başlar: önceki izler döşemenin aralığında parlak kalır. */
   private begin(resumed: boolean): void {
-    const { player, vitals, client } = this; if (resumed) { this.fight.clear(); this.spells.clear(); this.ledger.clear(); this.omen = this.rising = null; this.bound = 0; this.wield(client.armed); this.arm(client.foeArmed); this.stand(); return; }
-    this.game.marks.restore('[]'); this.gathered = false; this.fight.reset(); this.spells.clear(); this.ledger.clear(); this.omen = this.rising = null; player.hp = client.hp; vitals.mana = MANA.max;
+    const { player, vitals, client } = this; if (resumed) { this.fight.clear(); this.spells.clear(); this.ledger.clear(); this.herald.clear(); this.rising = null; this.bound = 0; this.wield(client.armed); this.arm(client.foeArmed); this.stand(); return; }
+    this.game.marks.restore('[]'); this.gathered = false; this.fight.reset(); this.spells.clear(); this.ledger.clear(); this.herald.clear(); this.rising = null; player.hp = client.hp; vitals.mana = MANA.max;
     this.bound = this.sealAge = 0; this.sealed = false; this.air = FLIGHT.seconds; this.plungeAt = -Infinity; for (const e in this.topLeft) this.topLeft[e as Element] = 0; player.motion.lungs.reset(); this.agree(); this.wear(client.gear); this.arm(client.foeArmed); this.stand();
   }
 
@@ -157,20 +155,11 @@ export class Bout implements System {
   private recant(): void { const { rising } = this; this.rising = null; if (rising && this.time < rising.until) this.client.drop(rising.n); }
   /** Herkes aynı basamaktadır. Dolum başlarken dinlenen ikinci kademe mühürlü görünür; atarken mana düşmüştür, güç değişmez. */
   private mastery(e: Element): number { return this.fight.combat.mana >= this.vitals.mana && this.topLeft[e] > HOLD_LEAST[2] ? RANK - 1 : RANK; }
-  /** Tepkimenin tohumu doğduğu anda öğrenilir; büyünün eki, büyünün tohumuyla açılır ki iki ekranda aynı olsun. */
-  private listening(rng: Rng): Rng {
-    return { next: rng.next.bind(rng), range: rng.range.bind(rng), fork: (label) => {
-      const [id = '', seed] = label.split(':'), { omen } = this; if (seed === undefined) return rng.fork(label);
-      if (id.startsWith('echo-')) return rng.fork(`${id}:${this.seeds[id.slice(5) as Element] ?? seed}`);
-      if (omen?.id === id) { this.omen = null; this.send(id, Number(seed), omen.point, omen.point, omen.dir, reactionMight(RANK, RANK)); }
-      return rng.fork(label);
-    } };
-  }
   /** Yeni silah, onunla atılandan önce bildirilir. */
   private trade(): void { const { weapon } = this.fight.combat; if (this.fighting && weapon !== this.client.armed) this.client.swap(weapon); }
   private report(id: string, cast: HuntCast): void {
     this.trade();
-    const { element } = ROWS[id] ?? {}; if (element) this.seeds[element] = cast.seed;
+    const { element } = ROWS[id] ?? {}; if (element) this.herald.learn(element, cast.seed);
     if (isTop(id)) for (const e of ELEMENTS) this.topLeft[e] = topRest(this.client.gear, e) + POLITE; if (id in SEALS) this.sealed = true;
     const row = ROWS[id]!, n = this.send(id, cast.seed, cast.origin, cast.target, cast.dir, isPlunge(id) ? cast.power : element ? mightOf(RANK) : 1, cast.prey !== this.foe);
     this.rising = row.weapon === 'staff' ? null : { n, until: this.time + row.impactAt };
@@ -180,7 +169,7 @@ export class Bout implements System {
     const n = this.client.cast({ id, seed, o: triple(from), a: triple(to), d: triple(dir), pw, ...(hunt && { lag: this.client.track.lag, free }) });
     this.ledger.add(n, id, isReaction(id) || !isPlunge(id) ? pw : 1, this.time); return n;
   }
-  private claim(d: Damage): void { this.blow.copy(d.dir); const hit = this.fighting ? this.ledger.match(d, this.time) : null; if (hit) this.client.claim(hit.n, hit.share); }
+  private claim(d: Damage): void { this.herald.blow.copy(d.dir); const hit = this.fighting ? this.ledger.match(d, this.time) : null; if (hit) this.client.claim(hit.n, hit.share); }
 
   // --- yediğim vuruş ---
 

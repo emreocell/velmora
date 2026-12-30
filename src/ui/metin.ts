@@ -8,7 +8,7 @@ export const TEXT = {
   start: t('Başla', 'Begin'), startOver: t('Kayıt silinsin mi? Bir daha bas', 'Erase your save? Press again'),
   fullMotion: { tr: 'Bu bilgisayarda animasyonlar kapalı, oyun sakin açıldı · Tam hareketi aç', en: 'Animations are off on this computer, so the game is calm · Turn on full motion' },
   resumeSave: t('Kaldığın yerden sürdür', 'Pick up where you left off'),
-  settings: t('Ayarlar', 'Settings'), duel: t('Düello', 'Duel'),
+  settings: t('Ayarlar', 'Settings'), duel: t('Düello', 'Duel'), coop: t('Birlikte', 'Together'),
   paused: t('Mola', 'A Pause'),
   resume: t('Yola dön', 'Back to the road'),
   map: t('Haritaya bak', 'Look at the map'),
@@ -92,7 +92,7 @@ export const STEED_TEXT: Record<'call' | 'ride', [Localized, Localized]> = {
 };
 
 export const LANGUAGE_NAMES: Record<Lang, string> = { tr: 'Türkçe', en: 'English' };
-export const QUALITY_NAMES: Record<Quality, Localized> = { low: t('Hafif', 'Light'), mid: t('Orta', 'Medium'), high: t('Tam', 'Full') };
+export const QUALITY_NAMES: Record<Quality, Localized> = { low: t('Hafif', 'Light'), mid: t('Orta', 'Medium'), high: t('Tam', 'Full'), ultra: t('Ultra', 'Ultra') };
 export const COMPASS: Localized = t('KDGB', 'NESW');
 
 export const SPELL_NAMES: Record<Weapon, Record<Element, Localized>> = {

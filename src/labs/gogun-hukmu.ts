@@ -14,8 +14,8 @@ const CASTER = new THREE.Vector2(0, 0);
 const TARGET = new THREE.Vector2(26, -88);
 const SUN_DIR = new THREE.Vector3(-0.72, 0.24, -0.66).normalize();
 const IMPULSES = 4;
-const TUFTS = { low: 9000, mid: 22000, high: 42000 } as const;
-const DROPS = { low: 900, mid: 2200, high: 4200 } as const;
+const TUFTS = { low: 9000, mid: 22000, high: 42000, ultra: 42000 } as const;
+const DROPS = { low: 900, mid: 2200, high: 4200, ultra: 4200 } as const;
 
 const height = (x: number, z: number): number => {
   const d = Math.hypot(x - TARGET.x, z - TARGET.y), rise = THREE.MathUtils.smoothstep(Math.hypot(x, z), 6, 40);

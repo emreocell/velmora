@@ -75,6 +75,8 @@ hold(still); signature(one('.imza'), calm);
 let warmed = false;
 const warm = async (): Promise<void> => {
   if (warmed) return; warmed = true;
-  try { const html = await (await fetch(`${base}oyun`)).text(); for (const [, src] of html.matchAll(/(?:src|href)="([^"]+\.js)"/g)) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: src! })); } catch { /* ağ yok; oyun kendi yükler */ }
+  // Önce betik, sonra oyunun ön yükleme listesindeki dünya dosyaları; veri tasarrufunda yalnız betik.
+  const { connection } = navigator as { connection?: { saveData?: boolean } }, wanted = [/(?:src|href)="([^"]+\.js)"/g]; if (!connection?.saveData) wanted.push(/href="([^"]+\.(?:bin|webp))"/g);
+  try { const html = await (await fetch(`${base}oyun`)).text(); for (const [, src] of wanted.flatMap((kind) => [...html.matchAll(kind)])) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', crossOrigin: 'anonymous', href: src! })); } catch { /* ağ yok; oyun kendi yükler */ }
 };
-for (const a of all('[data-oyna]')) a.addEventListener('pointerenter', () => { void warm(); }, { once: true });
+for (const a of all('[data-oyna]')) { a.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') void warm(); }); a.addEventListener('pointerdown', () => { void warm(); }); }

@@ -4,7 +4,7 @@ import { fuse, put, tint } from '../../player/sculpt';
 import type { SetPieceMaker } from '../setpieces';
 
 const { sin, cos, PI, sqrt, exp } = Math;
-const COUNT = { high: 900, mid: 600, low: 340 } as const;
+const COUNT = { high: 900, mid: 600, low: 340, ultra: 900 } as const;
 /** Açılmanın süresi (sn) ve ortadan kenara yayılışı. */
 const OPENS = 5.5, SPREAD = 0.62;
 /** Yatan gövdenin omurgası: başı içeri kıvrık yarım halka; `r` izin yarı eni, m. */

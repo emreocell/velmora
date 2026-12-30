@@ -1,0 +1,10 @@
+// Yalnız yerel deneme: `wrangler dev`. Yayın bu dosyayı kullanmaz; adı bilerek farklıdır.
+{
+  "name": "salon-yerel",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": { "KOKLER": "http://127.0.0.1:8787", "TURN_ID": "", "TURN_KEY": "" },
+  "durable_objects": { "bindings": [{ "name": "SALON", "class_name": "Salon" }, { "name": "BULUSMA", "class_name": "Bulusma" }] },
+  "migrations": [{ "tag": "salon-1", "new_sqlite_classes": ["Salon", "Bulusma"] }],
+  "ratelimits": [{ "name": "SINIR", "namespace_id": "4391", "simple": { "limit": 20, "period": 60 } }]
+}

@@ -6,7 +6,8 @@ import type { Keeper } from '../game/returns';
 import type { Shell, View } from '.';
 import { LANDMARKS, MARKS, SIGNS, glyph } from './glyphs';
 import { REGIONS, REGION_CENTERS } from './horizon';
-import { CHALK, InkLayer, Sheet, TAU, approach, clamp01, dab, h, hash, label, mix, noise, pen, sequence, smooth } from './ink';
+import { CHALK, InkLayer, Sheet, TAU, approach, clamp01, dab, h, hash, label, mix, noise, pen, sequence, smooth, SMEARS, smear } from './ink';
+import { textScale } from './view';
 import { writeKeys } from './keys';
 import { AGAIN_TEXT, COMPASS, TEXT } from './metin';
 import { Page, wash } from './page';
@@ -26,7 +27,7 @@ export function markVisited(cells: Uint8Array, x: number, z: number): void {
 const PIGMENT: Record<RegionId, string> = {
   observatory: '#8FA35C', goldenfield: '#E3B34A', mirrorcove: '#2FA7A0', windteeth: '#A79F8F', rootlibrary: '#6F8F3C', froststrait: '#8FB7D6', ashcrown: '#A5532E',
 };
-const WATER = '#4C8FB0', COAST_CELLS = 170, HATCH_STEP = 19, STEEP = 0.3, BATCH = 400, SYMBOLS = 44, KEEP_CLEAR = 105, SPREAD = 290, FAINT = 0.45, FAINT_TINT = 0.24, UNSEEN = 0.6, REVEAL = 0.9;
+const WATER = '#4C8FB0', COAST_CELLS = 170, HATCH_STEP = 19, STEEP = 0.3, BATCH = 400, SYMBOLS = 44, KEEP_CLEAR = 105, SPREAD = 290, FAINT = 0.45, FAINT_TINT = 0.24, UNSEEN = 0.6, /** Gidilmemiş yerin adı da okunur. */ NAMED = 0.85, PLATE_COATS = 2, /** Adlar haritayla büyüyüp küçülür; tam boy bu endedir, piksel. */ FULL_MAP = 660, LEAST_NAME = 0.75, MOST_NAME = 1.25, REVEAL = 0.9;
 /** Uyanan koruyucunun işareti: rengi ve bekleyeninin soluğu. */
 const AWAKE = '#FFB04A', WAITING = 0.78;
 /** Bölge simgesine binen işaret sağ üstüne kayar; birim simge boyudur. */
@@ -98,7 +99,16 @@ export class WorldMap extends Page {
     const { x, z } = REGION_CENTERS[id], cell = Math.floor((z + HALF) / CELL) * GRID + Math.floor((x + HALF) / CELL), alpha = this.shell.model.visited[cell]! > 0 ? 1 : UNSEEN, { small } = this;
     dab(c, this.px(x), this.px(z), small ? 24 : 46, 0.75 * alpha, 1);
     pen.glyph(glyph(LANDMARKS[id]), this.px(x), this.px(z), small ? 40 : 74, small ? 1.6 : 2.3); pen.ink(c, CHALK, alpha, 1.3);
-    label(c, this.shell.text(REGION_NAMES[id]), this.px(x), this.px(z) + (small ? 32 : 55), `500 ${small ? 20 : 31}px "Grenze Gotisch"`, 'center', alpha);
+    this.named(c, this.shell.text(REGION_NAMES[id]), this.px(x), this.px(z) + (small ? 32 : 55), small ? 20 : 31 * Math.max(LEAST_NAME, Math.min(MOST_NAME, this.sheet.w / FULL_MAP)), '500', 'Grenze Gotisch', Math.max(NAMED, alpha));
+  }
+  /** Harita yazısı: çizgilerin üstünde okunsun diye altında mürekkep lekesi. */
+  private named(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: string, family: string, alpha: number): void {
+    const px = Math.round(size * textScale(1, this.shell.model.settings.textSize)), font = `${weight} ${px}px "${family}"`;
+    c.font = font;
+    const wide = c.measureText(text).width + px * 1.4;
+    c.globalAlpha = alpha;
+    for (let i = 0; i < PLATE_COATS; i++) smear(c, x - wide / 2, y - px * 0.7, wide, px * 1.4, SMEARS.cue);
+    label(c, text, x, y, font, 'center', alpha);
   }
   private mask(): HTMLCanvasElement {
     const el = h('canvas'); el.width = el.height = GRID;
@@ -252,7 +262,7 @@ export class WorldMap extends Page {
     }
     dab(c, px, py, size * 0.8, 0.85, 5);
     pen.glyph(glyph(MARKS.guardian), px, py, size, small ? 1.8 : 2.6, shown); pen.ink(c, ready ? AWAKE : CHALK, ready ? 1 : WAITING, 1.1);
-    label(c, ready ? text(AGAIN_TEXT.ready) : `${Math.ceil(left / 60)} ${text(AGAIN_TEXT.minutes)}`, px, py + size * 0.5 + (small ? 9 : 13), `500 ${small ? 13 : 18}px "Alegreya Sans"`, 'center', shown * (ready ? 1 : 0.8));
+    this.named(c, ready ? text(AGAIN_TEXT.ready) : `${Math.ceil(left / 60)} ${text(AGAIN_TEXT.minutes)}`, px, py + size * 0.5 + (small ? 10 : 14), small ? 15 : 19, '700', 'Alegreya Sans', shown * (ready ? 1 : 0.9));
   }
   private markers(): void {
     const c = this.over.clear(), { player, goalAt } = this.shell.model, beat = 0.5 + 0.5 * Math.sin(this.time * 2.4), shown = smooth(this.drawn * 2 - 1);

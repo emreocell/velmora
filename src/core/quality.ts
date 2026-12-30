@@ -3,10 +3,10 @@ import type { Quality } from '../contracts';
 const WARMUP = 0.6;
 const PROBE = 3;
 const WINDOW = 1.5;
-const LEVELS: readonly Quality[] = ['low', 'mid', 'high'];
+const LEVELS: readonly Quality[] = ['low', 'mid', 'high', 'ultra'];
 /** Çözünürlük çarpanları; ilk çare her zaman bir basamak aşağı. */
 export const SCALES: readonly number[] = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
-const TARGET_MS: Record<Quality, number> = { low: 1000 / 30, mid: 1000 / 60, high: 1000 / 60 };
+const TARGET_MS: Record<Quality, number> = { low: 1000 / 30, mid: 1000 / 60, high: 1000 / 60, ultra: 1000 / 60 };
 const TOO_SLOW = 1.18;
 /** Ekran eşlemesi yüzünden kare süresi hedefin altına inmez; "rahat" demek hedefe yapışık kalmak demektir. */
 const COMFORTABLE = 1.05;
@@ -41,7 +41,7 @@ export class AutoQuality {
   }
 
   private choose(median: number): QualityDecision | null {
-    if (this.locked) return this.tune(median);
+    if (this.locked || this.quality === 'ultra') return this.tune(median);
     const load = median / TARGET_MS[this.quality];
     const drop = load > 2.4 ? 2 : load > 1.45 ? 1 : 0;
     if (!drop) return this.tune(median);

@@ -15,28 +15,36 @@ export const RISEN = { harder: 0.22, most: 1.9, firm: 4 };
 /** Tek vuruş, ya da bu kadar sn içinde üst üste binen vuruşlar, canın bu payını geçmez. */
 export const MERCY = { share: 0.35, window: 0.5 };
 
+interface Stay { far: number; air: number; near: number }
+
 export class Pressure {
   /** Oyuncunun kaçındığı dövüş; hamle seçimi buna göre kayar. */ readonly mood = { away: false, aloft: false, hugging: false };
-  private far = 0;
-  private air = 0;
-  private near = 0;
+  /** Kişi başına uzakta, havada ve dipte geçen süre; tek kişide bir tanedir. */ private readonly stays: Stay[] = [{ far: 0, air: 0, near: 0 }];
+  private at = 0;
   private due = 0;
   private falls = 0;
   private firm = 0;
   private dealt = 0;
   private dealtAt = -Infinity;
 
-  reset(): void { this.far = this.air = this.near = this.falls = this.firm = this.dealt = 0; this.due = TEMPO[1]!.every / 2; this.dealtAt = -Infinity; this.mood.away = this.mood.aloft = this.mood.hugging = false; }
+  reset(): void { for (const s of this.stays) s.far = s.air = s.near = 0; this.at = this.falls = this.firm = this.dealt = 0; this.due = TEMPO[1]!.every / 2; this.dealtAt = -Infinity; this.mood.away = this.mood.aloft = this.mood.hugging = false; }
 
+  /** Bakılan kişi değişti: hesabı onunkidir. */
+  attend(i: number): void { this.at = i; }
+  /** Bakılmayanın da süresi işler. */
+  linger(i: number, dt: number, gap: number, high: boolean, reach: number): void {
+    const s = this.stays[i] ??= { far: 0, air: 0, near: 0 };
+    s.far = gap > FAR.camp ? s.far + dt : 0;
+    s.near = gap < reach && !high ? s.near + dt : 0;
+    s.air = high ? s.air + dt : Math.max(0, s.air - HOVER.cool * dt);
+  }
   /** Her karede; `gap` oyuncuya uzaklık, görünmüyorsa null. Bu karede yarılacak yerlerin sayısını verir. `busy`: çökmüş ya da kükrüyor. */
   step(dt: number, gap: number | null, high: boolean, reach: number, tempo: Tempo, busy: boolean): number {
     const { mood } = this;
     this.firm = Math.max(0, this.firm - dt);
     if (gap === null) return 0;
-    this.far = gap > FAR.camp ? this.far + dt : 0;
-    this.near = gap < reach && !high ? this.near + dt : 0;
-    this.air = high ? this.air + dt : Math.max(0, this.air - HOVER.cool * dt);
-    mood.away = this.far > FAR.patience; mood.aloft = this.air > HOVER.patience; mood.hugging = this.near > HUG.patience;
+    this.linger(this.at, dt, gap, high, reach); const s = this.stays[this.at]!;
+    mood.away = s.far > FAR.patience; mood.aloft = s.air > HOVER.patience; mood.hugging = s.near > HUG.patience;
     if (busy) return 0;
     const every = mood.aloft ? Math.min(HOVER.every, tempo.every) : tempo.every;
     if (every === Infinity) { this.due = 0; return 0; }

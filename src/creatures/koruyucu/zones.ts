@@ -28,21 +28,22 @@ export class Zones {
   /** Boyu: açılır, durur, kapanır; 0..1. */
   static size(z: Zone): number { return T.MathUtils.smoothstep(z.age, 0, Math.max(0.2, z.warn)) * (1 - T.MathUtils.smoothstep(z.age, z.life - 0.8, z.life)); }
 
-  update(dt: number, player: Combatant | undefined): void {
+  /** `foe` izlenen, `prey` yaralanan; tek kişide aynıdır. */
+  update(dt: number, foe: Combatant | undefined, prey = foe): void {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const z = this.live[i]!;
       z.age += dt;
       z.tick -= dt;
-      if (z.seek && player) {
-        const dx = player.position.x - z.at.x, dz = player.position.z - z.at.z, d = Math.hypot(dx, dz) || 1;
+      if (z.seek && foe) {
+        const dx = foe.position.x - z.at.x, dz = foe.position.z - z.at.z, d = Math.hypot(dx, dz) || 1;
         z.v.x += (dx / d * z.seek - z.v.x * DRAG) * dt;
         z.v.z += (dz / d * z.seek - z.v.z * DRAG) * dt;
       }
       z.at.x += z.v.x * dt; z.at.z += z.v.z * dt;
       if (z.v.x || z.v.z) z.at.y = this.heightAt(z.at.x, z.at.z);
-      if (player && z.damage > 0 && z.age > z.warn && z.tick <= 0 && z.age < z.life - 0.5 && player.position.y < z.at.y + z.height && Math.hypot(player.position.x - z.at.x, player.position.z - z.at.z) < z.radius + player.radius) {
+      if (prey && z.damage > 0 && z.age > z.warn && z.tick <= 0 && z.age < z.life - 0.5 && prey.position.y < z.at.y + z.height && Math.hypot(prey.position.x - z.at.x, prey.position.z - z.at.z) < z.radius + prey.radius) {
         z.tick = EVERY;
-        this.strike(z, player);
+        this.strike(z, prey);
       }
       if (z.age >= z.life) { this.live.splice(i, 1); this.spare.push(z); }
     }

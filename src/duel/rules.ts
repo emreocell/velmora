@@ -1,5 +1,5 @@
 /** Düellonun kuralları: tur, geri sayım, can, denge, berabere, kopma ve raunt sayısı. Saat dışarıdan gelir; ekran ve ağ bilmez. */
-import { CHILL, HEALTH, POISE, type Blow } from './balance';
+import { CHILL, HEALTH, PAIR_BOW, POISE, SOLO_FLIGHT, SOLO_GROUND, type Blow } from './balance';
 import { ROUND_SECONDS, USUAL, fullHealth, mostRounds, roundSeconds, type Terms } from './terms';
 
 export type Seat = 0 | 1;
@@ -67,6 +67,8 @@ export class Match {
   strike(seat: Seat, blow: Blow, share: number, now: number, might = 1): Struck | null {
     const f = this.fighters[seat];
     if (this.phase !== 'fight' || f.hp <= 0) return null;
+    if (this.terms.fly && this.terms.arms === 2 && blow.weapon === 'bow') might *= PAIR_BOW;
+    if (this.terms.arms === 1 && blow.weapon) might *= (this.terms.fly ? SOLO_FLIGHT : SOLO_GROUND)[blow.weapon];
     const damage = tenth(Math.min(f.hp, blow.damage * share * might));
     f.hp = tenth(f.hp - damage); f.struckAt = now;
     if (f.hp <= 0) { this.fallAt = Math.min(this.fallAt, now); return { seat, damage, hp: 0, control: 'none', seconds: 0 }; }

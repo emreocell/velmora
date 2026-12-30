@@ -20,13 +20,14 @@ export interface World {
 /** Yerleşimin dışına taşan patikalar da işlensin, metre. */
 const PATHS_REACH = 12;
 
-export async function openWorld(ctx: GameContext, painter: Painter): Promise<World> {
+/** `from`: ilk karenin yeri; en önce onun yanı iner. */
+export async function openWorld(ctx: GameContext, painter: Painter, from: { x: number; z: number } = realPlaces.start): Promise<World> {
   const { terrain, parts } = await openRealm(ctx, painter, { keep: keepAt, landmarks: gardenTrees }), land = parts[0] as WorldTerrain;
   const homes = new Settlements(terrain), pressed = homes.ground({ sample: () => 0 });
   for (const { data } of homes.sites) land.maps.press((x, z) => pressed.sample('road', x, z), data.centre[0], data.centre[1], data.radius + PATHS_REACH);
   // Açılış yalnız başlangıç köyünü bekler; en yakın yer kameradan seçilir.
   homes.patient = true;
-  ctx.camera.position.set(realPlaces.start.x, terrain.heightAt(realPlaces.start.x, realPlaces.start.z), realPlaces.start.z);
+  ctx.camera.position.set(from.x, terrain.heightAt(from.x, from.z), from.z);
   const ebb = new Ebb(land, homes);
   const currents: System = { id: 'akimlar', init: (c) => { c.scene.add(makeCurrentsView(land.uniforms, c.quality)); } };
   // Fenerler derlemeden önce yansın: ışık sayısı değişirse her şey yeniden derlenir. Son çizimi (`warm-up`) oyun kendisi yapar.

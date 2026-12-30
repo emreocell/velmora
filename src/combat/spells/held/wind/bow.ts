@@ -15,7 +15,7 @@ import { autumnLeaf, dustRing } from './autumn';
 import { Crest } from './crest';
 import { Tear } from './tear';
 
-const COLUMNS: Record<Quality, number> = { low: 64, mid: 100, high: 150 };
+const COLUMNS: Record<Quality, number> = { low: 64, mid: 100, high: 150, ultra: 150 };
 /** Bıçağın hızı, m/sn: gözle izlenir */
 const SPEED = 105;
 interface Wall { near: number; tall: number; part: number; stay: number; fall: number }

@@ -12,6 +12,8 @@ export class Veil {
   }
   /** `ready` verilirse perde o doğru olana, en çok `PATIENCE` saniye kapalı kalır. */
   over(work: () => void, ready: () => boolean = () => true): void { this.work = work; this.ready = ready; }
+  /** Perde birden iner ve hemen açılmaya başlar: herkes yer değiştirirken. */
+  dip(): void { this.shade = 1; this.wait = 0; }
   private ready: () => boolean = () => true;
   private wait = 0;
   update(dt: number): void {

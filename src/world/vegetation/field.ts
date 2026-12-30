@@ -149,6 +149,13 @@ interface RingSpec {
   /** Atlas sütununun metre eni ve kameradan sapma açısı. */ width: number; turn: number;
 }
 const RINGS: Record<Quality, readonly RingSpec[]> = {
+  ultra: [
+    { range: [0, 0, 26, 34], tile: 5, perSquare: 74, segments: 7, look: 'stalk', width: 0.13, turn: 1.6 },
+    { range: [24, 34, 95, 120], tile: 13, perSquare: 14, segments: 4, look: 'clump', width: 0.56, turn: 1.1 },
+    { range: [90, 120, 380, 480], tile: 43, perSquare: 2.5, segments: 2, look: 'clump', width: 1.05, turn: 0.7 },
+    { range: [0, 0, 110, 150], tile: 14, perSquare: 5, segments: 6, look: 'flower', width: 0.2, turn: 0.9 },
+    { range: [0, 0, 130, 190], tile: 16, perSquare: 2.4, segments: 4, look: 'wild', width: 1, turn: 0.6 },
+  ],
   high: [
     { range: [0, 0, 11, 15], tile: 5, perSquare: 58, segments: 7, look: 'stalk', width: 0.13, turn: 1.6 },
     { range: [10, 15, 42, 54], tile: 13, perSquare: 10, segments: 4, look: 'clump', width: 0.56, turn: 1.1 },
@@ -174,7 +181,7 @@ const RINGS: Record<Quality, readonly RingSpec[]> = {
 /** Bir güncellemede karolara en çok bu kadar milisaniye harcanır; yarım kalan karo sonraki karede sürer. Kamera sıçrayınca hepsi birden kurulur. */
 const BUILD_MS = 0.55;
 /** Telefonda ışınlanınca yakından uzağa birkaç karede doldur. */
-const JUMP_MS = 8;
+const JUMP_MS = 8, ULTRA_FILL_MS = 3;
 /** Harita karo başına bu aralıkla okunur, saplar arada karıştırır. Uzak halka kaba okur. */
 const LATTICE = 0.8, LATTICE_FAR = 1.7, FAR_TILE = 20;
 const TALLEST = 1.7;
@@ -273,27 +280,34 @@ class Ring {
   private readonly tiles: Tile[] = [];
   private readonly across: number;
   private readonly side: number;
-  private readonly material: ShaderMaterial;
+  /** Tek çalışma alanı. Her karoda sadece çıkan bitkilerin yeri ayrılır. */
+  private readonly scratch: { root: Float32Array; look: Uint8Array; slope: Int8Array };
+  readonly material: ShaderMaterial;
   private readonly base: BufferGeometry;
   private readonly lattice: Lattice;
   /** Kurulmakta olan karo; row sıradaki satır. */ private readonly job = { tile: null as Tile | null, cx: 0, cz: 0, row: 0, count: 0, low: 0, high: 0 };
 
-  constructor(private readonly ctx: GameContext, private readonly spec: RingSpec, private readonly maps: LandMaps, atlas: Texture, soft: boolean) {
+  constructor(private readonly ctx: GameContext, private readonly spec: RingSpec, private readonly maps: LandMaps, atlas: Texture, soft: boolean, reuse?: ShaderMaterial) {
     const [, , , end] = spec.range;
     this.across = Math.ceil((end * 2) / spec.tile) + 1;
+    // Merkez karosunun iki yanında eşit yer olmalı.
+    if (ctx.quality === 'ultra' && this.across % 2 === 0) this.across++;
     this.side = Math.floor(Math.sqrt(spec.perSquare) * spec.tile);
+    const n = this.side ** 2;
+    this.scratch = { root: new Float32Array(n * 4), look: new Uint8Array(n * 4), slope: new Int8Array(n * 2) };
     this.base = ribbon(spec.segments);
     this.lattice = new Lattice(NEEDS[spec.look]);
-    this.material = new ShaderMaterial({
+    this.material = reuse ?? new ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, alphaToCoverage: soft,
       defines: { ...(soft ? { SOFT: 1 } : {}), ...(spec.look === 'clump' ? { CLUMP: 1 } : {}), ...(spec.look === 'flower' || spec.look === 'wild' ? { COLOR: 1 } : {}), DRY: TUFT.droop - 0.02, ...(spec.look === 'wild' ? { WILD: 1 } : {}), SPLAY: spec.look === 'clump' ? '.16' : '.42', CORN: spec.look === 'stalk' ? 'step(tile, 4.5)' : spec.look === 'clump' ? 'step(tile, 3.5)' : '0.', WILD_GAIN: spec.look === 'wild' ? '1.75' : '1.12' },
       uniforms: { ...paintUniforms, uRange: { value: new Vector4(...spec.range) }, uAtlas: { value: [spec.width, spec.turn] }, uAtlasMap: { value: atlas } },
     });
+    if (reuse) reuse.uniforms.uRange!.value.set(...spec.range);
     for (let i = 0; i < this.across ** 2; i++) this.tiles.push(this.makeTile());
   }
 
   private makeTile(): Tile {
-    const { look, range } = this.spec, n = this.side ** 2, root = new Float32Array(n * 4), looks = new Uint8Array(n * 4), slope = new Int8Array(n * 2);
+    const { look, range } = this.spec, n = this.ctx.quality === 'ultra' ? 0 : this.side ** 2, root = new Float32Array(n * 4), looks = new Uint8Array(n * 4), slope = new Int8Array(n * 2);
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', this.base.getAttribute('position')); g.setIndex(this.base.getIndex());
     g.setAttribute('aRoot', new InstancedBufferAttribute(root, 4)); g.setAttribute('aLook', new InstancedBufferAttribute(looks, 4, true)); g.setAttribute('aSlope', new InstancedBufferAttribute(slope, 2, true));
@@ -336,21 +350,37 @@ class Ring {
 
   private build(deadline: number): void {
     const { tile, look } = this.spec, step = tile / this.side, salt = this.side * 7919, { job } = this, { cx, cz } = job, t = job.tile!;
+    const ultra = this.ctx.quality === 'ultra', data = ultra ? this.scratch : t;
     for (; job.row < this.side; job.row++) {
       if (job.row > 0 && performance.now() > deadline) return;
       for (let i = 0; i < this.side; i++) {
         const j = job.row, id = salt + j * this.side + i, r = hash(cx, cz, id), q = hash(cx, cz, id + 500009), s = hash(cx, cz, id + 900001);
         const x = cx * tile + (i + r) * step, z = cz * tile + (j + q) * step;
         this.lattice.read(x, z);
+        if (ultra && slope.y < 0) continue;
         const kind = this.pick(x, z, s, hash(cx, cz, id + 1300021), look), n = job.count;
         if (!kind) continue;
-        t.root.set([x, slope.y, z, s], n * 4);
-        t.look.set([kind.column * 32, Math.min(255, kind.height * 159), Math.min(255, kind.width * 127), kind.droop * 255], n * 4);
-        t.slope[n * 2] = slopeByte(slope.x); t.slope[n * 2 + 1] = slopeByte(slope.z);
+        const p = n * 4;
+        data.root[p] = x; data.root[p + 1] = slope.y; data.root[p + 2] = z; data.root[p + 3] = s;
+        data.look[p] = kind.column * 32; data.look[p + 1] = Math.min(255, kind.height * 159);
+        data.look[p + 2] = Math.min(255, kind.width * 127); data.look[p + 3] = kind.droop * 255;
+        data.slope[n * 2] = slopeByte(slope.x); data.slope[n * 2 + 1] = slopeByte(slope.z);
         job.low = Math.min(job.low, slope.y); job.high = Math.max(job.high, slope.y); job.count++;
       }
     }
     const g = t.mesh.geometry;
+    if (job.count * 4 > t.root.length) {
+      const size = Math.min(this.side ** 2, 2 ** Math.ceil(Math.log2(job.count)));
+      g.dispose();
+      t.root = new Float32Array(size * 4); t.look = new Uint8Array(size * 4); t.slope = new Int8Array(size * 2);
+      g.setAttribute('aRoot', new InstancedBufferAttribute(t.root, 4));
+      g.setAttribute('aLook', new InstancedBufferAttribute(t.look, 4, true));
+      g.setAttribute('aSlope', new InstancedBufferAttribute(t.slope, 2, true));
+    }
+    if (ultra && job.count) {
+      t.root.set(data.root.subarray(0, job.count * 4)); t.look.set(data.look.subarray(0, job.count * 4));
+      t.slope.set(data.slope.subarray(0, job.count * 2));
+    }
     g.instanceCount = job.count; t.cx = cx; t.cz = cz; job.tile = null;
     if (job.count) { t.mesh.visible = true; g.boundingSphere!.set(normal.set((cx + 0.5) * tile, (job.low + job.high) / 2 + TALLEST / 2, (cz + 0.5) * tile), Math.hypot(tile * 0.71, (job.high - job.low) / 2 + TALLEST)); }
     for (const a of ['aRoot', 'aLook', 'aSlope']) g.getAttribute(a).needsUpdate = true;
@@ -412,9 +442,9 @@ class Ring {
     return picked;
   }
 
-  dispose(): void {
+  dispose(keepMaterial = false): void {
     for (const t of this.tiles) { this.ctx.scene.remove(t.mesh); t.mesh.geometry.dispose(); }
-    this.base.dispose(); this.material.dispose();
+    this.base.dispose(); if (!keepMaterial) this.material.dispose();
   }
 }
 const picked = { column: 0, height: 0, width: 0, droop: 0 };
@@ -427,6 +457,8 @@ export class Field implements System {
   private wild!: Texture;
   private readonly last = new Vector3(NaN);
   private filling = false;
+  private changing = false;
+  private quality?: Quality;
 
   constructor(private readonly ctx: GameContext, private readonly maps: LandMaps) {}
 
@@ -439,19 +471,29 @@ export class Field implements System {
   }
 
   setQuality(q: Quality): void {
-    this.rings.forEach((r) => r.dispose());
-    this.rings = RINGS[q].map((s) => new Ring(this.ctx, s, this.maps, s.look === 'flower' ? this.flowers : s.look === 'wild' ? this.wild : this.atlas, q !== 'low'));
+    this.changing = this.rings.length > 0;
+    const reuse = (q === 'ultra' && this.quality === 'high') || (q === 'high' && this.quality === 'ultra');
+    this.quality = q;
+    this.rings.forEach((r) => r.dispose(reuse));
+    this.rings = RINGS[q].map((s, i) => new Ring(this.ctx, s, this.maps, s.look === 'flower' ? this.flowers : s.look === 'wild' ? this.wild : this.atlas, q !== 'low', reuse ? this.rings[i]!.material : undefined));
     this.last.set(NaN, 0, 0);
   }
 
   update(share = BUILD_MS): void {
     const p = this.ctx.camera.position, first = Number.isNaN(this.last.x);
     if (Math.hypot(p.x - this.last.x, p.z - this.last.z) >= JUMP) this.filling = true;
-    const budget = this.ctx.quality === 'low' ? JUMP_MS : Infinity;
-    const deadline = first ? Infinity : performance.now() + (this.filling ? budget : share);
+    const ultra = this.ctx.quality === 'ultra';
+    if (first) this.filling = ultra || this.changing;
+    const budget = ultra ? ULTRA_FILL_MS : this.changing || this.ctx.quality === 'low' ? JUMP_MS : Infinity;
+    const deadline = first && !this.filling ? Infinity : performance.now() + (this.filling ? budget : share);
     let complete = true;
-    for (const r of this.rings) if (!r.update(p, deadline)) complete = false;
-    if (complete) this.filling = false;
+    // Uzak ekin, kameranın dibindeki çiçeğin sırasını bekletmesin.
+    for (let i = 0; i < this.rings.length; i++) {
+      const now = performance.now(), left = this.rings.length - i;
+      const until = ultra ? now + (deadline - now) / left : deadline;
+      if (!this.rings[i]!.update(p, until)) complete = false;
+    }
+    if (complete) this.filling = this.changing = false;
     this.last.copy(p);
   }
 

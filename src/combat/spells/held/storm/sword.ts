@@ -19,7 +19,7 @@ const CHEST = 1.15;
 const SECOND = 0.07;
 /** Kahraman hedefin bu kadar yanında durur: göz arkadayken hedefin ardında kaybolmaz, m */
 const ASIDE = 1.7;
-const SPOKES: Record<Quality, number> = { low: 15, mid: 19, high: 23 };
+const SPOKES: Record<Quality, number> = { low: 15, mid: 19, high: 23, ultra: 23 };
 /** Camın kahramanın durduğu yerin ötesindeki uzaklığı, ortasının yüksekliği, yarıçapı, m; vuruştan sonra patladığı an, sn */
 interface Pane { away: number; high: number; radius: number; breaks: number }
 const PANE: Record<HeldTier, Pane> = { 1: { away: 7, high: 3.4, radius: 3.6, breaks: 0.24 }, 2: { away: 11, high: 5, radius: 10.5, breaks: 0.42 } };

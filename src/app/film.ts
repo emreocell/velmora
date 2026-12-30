@@ -21,10 +21,11 @@ const SEEN = 'filmler';
 const CSS = {
   root: `position:absolute;inset:0;z-index:5;background:#0b0d1c;opacity:0;transition:opacity ${FADE}s;overflow:hidden;touch-action:none`,
   video: 'width:100%;height:100%;object-fit:cover;display:block',
-  hint: 'position:absolute;right:max(28px,3vw);bottom:max(24px,3.5vh);padding:0 2px 8px;font:500 17px "Alegreya Sans",sans-serif;color:#f6ecd2;text-shadow:0 1px 6px #0b0d1c,0 0 2px #0b0d1c;opacity:0;transition:opacity .5s',
+  // Kenarı tebeşirle elden çizilmiş gibi: köşeler eşit değil.
+  hint: 'position:absolute;right:max(16px,3vw);bottom:max(20px,3.5vh);max-width:calc(100% - 32px);box-sizing:border-box;overflow:hidden;padding:9px 20px 12px;background:#0b0d1cd9;border:1.5px solid #f6ecd299;border-radius:22px 8px 26px 10px/10px 24px 8px 22px;font:500 clamp(17px,min(2.6vh,4.4vw),28px)/1.3 "Alegreya Sans",sans-serif;text-align:center;text-wrap:balance;color:#fff6da;opacity:0;transition:opacity .5s',
   name: 'position:absolute;left:50%;top:48%;transform:translate(-50%,-54%);white-space:nowrap;font:600 min(18vh,14vw)/1 "Grenze Gotisch",serif;color:#f6ecd2;text-shadow:0 0 34px #0b0d1ccc,0 3px 10px #0b0d1c99;opacity:0;transition:opacity 1.3s ease-out',
-  said: 'position:absolute;left:50%;bottom:max(64px,11vh);transform:translateX(-50%);width:min(92vw,760px);font:500 clamp(20px,2.6vh,30px)/1.35 "Alegreya Sans",sans-serif;text-align:center;text-wrap:balance;color:#f6ecd2;text-shadow:0 0 3px #0b0d1c,0 1px 8px #0b0d1c,0 0 22px #0b0d1c;opacity:0;transition:opacity .35s',
-  line: 'position:absolute;left:0;bottom:0;height:2px;width:100%;background:#f3c64e;transform:scaleX(0);transform-origin:left',
+  said: 'position:absolute;left:50%;bottom:max(108px,13vh);transform:translateX(-50%);width:min(92vw,760px);font:500 clamp(20px,2.6vh,30px)/1.35 "Alegreya Sans",sans-serif;text-align:center;text-wrap:balance;color:#f6ecd2;text-shadow:0 0 3px #0b0d1c,0 1px 8px #0b0d1c,0 0 22px #0b0d1c;opacity:0;transition:opacity .35s',
+  line: 'position:absolute;left:0;bottom:0;height:4px;width:100%;background:#f3c64e;transform:scaleX(0);transform-origin:left',
 };
 
 /** Çizilmiş kısa filmler. Oynarken oyun durur; basılı tutmak geçer. Hangisinin ne zaman oynayacağını `programme.ts` bilir. */
@@ -92,7 +93,7 @@ export class Films implements Projector {
     video.addEventListener('waiting', () => { if (!document.hidden) { clearTimeout(patience); patience = setTimeout(end, PATIENCE); } }, { signal });
     video.addEventListener('playing', () => clearTimeout(patience), { signal });
     video.addEventListener('playing', () => {
-      root.style.opacity = '1'; hint.style.opacity = '0.85';
+      root.style.opacity = '1'; hint.style.opacity = '1';
       this.save.write(SEEN, [...this.seen, file]);
       audio.duck(bed, video.duration || 5);
     }, { signal, once: true });

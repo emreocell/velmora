@@ -55,15 +55,15 @@ export class TerrainMesh {
   readonly group = new THREE.Group();
   readonly uniforms: TerrainMeshUniforms;
   range = 220;
-  readonly tree: Quadtree;
+  tree: Quadtree;
   private readonly tiles: { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; nodes: THREE.InstancedBufferAttribute; span: { start: number; count: number } }[];
   private readonly far: THREE.Mesh;
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   private lift = -1;
 
-  constructor(private readonly field: HeightField, heights: THREE.Texture) {
-    this.uniforms = { uHeights: { value: heights }, uLod: { value: new THREE.Vector4() } }; this.tree = new Quadtree(field);
+  constructor(private readonly field: HeightField, heights: THREE.Texture, capacity: number) {
+    this.uniforms = { uHeights: { value: heights }, uLod: { value: new THREE.Vector4() } }; this.tree = new Quadtree(field, capacity);
     this.tiles = [[TILE, this.tree.full] as const, [TILE / 2, this.tree.quarter] as const].map(([cells, data]) => {
       const geometry = grid(cells), nodes = new THREE.InstancedBufferAttribute(data, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute; geometry.setAttribute('aNode', nodes);
       const mesh = new THREE.Mesh(geometry); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return { mesh, geometry, nodes, span: { start: 0, count: 0 } };
@@ -71,6 +71,16 @@ export class TerrainMesh {
     this.far = new THREE.Mesh(outerGeometry(field)); this.far.frustumCulled = false; this.far.matrixAutoUpdate = false; this.group.add(...this.tiles.map((t) => t.mesh), this.far); this.group.name = 'arazi'; this.far.name = 'arazi dışı';
     // Bitki ve kaya önce çizilir; arazinin pahalı boyası onların örttüğü piksele harcanmaz.
     for (const m of this.group.children) m.renderOrder = AFTER_PLANTS;
+  }
+
+  setCapacity(capacity: number): void {
+    if (this.tree.full.length === capacity * 4) return;
+    this.tree = new Quadtree(this.field, capacity);
+    this.tiles.forEach((t, i) => {
+      t.geometry.dispose();
+      t.nodes = new THREE.InstancedBufferAttribute(i ? this.tree.quarter : this.tree.full, 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+      t.geometry.setAttribute('aNode', t.nodes);
+    });
   }
 
   setMaterials(make: (part: TerrainPart) => THREE.Material): void { (this.tiles[0]!.mesh.material as THREE.Material).dispose(); (this.far.material as THREE.Material).dispose(); const inner = make('inner'); for (const t of this.tiles) t.mesh.material = inner; this.far.material = make('outer'); }

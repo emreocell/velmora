@@ -5,8 +5,8 @@ import { brush, type Shared } from './paint';
 
 /** İç halka sık ve ince, dış halka seyrek ve geniş. `levels` yaprağın kesit yükseklikleri; başak 0,8 dolayında en geniştir. */
 const RINGS = [
-  { size: 34, blades: 7, width: 0.017, tall: 1, levels: [0, 0.34, 0.62, 0.8, 1], count: { low: 2600, mid: 9000, high: 16000 } },
-  { size: 120, blades: 6, width: 0.055, tall: 1.12, levels: [0, 0.74, 1], count: { low: 2400, mid: 11000, high: 21000 } },
+  { size: 34, blades: 7, width: 0.017, tall: 1, levels: [0, 0.34, 0.62, 0.8, 1], count: { low: 2600, mid: 9000, high: 16000, ultra: 16000 } },
+  { size: 120, blades: 6, width: 0.055, tall: 1.12, levels: [0, 0.74, 1], count: { low: 2400, mid: 11000, high: 21000, ultra: 21000 } },
 ] as const;
 
 const VERTEX = /* glsl */ `

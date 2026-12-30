@@ -11,7 +11,7 @@ function valley({ scene, renderer, rng, quality }: GameContext) {
   sun.castShadow = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const resolution = quality === 'high' ? 2048 : 1024;
+  const resolution = quality === 'high' || quality === 'ultra' ? 2048 : 1024;
   sun.shadow.mapSize.set(resolution, resolution);
   Object.assign(sun.shadow.camera, {left:-14, right:14, top:16, bottom:-14, near:.2, far:55});
   sun.shadow.camera.updateProjectionMatrix();

@@ -38,6 +38,7 @@ export class LastGuardian extends DragonBody {
   readonly moves = MOVES;
   /** Dört boynuz mührü ve göğsün içi. */ readonly weakPoints = [0, 1, 2, 3, 4].map(() => new T.Vector3());
   readonly seals = new Float32Array(4);
+  get parts(): Float32Array { return this.seals; }
   protected readonly grit = { hide: 0.44, soft: 1.5, tough: 330, down: 5.4 };
   protected readonly matter = MATTER;
   protected readonly gates = [0, 0.5];
@@ -63,7 +64,7 @@ export class LastGuardian extends DragonBody {
 
   protected setup(): void {
     this.view.root.traverse((o) => { if (o.userData.lodCount) this.lod.push(o as T.SkinnedMesh); });
-    const { ctx, view } = this, { scene, terrain } = ctx, hurt = (d: { damage: number; element: Damage['element'] }, at: T.Vector3, dir: T.Vector3): void => { if (this.player) this.deal(this.player, d.damage, d.element, this.aim.copy(at).sub(dir), 0.35); };
+    const { ctx, view } = this, { scene, terrain } = ctx, hurt = (d: { damage: number; element: Damage['element'] }, at: T.Vector3, dir: T.Vector3): void => { if (this.prey) this.deal(this.prey, d.damage, d.element, this.aim.copy(at).sub(dir), 0.35); };
     this.air = new Air(ctx);
     this.regalia = new Regalia(scene, view);
     this.rays = new Rays(scene);
@@ -112,11 +113,14 @@ export class LastGuardian extends DragonBody {
   }
   /** Mühür parçalanır; dördü birden kırılınca fırtına susar, dev çöker. */
   private shatter(i: number): void {
+    this.broke(i);
+    if (!this.seals.some((s) => s > 0)) this.collapse(); else { this.strain(SEAL.strain); if (this.poise >= 1) this.collapse(); }
+  }
+  protected broke(i: number): void {
     const at = this.weakPoints[i]!, last = !this.seals.some((s) => s > 0);
     this.ctx.audio.play(last ? 'storm.clear' : 'seal.release', { at });
     this.burst.sparks(at, 34, 13);
     this.ctx.cameraFx.shake(0.4, 0.3);
-    if (last) this.collapse(); else { this.strain(SEAL.strain); if (this.poise >= 1) this.collapse(); }
   }
   /** Fırtına biter, taç doğar: ilk canın sonu dövüşün sonu değildir. */
   protected subside(): void {
@@ -129,6 +133,7 @@ export class LastGuardian extends DragonBody {
     this.hp = this.maxHp;
     this.advance();
   }
+  protected rouse(phase: number): void { if (this.kind === STORM && phase > 0) this.subside(); else super.rouse(phase); }
   protected onPhase(phase: number): void {
     const { burst, position, ctx } = this;
     this.air.set('crown');
@@ -170,6 +175,8 @@ export class LastGuardian extends DragonBody {
     const name = this.clip + MIRROR;
     return this.left && name in BEATS ? name : this.clip;
   }
+  get turns(): number { return +this.aloft | (+this.left << 1) | (+(this.swing > 0) << 2); }
+  set turns(bits: number) { this.aloft = !!(bits & 1); this.left = !!(bits & 2); this.swing = bits & 4 ? 1 : -1; }
   private around(out: T.Vector3, from: T.Vector3, r: number, a: number): T.Vector3 { out.set(from.x + Math.sin(a) * r, 0, from.z + Math.cos(a) * r); out.y = this.ground(out.x, out.z); return out; }
 
   protected act(m: Move, since: number, dt: number): void {
@@ -236,7 +243,7 @@ export class LastGuardian extends DragonBody {
     this.position.x = since < 0 ? T.MathUtils.lerp(launch.x, target.x, k * 2) : T.MathUtils.lerp(target.x, finish.x, k * 2 - 1);
     this.position.z = since < 0 ? T.MathUtils.lerp(launch.z, target.z, k * 2) : T.MathUtils.lerp(target.z, finish.z, k * 2 - 1);
     this.velocity.set(0, 0, 0);
-    if (Math.abs(since) < 0.24 && !this.touched) { const p = this.player; this.tip.copy(this.position).setY(this.position.y + 4); if (p && Math.hypot(p.position.x - this.position.x, p.position.z - this.position.z) < SWOOP.half && p.position.y < this.position.y + 14) { this.touched = true; this.deal(p, m.damage, m.element, this.aim); } }
+    if (Math.abs(since) < 0.24 && !this.touched) { const p = this.prey; this.tip.copy(this.position).setY(this.position.y + 4); if (p && Math.hypot(p.position.x - this.position.x, p.position.z - this.position.z) < SWOOP.half && p.position.y < this.position.y + 14) { this.touched = true; this.deal(p, m.damage, m.element, this.aim); } }
     if (since > 0.5) return;
     this.onBone(this.mouth, 'bas', ...MOUTH);
     this.ahead(this.touchdown, 14);
@@ -256,12 +263,13 @@ export class LastGuardian extends DragonBody {
     const r = T.MathUtils.lerp(NOOSE.wide, NOOSE.shut, smooth(k, 0.15, 1)), lean = 0.32;
     if (p) this.hub.addScaledVector(this.aim.copy(p.position).setY(p.position.y + 1).sub(this.hub), 1 - Math.exp(-0.9 * dt));
     hoop.path.forEach((v, i) => { const a = i / (KNOTS - 1) * Math.PI * 2; v.set(this.hub.x + Math.sin(a) * r, this.hub.y + Math.sin(a + this.yaw) * r * lean, this.hub.z + Math.cos(a) * r); });
-    if (!p || this.touched || k < 0.35) return;
-    const away = Math.hypot(p.position.x - this.hub.x, p.position.z - this.hub.z);
-    if (Math.abs(away - r) < NOOSE.thick && Math.abs(p.position.y + 1 - this.hub.y) < NOOSE.thick * 1.3) { this.touched = true; this.deal(p, m.damage, m.element, this.hub); }
+    const { prey } = this;
+    if (!prey || this.touched || k < 0.35) return;
+    const away = Math.hypot(prey.position.x - this.hub.x, prey.position.z - this.hub.z);
+    if (Math.abs(away - r) < NOOSE.thick && Math.abs(prey.position.y + 1 - this.hub.y) < NOOSE.thick * 1.3) { this.touched = true; this.deal(prey, m.damage, m.element, this.hub); }
   }
   private spit(shot: number): void {
-    const p = this.player, n = COMETS.each[this.phase]!;
+    const p = this.foe(shot), n = COMETS.each[this.phase]!;
     this.onBone(this.mouth, 'bas', ...MOUTH);
     for (let i = 0; i < n; i++) {
       this.aim.copy(p?.position ?? this.target).addScaledVector(this.toward, 0.25).sub(this.mouth);
@@ -299,10 +307,10 @@ export class LastGuardian extends DragonBody {
   /** İşaretler oyuncunun önüne ve çevresine sırayla düşer. */
   private volley(m: Move, v: Volley, dt: number): void {
     this.push(0, 0, dt, 3);
-    const p = this.player, n = v.count[this.phase]!;
+    const n = v.count[this.phase]!;
     for (let i = 0; i < n; i++) {
       if (!this.at(v.from + i * v.gap)) continue;
-      const near = i % 3 === 0;
+      const near = i % 3 === 0, p = this.foe(i);
       this.tip.copy(p?.position ?? this.target).addScaledVector(this.toward, near ? 0.45 : 0.2);
       if (!near) { const a = i * 2.4 + this.time, r = v.spread * (0.45 + 0.55 * Math.abs(Math.sin(i * 4.7))); this.tip.x += Math.sin(a) * r; this.tip.z += Math.cos(a) * r; }
       const floor = this.ground(this.tip.x, this.tip.z), high = p && this.flying ? p.position.y : floor;
@@ -325,12 +333,12 @@ export class LastGuardian extends DragonBody {
   private nova(m: Move, since: number, dt: number): void {
     this.push(0, 0, dt, 4);
     if (since < 0) { if (pulse(this.time, 0.05, dt)) { this.onBone(this.tip, 'gogus', ...CHEST); this.around(this.aim, this.tip, 7, this.time * 9); this.burst.streak(this.aim.setY(this.tip.y + 4 * Math.sin(this.time * 13)), this.tip, 0.25, 0.4, 0.2); } return; }
-    const p = this.player;
+    const p = this.prey;
     for (const i of [0, 1] as const) {
       const r = NOVA.from + (since - i * NOVA.gap) * NOVA.speed, hoop = this.blaze.hoops[i];
       if (since < i * NOVA.gap || r > NOVA.far) continue;
       hoop.path.forEach((v, j) => { this.around(v, this.position, r, j / (KNOTS - 1) * Math.PI * 2); v.y += 0.55; });
-      if (p && !this.swept[i] && Math.abs(this.gap() - r) < NOVA.thick && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.swept[i] = true; this.deal(p, m.damage, m.element, this.position); }
+      if (p && !this.swept[i] && Math.abs(this.gap(p) - r) < NOVA.thick && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.swept[i] = true; this.deal(p, m.damage, m.element, this.position); }
     }
   }
   protected touch(_z: Zone): void { this.ctx.cameraFx.shake(0.15, 0.2); }
@@ -367,8 +375,8 @@ export class LastGuardian extends DragonBody {
     this.air.update(dt, this.home, time);
     this.rays.update(dt, time);
     this.fissures.update(dt, time);
-    this.comets.update(dt, this.alive ? this.player : undefined);
-    this.rocks.update(dt, this.alive ? this.player : undefined);
+    this.comets.update(dt, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
+    this.rocks.update(dt, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
     if (this.alive && this.player) this.weather(dt);
     if (this.clip === 'calm') { this.air.set('calm'); this.fissures.hush(); this.rays.clear(); }
     const blazing = (name === 'breath' && since > 0 && since < BREATH.time) || (name === 'swoop' && since > SWOOP.from + 0.12 && since < 0.45);

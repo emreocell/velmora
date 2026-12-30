@@ -1,11 +1,12 @@
 /** Kameranın çevresindeki otun yatışı: yürüyenler aralar, itmeler dalga olarak yayılır, yay gibi geri döner.
  *  Doku: RG yatış (m), BA hız. Bitki gölgelendiricileri bunu `uBend` ile okur. */
 import { HalfFloatType, LinearFilter, type Texture, Vector2, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
-import type { Combatant, GameContext } from '../contracts';
+import type { Combatant, GameContext, Quality } from '../contracts';
 import { Pass } from './fullscreen';
 import { paintUniforms } from './uniforms';
 
-const SIZE = 192, RES = 384, MAX_IMPULSES = 8, MAX_WALKERS = 12, WALKER_RANGE = 60;
+const RES: Record<Quality, number> = { low: 384, mid: 384, high: 384, ultra: 1024 };
+const SIZE = 192, MAX_IMPULSES = 8, MAX_WALKERS = 12, WALKER_RANGE = 60;
 const TEAMS = ['player', 'enemy', 'neutral'] as const;
 
 const FRAGMENT = /* glsl */`
@@ -45,8 +46,8 @@ export class BendField {
   private readonly impulses: Impulse[] = Array.from({ length: MAX_IMPULSES }, () => ({ x: 0, z: 0, radius: 0, amount: 0, seconds: 1, age: 1 }));
   private readonly found: Combatant[] = [];
   private readonly origin = new Vector2(NaN, NaN);
-  private read = this.target();
-  private write = this.target();
+  private read: WebGLRenderTarget;
+  private write: WebGLRenderTarget;
   private readonly pass = new Pass('eğim', {
     uPrev: { value: null as Texture | null }, uShift: { value: new Vector2() }, uOrigin: { value: new Vector2() }, uDt: { value: 0 },
     uImpulse: { value: Array.from({ length: MAX_IMPULSES }, () => new Vector4()) }, uAge: { value: Array.from({ length: MAX_IMPULSES }, () => new Vector2(1, 1)) },
@@ -56,14 +57,21 @@ export class BendField {
 
   /** Sözleşmede itmeleri okuyacak alan yok; bu yüzden atmosphere.impulse sarılır, asıl çağrı korunur. */
   constructor(private readonly ctx: GameContext) {
+    this.read = this.target(ctx.quality); this.write = this.target(ctx.quality);
     const air = ctx.atmosphere, original = air.impulse;
     air.impulse = (x, z, radius, amount, seconds) => { original.call(air, x, z, radius, amount, seconds); this.push(x, z, radius, amount, seconds); };
     this.detach = () => { air.impulse = original; };
     this.reset();
   }
 
-  private target(): WebGLRenderTarget {
-    return new WebGLRenderTarget(RES, RES, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  setQuality(q: Quality): void {
+    if (this.read.width === RES[q]) return;
+    this.read.setSize(RES[q], RES[q]); this.write.setSize(RES[q], RES[q]);
+    this.reset();
+  }
+
+  private target(q: Quality): WebGLRenderTarget {
+    return new WebGLRenderTarget(RES[q], RES[q], { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   }
 
   private push(x: number, z: number, radius: number, amount: number, seconds: number): void {
@@ -73,7 +81,7 @@ export class BendField {
   }
 
   update(renderer: WebGLRenderer, dt: number): void {
-    const u = this.pass.uniforms, cam = this.ctx.camera.position, texel = SIZE / RES;
+    const u = this.pass.uniforms, cam = this.ctx.camera.position, texel = SIZE / this.read.width;
     const ox = Math.round((cam.x - SIZE / 2) / texel) * texel, oz = Math.round((cam.z - SIZE / 2) / texel) * texel;
     if (Number.isNaN(this.origin.x)) this.origin.set(ox, oz);
     u.uShift.value.set((ox - this.origin.x) / SIZE, (oz - this.origin.y) / SIZE);

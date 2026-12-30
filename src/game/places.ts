@@ -16,10 +16,10 @@ export interface Places {
   regionAt(x: number, z: number): RegionId | null;
 }
 
-/** Oyun köy yoluna, ilk hedefin geçtiği köprüye bakarak açılır. */
-const FIRST_LOOK = -2;
+/** Oyun köy yolunda, ilk hedefin geçtiği köprüye bakarak açılır; başlangıç, evin duvarı araya girmesin diye bu kadar kayar, m. */
+const FIRST_LOOK = -2.16, ASIDE = { x: -4, z: 4 };
 /** `world/layout`un yerleri. */
-export const realPlaces: Places = { start: { x: layout.SPAWN[0], z: layout.SPAWN[1], yaw: FIRST_LOOK }, regions: layout.REGIONS, discoveries: layout.DISCOVERIES, regionAt: layout.regionAt, anchor: layout.anchor };
+export const realPlaces: Places = { start: { x: layout.SPAWN[0] + ASIDE.x, z: layout.SPAWN[1] + ASIDE.z, yaw: FIRST_LOOK }, regions: layout.REGIONS, discoveries: layout.DISCOVERIES, regionAt: layout.regionAt, anchor: layout.anchor };
 
 /** Eşya ya da düşmanın bütün durakları: `ad-1`, `ad-2`... ya da tek başına `ad`. */
 export function anchorsOf(places: Places, region: RegionId, id: string): { id: string; place: Place }[] {

@@ -1,9 +1,9 @@
 /** Dünyadaki tebeşir işaretleri: kiminle konuşulacak, kim kovulacak, nereye vurulacak, hangi çan çalınacak, çizim nerede tutulacak. */
-import { CustomBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, type Vector3 } from 'three';
+import { CustomBlending, InstancedBufferAttribute, InstancedMesh, Matrix4, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import type { GameContext } from '../contracts';
 import type { Bells } from './bells';
 import type { Encounters } from './encounters';
-import { guardianName } from './foe';
+import { guardianName, type Foe } from './foe';
 import type { Journey } from './journey';
 import type { People } from './people';
 import { flatDistance } from './places';
@@ -21,19 +21,26 @@ const MOST = 16;
 export const HANDOVER = { near: 13, far: 19 };
 /** Kovulacak düşmanın ve vurulacak yerin işareti bu kadar uzaktan görünür, m. */
 const FOE_SEEN = 130, HALF = 0.5;
+/** Duvar ya da tepe ardındaki düşmanın işareti içi boş, küçük ve soluktur; gölgelendiricide `VEILED` türüdür. */
+const VEILED = 1.25, VEILED_SIZE = 0.85, VEILED_ALPHA = 0.7;
+/** Görüş düşman başına bu aralıkla sınanır, sn; gövdenin bu yüksekliğine bakılır, ışının son payı sayılmaz, m. */
+const LOOK_EVERY = 0.25, CHEST = 0.7, SHORT = 0.5;
 
 export interface SignHost { ctx: GameContext; journey: Journey; people: People; encounters: Encounters; bells: Bells; things: Things }
-export interface Sign { kind: SignKind; x: number; y: number; z: number; alpha: number }
+export interface Sign { kind: SignKind; x: number; y: number; z: number; alpha: number; /** Görüş kesik. */ veiled: boolean }
 
 const fade = (d: number, near: number, far: number): number => Math.min(1, Math.max(0, (far - d) / (far - near)));
 
 export class Signs {
   /** Bu karedeki işaretler; `count` tanesi geçerli. */
-  readonly list: Sign[] = Array.from({ length: MOST }, () => ({ kind: 'talk', x: 0, y: 0, z: 0, alpha: 0 }));
+  readonly list: Sign[] = Array.from({ length: MOST }, () => ({ kind: 'talk', x: 0, y: 0, z: 0, alpha: 0, veiled: false }));
   count = 0;
   private readonly look = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
   private readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
   private readonly at = new Matrix4();
+  private readonly sight = new WeakMap<Foe, { at: number; veiled: boolean }>();
+  private readonly eye = new Vector3(); private readonly way = new Vector3(); private readonly ground = new Vector3();
+  private time = 0;
 
   constructor(private readonly host: SignHost) {
     const quad = new PlaneGeometry(2, 2);
@@ -46,12 +53,13 @@ export class Signs {
 
   update(time: number, player: Vector3, enabled: boolean, combat: boolean): void {
     this.count = 0;
+    this.time = time;
     if (enabled) this.gather(player, combat);
     const { mesh, look, at } = this;
     for (let i = 0; i < this.count; i++) {
       const s = this.list[i]!;
       mesh.setMatrixAt(i, at.makeTranslation(s.x, s.y, s.z));
-      look.setXYZ(i, KIND[s.kind], s.alpha, SIZE[s.kind]);
+      look.setXYZ(i, s.veiled ? VEILED : KIND[s.kind], s.alpha, SIZE[s.kind] * (s.veiled ? VEILED_SIZE : 1));
     }
     mesh.count = this.count;
     mesh.visible = this.count > 0;
@@ -72,19 +80,35 @@ export class Signs {
     for (const { when } of journey.needs) {
       const npc = when.on === 'talk' ? when.npc : when.on === 'flag' && when.flag === 'sky.torn' ? 'oda' : null, person = npc && !combat ? people.find(npc) : null;
       if (person?.body) this.put('talk', person.view.position, fade(flatDistance(person.view.position, player), HANDOVER.near, HANDOVER.far), person.body.tall ?? PEOPLE.tall);
-      if (when.on === 'defeat' && !guardianName(when.target)) for (const f of encounters.foes) if (f.kind === when.target && f.alive) this.put('foe', f.position, fade(flatDistance(f.position, player), FOE_SEEN * HALF, FOE_SEEN), f.height);
+      if (when.on === 'defeat' && !guardianName(when.target)) for (const f of encounters.foes) if (f.kind === when.target && f.alive) {
+        const veiled = this.veiled(f);
+        this.put('foe', f.position, fade(flatDistance(f.position, player), FOE_SEEN * HALF, FOE_SEEN) * (veiled ? VEILED_ALPHA : 1), f.height, veiled);
+      }
     }
     for (const s of things.left) if (s.kind === 'match') this.put('sky', s.position, fade(flatDistance(s.position, player), HANDOVER.near, HANDOVER.far));
+  }
+  /** Kamerayla düşmanın göğsü arasında duvar ya da tepe var mı. */
+  private veiled(foe: Foe): boolean {
+    let seen = this.sight.get(foe);
+    if (!seen) this.sight.set(foe, seen = { at: -Infinity, veiled: false });
+    if (Math.abs(this.time - seen.at) < LOOK_EVERY) return seen.veiled;
+    const { camera, terrain, solids } = this.host.ctx, { eye, way } = this;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    way.copy(foe.position).sub(eye).y += foe.height * CHEST;
+    const far = way.length() - SHORT;
+    way.normalize();
+    seen.at = this.time;
+    return seen.veiled = far > 0 && (solids.raycast(eye, way, far, 0) < far || terrain.raycast(eye, way, far, this.ground) !== null);
   }
   private nearestBell(bells: Bells, player: Vector3): void {
     let best: Vector3 | null = null;
     for (const { position } of bells.spots) if (!best || flatDistance(position, player) < flatDistance(best, player)) best = position;
     if (best) this.put('bell', best, 1);
   }
-  private put(kind: SignKind, p: Vector3, alpha: number, tall = 0): void {
+  private put(kind: SignKind, p: Vector3, alpha: number, tall = 0, veiled = false): void {
     if (alpha <= 0 || this.count === MOST) return;
     const s = this.list[this.count++]!;
-    s.kind = kind; s.x = p.x; s.y = p.y + tall + ABOVE[kind]; s.z = p.z; s.alpha = alpha;
+    s.kind = kind; s.x = p.x; s.y = p.y + tall + ABOVE[kind]; s.z = p.z; s.alpha = alpha; s.veiled = veiled;
   }
 }
 
@@ -124,6 +148,7 @@ void main() {
   } else if (kind < 1.5) {
     d = min(line(p, vec2(-0.5, 0.34), vec2(0.0, -0.24)), line(p, vec2(0.0, -0.24), vec2(0.5, 0.34))) - 0.13;
     chalk = vec3(1.0, 0.5, 0.26);
+    if (kind > 1.1) { d = abs(d + 0.012) - 0.036; chalk = vec3(0.95, 0.66, 0.5); }
   } else if (kind < 2.5) {
     float breath = 0.62 + 0.09 * sin(time * 4.0), r = length(p), a = atan(p.y, p.x) + time * 0.5, q = abs(mod(a, 1.5708) - 0.7854);
     d = min(abs(r - breath) - 0.045, max(q * r - 0.05, abs(r - breath - 0.12) - 0.13));

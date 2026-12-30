@@ -82,8 +82,9 @@ export class RootMother extends Guardian {
   private left = false;
   private stung = 0;
   private burned = 0;
+  /** Bu denemede ateş değdi mi; düşen oyuncu yeniden başlayınca silinir. */ private lit = false;
   private cage = -1;
-  private readonly pinned = new Float32Array(2);
+  /** Bağlı elin kalan süresi. */ private readonly pinned = new Float32Array(2);
   private readonly pins = [new T.Vector3(), new T.Vector3()];
   private readonly trap = new T.Vector3();
   private readonly aim = new T.Vector3();
@@ -107,7 +108,7 @@ export class RootMother extends Guardian {
     for (let i = 0; i < BEARD.n; i++) { const u = i / (BEARD.n - 1) * 2 - 1, s = BEARD.size * (1 - 0.4 * Math.abs(u) + 0.2 * Math.sin(i * 4)); this.beard.addAt(u * BEARD.wide, BEARD.at[0] + 0.35 * u * u, BEARD.at[1] + 0.5 * u * u, s, s, s, 0xffffff, Math.PI - 0.1, 0.3 * u + 0.2 * Math.sin(i * 7), 0, 'YXZ'); }
     this.spikes = new Spikes(scene, [0, 1, 2].map(tusk), skin.stuffPaint, terrain, 44, 1, (at, size) => this.pierce(at, size));
     this.grove = new Spikes(scene, [0, 1, 2].map(tusk), skin.stuffPaint, terrain, 12, 1, (at) => this.burst.dust(at, 1, 2, 2.4, 2, 2));
-    this.darts = new Darts(scene, terrain, book(), skin.stuffPaint(), 24, (d, at, dir) => { if (this.player) this.deal(this.player, d.damage, d.element, this.aim.copy(at).sub(dir), 0.25); this.burst.shed(at, 4, 3); }, (at) => this.burst.dust(at, 0.3, 2, 1.1, 1.6, 0.8));
+    this.darts = new Darts(scene, terrain, book(), skin.stuffPaint(), 24, (d, at, dir) => { if (this.prey) this.deal(this.prey, d.damage, d.element, this.aim.copy(at).sub(dir), 0.25); this.burst.shed(at, 4, 3); }, (at) => this.burst.dust(at, 0.3, 2, 1.1, 1.6, 0.8));
     this.maze = new Walls(ctx, [0, 1, 2].map((i) => part(`duvar${i}`)), skin.stuffPaint, (x, z) => { this.tip.set(x, this.ground(x, z), z); this.burst.dust(this.tip, 0.8, 4, 2.4, 2.6, 1.8); this.burst.rubble.burst(this.tip, 3, 0.8, 0.5, 5, 3); });
     this.mood = new Mood(ctx.atmosphere);
   }
@@ -116,7 +117,7 @@ export class RootMother extends Guardian {
     this.bound.fill(0);
     this.pinned.fill(0);
     this.cage = -1;
-    this.stung = this.burned = 0;
+    this.stung = this.burned = 0; this.lit = false;
     this.left = false;
     this.skin.uniforms.scorch.value = 0;
     this.mood.release();
@@ -136,6 +137,10 @@ export class RootMother extends Guardian {
     this.left = this.move.link ? !this.left : side < 0;
     if (this.pinned[+!this.left]! > 0) this.left = !this.left;
   }
+  get turns(): number { return +this.left; } set turns(bits: number) { this.left = !!bits; }
+  get parts(): Float32Array { return this.pinned; }
+  /** Yeni bağlanan elin kökü burada da çıkar. */
+  mend(parts: readonly number[]): void { for (const i of [0, 1]) { const now = parts[i] ?? 0; if (now > 0 && !this.pinned[i]) this.broke(i); this.pinned[i] = now; } }
   protected stance(): string { const name = this.clip + MIRROR; return this.left && name in BEATS ? name : this.clip; }
   /** Vuran el: sol 0, sağ 1. */
   private get fist(): number { return this.left ? 0 : 1; }
@@ -153,10 +158,12 @@ export class RootMother extends Guardian {
       return;
     }
   }
-  protected hurt(d: Damage, amount: number): void { super.hurt(d, d.element === 'fire' ? amount * FIRE.hurt : amount); }
+  protected hurt(d: Damage, amount: number): void { this.lit ||= d.element === 'fire'; super.hurt(d, d.element === 'fire' ? amount * FIRE.hurt : amount); }
+  /** Son sözü yenildiği denemeye göredir: haber, yatışmadan hemen önce gider. */
+  protected subside(): void { if (this.lit) this.ctx.events.emit('story:flag', { flag: 'rootlibrary.burned' }); super.subside(); }
   /** Alev kökü yakar ama kitapları da götürür. */
   private burn(): void {
-    if (!this.burned++) this.ctx.events.emit('story:flag', { flag: 'rootlibrary.burned' });
+    this.burned++;
     this.skin.uniforms.scorch.value = Math.min(1, this.burned / FIRE.books);
     this.strain(FIRE.strain);
     const { x, z } = this.position;
@@ -164,6 +171,10 @@ export class RootMother extends Guardian {
   }
   /** Kendi kökleri eli yere bağlar; ikisi birden bağlanınca çöker. */
   private bindHand(i: number): void {
+    this.broke(i);
+    if (this.pinned[1 - i]!) this.collapse(); else { this.strain(WRIST.strain); if (this.poise >= 1) this.collapse(); }
+  }
+  protected broke(i: number): void {
     const at = this.weakPoints[i]!;
     this.pinned[i] = WRIST.hold;
     this.pins[i]!.copy(at).setY(this.ground(at.x, at.z) + PALM.high);
@@ -171,7 +182,6 @@ export class RootMother extends Guardian {
     this.burst.sparks(at, 20, 8);
     this.spikes.ring(at, 1.9, 7, 3.2, -0.55, -0.3, WRIST.hold, i);
     this.burst.dust(at, 1.5, 8, 2.2, 3, 1.5);
-    if (this.pinned[1 - i]!) this.collapse(); else { this.strain(WRIST.strain); if (this.poise >= 1) this.collapse(); }
   }
   activePoint(i: number): boolean {
     if (i > 1) return this.opened;
@@ -188,7 +198,7 @@ export class RootMother extends Guardian {
     this.spikes.update(dt);
     this.grove.update(dt);
     this.maze.update(dt);
-    this.darts.update(dt, this.alive ? this.player : undefined);
+    this.darts.update(dt, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
     for (let i = 0; i < 2; i++) this.pinned[i] = Math.max(0, this.pinned[i]! - dt);
     for (let i = 0; i < 2; i++) if (this.bound[i]! >= BIND && !this.pinned[i]) this.bound[i] = 0;
     if (this.cage >= 0 && (this.cage -= dt) < 0) this.crush();
@@ -250,9 +260,9 @@ export class RootMother extends Guardian {
     this.ahead(this.aim, reach, s * SWEEP.wide * (1 - 2 * smooth(k, 0, 1)));
     this.aim.y = this.ground(this.aim.x, this.aim.z) + SWEEP.high;
     this.arms.reach(i, this.aim, 1);
-    const hand = this.arms.hands[i]!, p = this.player, swept = k > 0.06 && k < 1;
+    const hand = this.arms.hands[i]!, p = this.prey, swept = k > 0.06 && k < 1;
     if (!swept) return;
-    if (p && !this.touched && this.gap() < reach + SWEEP.past && Math.abs(wrap(this.bearing() - this.bearing(hand))) < SWEEP.half && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.45, 0.25); }
+    if (p && !this.touched && this.gap(p) < reach + SWEEP.past && Math.abs(wrap(this.bearing(p.position) - this.bearing(hand))) < SWEEP.half && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.45, 0.25); }
     if (!pulse(this.time, 0.034, dt)) return;
     this.tip.copy(hand).setY(this.ground(hand.x, hand.z));
     this.burst.dust(this.tip, 1.2, 4, 2.6, 3, 2);
@@ -332,10 +342,10 @@ export class RootMother extends Guardian {
   }
   /** Yere saplanan ellerden oyuncuya koşan kök dizileri. */
   private lash(): void {
-    const n = LANES.n[Math.min(this.phase, 1)]!, to = this.bearing(this.target);
+    const n = LANES.n[Math.min(this.phase, 1)]!, to = this.bearing(this.target), { mate } = this, other = mate ? this.bearing(mate.position) : to;
     for (const i of [0, 1]) { this.tip.copy(this.arms.hands[i]!); this.tip.y = this.ground(this.tip.x, this.tip.z); this.burst.slam(this.tip, 1.8, 0.35); }
     for (let lane = 0; lane < n; lane++) for (let d = LANES.first, i = 0; d < LANES.long; d += LANES.step, i++) {
-      const a = to + (lane - (n - 1) / 2) * LANES.spread + 0.05 * Math.sin(i * 1.9 + lane);
+      const a = (lane % 2 ? other : to) + (lane - (n - 1) / 2) * LANES.spread + 0.05 * Math.sin(i * 1.9 + lane);
       this.spikes.grow(this.position.x - Math.sin(a) * d, this.position.z - Math.cos(a) * d, 2 + 0.5 * Math.sin(i * 2.1) + 0.05 * i, a + Math.PI, 0.45, i * LANES.time - 0.2, i * LANES.time + 1.2, 1.15);
     }
     this.ctx.cameraFx.shake(0.4, 0.9);

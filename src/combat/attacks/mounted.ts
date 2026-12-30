@@ -1,6 +1,7 @@
 /** Atlı hamleler: kılıç yolu iki yandan biçer, asa atın önünde büyü dalgası sürer, yay dörtnalda yelpaze atar. */
 import * as THREE from 'three';
 import type { Combatant } from '../../contracts';
+import { heroIn } from '../../core/combat';
 import type { Act, Stage } from '../act';
 import { MOTE, arrow, motes, part } from '../kit';
 import { drip, embers, puff, spire } from './flourish';
@@ -15,7 +16,7 @@ const p = new THREE.Vector3(), q = new THREE.Vector3(), way = new THREE.Vector3(
 
 /** Sahneyi dörtnaldaki binicinin yanında tutar: yeri, yönü ve hızı. `ahead` kadar ileriye yazılır, çünkü boya yerinde kalır, at koşar. */
 const follow = (a: Act, ahead: number): { speed: number; update(dt: number): void } => {
-  const last = a.origin.clone(), rider = (): Combatant | undefined => a.ctx.combat.query(a.origin, 6, 'player', riders)[0], lift = a.origin.y - (rider()?.position.y ?? a.origin.y);
+  const last = a.origin.clone(), rider = (): Combatant | undefined => heroIn(a.ctx.combat.query(a.origin, 6, 'player', riders)), lift = a.origin.y - (rider()?.position.y ?? a.origin.y);
   let was = false;
   const it = {
     speed: 0,

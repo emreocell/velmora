@@ -18,5 +18,7 @@ const dialogue: Record<string, Dialogue> = {
     say('rootmother', 'Sehra. Gök ustası. Bir oğlu var. Kulakları sivri.', 'Sehra. Master of the sky. She has a son. His ears are pointed.'),
     say('hero', '...Bunlar benim kulaklarım.', '...Those are my ears.'),
   ],
+  'rootlibrary.fire.kept': [say('rootmother', 'Ateş yakmadın. Tek yaprağım tutuşmadı. Bunu unutmayacağım.', 'You lit no fire. Not one of my leaves caught. I will remember that.')],
+  'rootlibrary.fire.burned': [say('rootmother', 'Ateş yaktın. Kimi sayfalar kül oldu. Bu adı iyi sakla; kopyası kalmadı.', 'You used fire. Some pages are ash. Keep that name safe; no copy is left.')],
 };
 export default dialogue;

@@ -71,7 +71,7 @@ export const QUESTS: Quest[] = [
       { goal: t('Giriş salonunda baş arşivci Seyrel ile konuş {{key:interact}}', 'Talk to Head Archivist Seyrel in the entrance hall {{key:interact}}'), when: { on: 'talk', npc: 'seyrel' }, say: 'rootlibrary.archivist' },
       { goal: t('Köklerin kaçırdığı üç ışıklı katalog sayfasını topla {{key:interact}}', 'Collect the three glowing pages the roots ran off with {{key:interact}}'), when: { on: 'collect', item: 'root-page', count: 3 }, say: 'rootlibrary.pages' },
       { goal: t('Sayfaları tutkal odasında ciltçi Orvan\'a götür {{key:interact}}', 'Take the pages to Orvan the bookbinder in the glue room {{key:interact}}'), when: { on: 'talk', npc: 'orvan' }, say: 'rootlibrary.map' },
-      { goal: t('Kök Ana\'nın önce iki yanındaki, sonra göğsündeki halkaya vur. Ateş kullanma!', 'Strike the rings on the Root Mother\'s sides, then her chest. No fire!'), when: { on: 'defeat', target: 'root-mother' }, say: 'rootlibrary.mother', sets: ['line.root'] },
+      { goal: t('Kök Ana\'nın önce iki yanındaki, sonra göğsündeki halkaya vur. Ateş kullanma!', 'Strike the rings on the Root Mother\'s sides, then her chest. No fire!'), when: { on: 'defeat', target: 'root-mother' }, say: 'rootlibrary.mother', more: 'rootlibrary.fire.{fire}', sets: ['line.root'] },
     ],
   },
   {

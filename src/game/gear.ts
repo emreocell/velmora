@@ -33,6 +33,8 @@ const GIFTS: readonly Gift[] = ['sword', 'staff', 'bow', 'cape'], WEAPONS: reado
 const CALM = 0.8, MURMUR = 6;
 /** Tören bitince ad ve özellik bu kadar daha okunur, sn. */
 const READ = 3;
+/** Konuşma ya da sahne başlayınca okuma süresi bu kat hızlı akar: yazı sözün üstünde kalmaz. */
+const HURRY = 7;
 
 const armsOf = (worn: Record<Weapon, number>, flies: boolean): Look['arms'] => Object.fromEntries(WEAPONS.filter((w) => flies || w === 'sword').map((w) => [w, worn[w]]));
 /** Kayıttaki kahramanın görünüşü. */
@@ -92,7 +94,7 @@ export class Gear {
     if (player.body !== this.clad || player.motion.canFly !== this.flies) void this.wear();
     if (journey.version !== this.seen) this.collect();
     this.mirror.update(dt);
-    if (view.award && !view.award.live && !player.held && (this.reading -= dt) <= 0) view.award = null;
+    if (view.award && !view.award.live && (this.reading -= player.held ? dt * HURRY : dt) <= 0) view.award = null;
     const next = this.queue[0]; if (!next) return null;
     this.calm = free && this.settled ? this.calm + dt : 0;
     if (!free) this.waited = 0; else this.waited += dt;

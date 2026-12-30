@@ -11,6 +11,7 @@ import { Motes } from './motes';
 import { Pace } from './pace';
 import { keyLight, makePalette, samplePalette } from './palette';
 import { Post } from './post';
+import { prepare } from './prepare';
 import { Rain } from './rain';
 import { Shafts } from './shafts';
 import { Sky } from './sky';
@@ -103,10 +104,17 @@ export class Painter implements System {
     const [brush, sheetA, sheetB, feather] = await Promise.all([load('img/doga/firca.webp', true), load('world/gok/kume-a.webp'), load('world/gok/kume-b.webp'), load('world/gok/tuy.webp', true)]);
     brush.anisotropy = 4; feather.anisotropy = 4;
     this.brush = brush; U.uBrush.value = brush;
+    if (this.ctx.quality === 'ultra') await this.waitForPrograms();
     this.sky = new Sky(this.ctx, { sheetA, sheetB, feather });
   }
 
-  setQuality(q: Quality): void { this.shadows.setQuality(q); this.post.setQuality(q); this.motes.setQuality(q); this.beams.setQuality(q); this.sky?.setQuality(q); this.drawnAt = -1; this.layered = false; }
+  /** İlk doku çizimi sırasında sürücünün derleme kuyruğuna takılma. */
+  waitForPrograms(): Promise<void> {
+    const { renderer } = this.ctx;
+    return prepare(renderer, renderer.info.programs?.slice() ?? [], () => {});
+  }
+
+  setQuality(q: Quality): void { this.bend.setQuality(q); this.shadows.setQuality(q); this.post.setQuality(q); this.motes.setQuality(q); this.beams.setQuality(q); this.sky?.setQuality(q); this.drawnAt = -1; this.layered = false; }
   /** Son karenin derinliği; fotoğrafın alan derinliği okur. */ get depth(): Texture { return this.post.depth; }
   /** CameraFx.desaturate buraya bağlanır. */
   setGray(amount: number): void { this.gray = amount; }

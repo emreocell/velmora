@@ -36,7 +36,7 @@ import { preparePaints } from './stroke';
 import { RisePanel } from './rise';
 import { TitleScreen } from './title';
 import { Touch } from './touch';
-import { NARROW } from './view';
+import { NARROW, type TextSize } from './view';
 import type { Goal } from './waymark';
 
 export type Screen = 'title' | 'play' | 'pause' | 'settings' | 'map' | 'gear' | 'mastery' | 'photo' | 'poster';
@@ -45,7 +45,7 @@ export interface Settings {
   lang: Lang; quality: Quality;
   /** 0..1 */ music: number; effects: number; ambience: number; mouse: number;
   shake: boolean; reducedMotion: boolean; /** Uçuş soluk harcar; eksikse açıktır. */ tiring?: boolean; /** Küçük harita; dokunulmadıysa açık. */ minimap?: boolean; /** Hasar sayıları; dokunulmadıysa açık. */ numbers?: boolean; /** Basılı tutunca dünya yavaşlar; dokunulmadıysa açık. */ slowHold?: boolean;
-  /** Değiştirilen tuşlar: iş → kod. */ keys?: Record<string, string>; /** Klavyeden öğrenilen harfler: kod → harf. */ keyNames?: Record<string, string>; /** Performans göstergesi; dokunulmadıysa kapalı. */ gauge?: GaugeMode;
+  /** Değiştirilen tuşlar: iş → kod. */ keys?: Record<string, string>; /** Klavyeden öğrenilen harfler: kod → harf. */ keyNames?: Record<string, string>; /** Performans göstergesi; dokunulmadıysa kapalı. */ gauge?: GaugeMode; /** Yazı boyu; dokunulmadıysa normal. */ textSize?: TextSize;
 }
 export interface Talk {
   lines: Dialogue;
@@ -152,6 +152,8 @@ const SAME_KEY: Partial<Record<Screen, Command>> = { map: 'map', photo: 'photo',
 const BASE_W = 1600, BASE_H = 900, FONTS = `${import.meta.env.BASE_URL}ui/yazi/fonts.css`, PROBE = 'ğşıİçöü Aa';
 
 export const loadFonts = async (): Promise<void> => {
+  // Gotik T, I ve İ adlarda yanlış okunuyor: yazı tipinin düz biçimleri (ss01). "fi" bağı i'nin noktasını yutar. Sonradan eklenen yüz CSS'teki adaşının önüne geçer.
+  document.fonts.add(new FontFace('Grenze Gotisch', `url(${FONTS.replace('fonts.css', 'GrenzeGotisch-VF.ttf')})`, { weight: '100 900', featureSettings: '"ss01", "liga" 0' }));
   const link = h('link');
   link.rel = 'stylesheet'; link.href = FONTS;
   await new Promise((done) => { link.onload = link.onerror = done; document.head.append(link); });
@@ -176,6 +178,7 @@ export class Ui implements System, Shell {
   private readonly watch = new ResizeObserver(() => this.measure());
   private readonly stop = new AbortController();
   private lang: Lang | null = null;
+  private sized: TextSize | undefined;
   private changedAt = 0;
   /** Ekrana yazılmış tuş adlarının sürümü. */ private spelt = 0;
 
@@ -228,6 +231,7 @@ export class Ui implements System, Shell {
     const { settings } = this.model;
     this.model.actions.settings(settings);
     this.root.classList.toggle('still', settings.reducedMotion);
+    if (settings.textSize !== this.sized) this.measure();
     if (settings.lang !== this.lang) { const at = this.nav.memory(); this.build(); this.nav.restore(at); }
   }
   dispose(): void { this.stop.abort(); this.watch.disconnect(); this.clear(); this.root.remove(); }
@@ -244,7 +248,7 @@ export class Ui implements System, Shell {
     this.measure();
   }
   private measure(): void {
-    this.spelt = keysVersion();
+    this.spelt = keysVersion(); this.sized = this.model.settings.textSize;
     const w = this.root.clientWidth, height = this.root.clientHeight, { touch } = this.model;
     Object.assign(this.view, { w, h: height, touch, narrow: w < NARROW, k: Math.min(1.5, Math.max(0.85, Math.min(w / BASE_W, height / BASE_H))) });
     this.root.classList.toggle('narrow', this.view.narrow);

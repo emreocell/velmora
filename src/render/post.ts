@@ -8,6 +8,7 @@ const LEVELS: Record<Quality, Level> = {
   low: { samples: 0, bloom: 2, rays: false, brush: false },
   mid: { samples: 2, bloom: 3, rays: true, brush: true },
   high: { samples: 4, bloom: 4, rays: true, brush: true },
+  ultra: { samples: 4, bloom: 4, rays: true, brush: true },
 };
 
 /** Geçersiz, sonsuz ve eksi ışık parlamaya sızıp büyümesin. Üst sınır yarım duyarlıktaki sonsuzun çok altındadır. */
@@ -189,7 +190,7 @@ export class Post {
   constructor(private readonly renderer: WebGLRenderer, quality: Quality) { this.level = LEVELS[quality]; }
 
   /** Son çizilen sahnenin derinliği. */ get depth(): Texture { return this.scene!.depthTexture!; }
-  setQuality(q: Quality): void { this.level = LEVELS[q]; this.full.set(0, 0); }
+  setQuality(q: Quality): void { if (this.level.samples !== LEVELS[q].samples) this.full.set(0, 0); this.level = LEVELS[q]; }
   setLook(exposure: number, gray: number): void { this.toneUniforms.uExposure.value = exposure; this.toneUniforms.uGray.value = gray; }
 
   /** En büyük doku olan sahne yalnız ekran değişince ayrılır; iç çözünürlük oynarken takılma olmaz. */

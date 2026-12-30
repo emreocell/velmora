@@ -23,7 +23,7 @@ export { SITES } from './data';
 export { moorings } from './view';
 
 /** Yerin kenarından bu kadar uzakta gerçek parçalar görünür; bırakma payı titremeyi önler. */
-const NEAR: Record<Quality, number> = { low: 130, mid: 200, high: 260 }, LEAVE = 60;
+const NEAR: Record<Quality, number> = { low: 130, mid: 200, high: 260, ultra: 900 }, LEAVE = 60;
 /** Uçarken kurulum bu kadar metre erken başlar (ayrıntılı, sade); siluet ancak kurulum bitince kalkar. */
 const HEAD_START = [30, 80] as const;
 const BUILD_MS = 1.6, MOVE_WITHIN = 140;
@@ -33,7 +33,7 @@ const APPROACH = 100;
 const LANES = 4;
 
 /** Bundan yakında bütün ayrıntı, ötesinde birleşik sade örgü. */
-const DETAIL: Record<Quality, number> = { low: 6, mid: 22, high: 42 };
+const DETAIL: Record<Quality, number> = { low: 6, mid: 22, high: 42, ultra: 170 };
 const FINE = 0, PLAIN = 1;
 
 interface Site { data: SiteData; placed: Placed[]; far: Mesh; /** Ayrıntılı ve sade görünüm. */ views: [SiteView | null, SiteView | null]; loaded: boolean; /** Yaklaşınca iner. */ late: boolean; coming: Promise<void> | null }
@@ -149,7 +149,7 @@ export class Settlements implements System {
 
   /** Işınlanma ve lab başa sarma: inmiş yer tek karede kurulur, ışıklar sönmeyi beklemeden yeni yere geçer. */
   snap(): void { this.hurry = true; this.lamps.reset(); }
-  setQuality(q: Quality): void { this.quality = q; this.lamps.setQuality(q); }
+  setQuality(q: Quality): void { this.quality = q; this.lamps.setQuality(q); void this.houses.setQuality(q); }
 
   dispose(): void {
     this.gone = true; for (const s of this.live) { for (const v of s.views) v?.dispose(); s.far.removeFromParent(); s.far.geometry.dispose(); }

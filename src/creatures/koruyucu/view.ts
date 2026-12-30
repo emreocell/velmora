@@ -26,6 +26,7 @@ const HEAT = /* glsl */ `
     float soil = smoothstep(.62 - .3 * uWorn, .8, vnoise(vPaintAt.xy * 1.1 + vPaintAt.z * .8)), slash = smoothstep(.045, .0, abs(vnoise(vPaintAt.yz * vec2(.5, 1.7) + vPaintAt.x * .6) - .5)) * smoothstep(.45, .7, vnoise(vPaintAt.zx * .7 + 9.));
     painted *= 1. - uWorn * (.5 * soil + .45 * slash);
   }
+  painted += uEdge * pow(1. - clamp(abs(dot(paintN, paintV)), 0., 1.), 2.5) * smoothstep(-.5, .7, paintN.y) * (.7 + .5 * vnoise(vPaintAt.xy * 2. + vPaintAt.z));
   painted = mix(painted, painted + vec3(.75, .42, .24) * (.1 + 1.6 * luma(painted)), uFlush * .6);
 ${COOL}  if (ember > .002) {
     float breath = .82 + .18 * sin(uClock * 1.6 + vPaintAt.y * .7 + vPaintAt.z * .4);
@@ -69,7 +70,7 @@ const CURTAIN = /* glsl */ `
 /** wave: perdenin savrulma payı; life: 0 sönük, 1 canlı. */
 export function curtain(clock: { value: number }, wave = 1) {
   const life = { value: 1 };
-  const material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
+  const material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uClock: clock, uLife: life, uWave: { value: wave } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCurtain; uniform float uClock, uWave;').replace('#include <begin_vertex>', CURTAIN_VERTEX);
@@ -92,12 +93,26 @@ const CRUST = /* glsl */ `
   float ember = clamp(vAux.x, 0., 1.) * uPower * (vAux.z > .4 && vAux.z < .6 ? 1. - .9 * cooled : 1. - .85 * cooled * smoothstep(.3, .6, vAux.x));
 `;
 
+/** Duvarın kesiti kahramanın önünde ve bastığı yerde biter; devin pençesi ise onu içine alır: gövdede kesit kahramanın ardına ve ayağına dek sürer, m. */
+const BODY_CUT = [
+  ['(1. - smoothstep(.93, 1., t))', '(1. - smoothstep(.7, 1.2, (t - 1.) * length(hero)))'],
+  ['if (p.y < uCutHero.y - 1.3) return 1.;', 'if (p.y < uCutHero.y - 1.8) return 1.;'],
+  ['smoothstep(uCutHero.y - 1.3, uCutHero.y - .8, p.y)', 'smoothstep(uCutHero.y - 1.8, uCutHero.y - 1.3, p.y)'],
+] as const;
+/** Gövde yalnız kahramanın çevresinde açılır. */
+function parted<M extends T.Material>(m: M): M {
+  const own = openable(m, false).onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key()}-govde`;
+  m.onBeforeCompile = (s, r) => { own(s, r); for (const [wall, body] of BODY_CUT) { if (!s.fragmentShader.includes(wall)) console.error('gövde kesiti: cutaway.ts değişmiş', wall); s.fragmentShader = s.fragmentShader.replace(wall, body); } };
+  return m;
+}
+
 /** Koruyucuya özgü ışıma rengi [sönük, sıcak], gölgeye dolan ışık ve ince yüzey ayarı. */
-interface Look { /** Atlassız yontma taş. */ masonry?: boolean; /** Atlas modelin içinde. */ inside?: boolean; body?: PaintOptions; /** Güneş alan yüzün rengi bununla çarpılır. */ sunlit?: T.Vector3; fill: T.Vector3; ember: readonly [T.Vector3, T.Vector3]; thin: PaintOptions }
-const PLAIN = new T.Vector3(1, 1, 1);
+interface Look { /** Atlassız yontma taş. */ masonry?: boolean; /** Atlas modelin içinde. */ inside?: boolean; body?: PaintOptions; /** Güneş alan yüzün rengi bununla çarpılır. */ sunlit?: T.Vector3; fill: T.Vector3; /** Ufkun gövde kenarına çizdiği ışık; koyu gövde koyu dağın önünde bununla okunur. */ edge?: T.Vector3; ember: readonly [T.Vector3, T.Vector3]; thin: PaintOptions }
+const PLAIN = new T.Vector3(1, 1, 1), DARK = new T.Vector3();
 const LOOKS: Record<string, Look> = {
   'stone-sentinel': { masonry: true, sunlit: new T.Vector3(1.04, 0.98, 0.92), fill: new T.Vector3(0.16, 0.13, 0.15), ember: [new T.Vector3(1.6, 0.36, 0.04), new T.Vector3(3.4, 1.7, 0.42)], body: { moss: 0.35, brush: 0.85, brushScale: 1.7, rim: 0.7 }, thin: {} },
-  'last-guardian': { inside: true, sunlit: new T.Vector3(0.9, 0.96, 1.06), fill: new T.Vector3(0.02, 0.02, 0.03), ember: [new T.Vector3(1.5, 0.42, 0.07), new T.Vector3(3.2, 1.55, 0.42)], thin: {} },
+  'last-guardian': { inside: true, sunlit: new T.Vector3(0.9, 0.96, 1.06), fill: new T.Vector3(0.28, 0.21, 0.29), edge: new T.Vector3(0.95, 0.5, 0.27), ember: [new T.Vector3(1.5, 0.42, 0.07), new T.Vector3(3.2, 1.55, 0.42)], thin: {} },
   'frost-stag': { inside: true, fill: new T.Vector3(0.24, 0.20, 0.19), ember: [new T.Vector3(0.35, 0.75, 1.1), new T.Vector3(1.6, 1.9, 2.1)], thin: { through: 0.3, brush: 0.4, rim: 0.9 } },
   'root-mother': { inside: true, sunlit: new T.Vector3(1.12, 0.98, 0.84), fill: new T.Vector3(0.42, 0.27, 0.17), ember: [new T.Vector3(1.3, 0.42, 0.06), new T.Vector3(3.3, 1.9, 0.55)], body: { moss: 0.3, brush: 0.55, brushScale: 1.2, rim: 1 }, thin: { through: 0.8, brush: 0.3 } },
 };
@@ -136,17 +151,17 @@ async function loadSkinned(ctx: GameContext, name: string, look: Look) {
     m.normalScale.setScalar(0.9);
     m.onBeforeCompile = (s, r) => {
       base.call(m, s, r);
-      Object.assign(s.uniforms, { uClock: uniforms.clock, uPower: uniforms.power, uSway: uniforms.wind, uFlush: uniforms.flush, uWorn: uniforms.worn, uEmber: { value: look.ember }, uFill: { value: look.fill }, uSunlit: { value: look.sunlit ?? PLAIN }, uScorch: uniforms.scorch });
+      Object.assign(s.uniforms, { uClock: uniforms.clock, uPower: uniforms.power, uSway: uniforms.wind, uFlush: uniforms.flush, uWorn: uniforms.worn, uEmber: { value: look.ember }, uFill: { value: look.fill }, uEdge: { value: look.edge ?? DARK }, uSunlit: { value: look.sunlit ?? PLAIN }, uScorch: uniforms.scorch });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX}`).replace('#include <begin_vertex>', SWAY);
       // yüzey tam kameraya bakınca taban eksiye kaçıp NaN veriyor
-      s.fragmentShader = s.fragmentShader.replace('pow(1. - max(0., dot(n, v)), 3.)', 'pow(clamp(1. - dot(n, v), 0., 1.), 3.)').replace('#include <common>', '#include <common>\nvarying vec4 vAux; uniform float uPower, uClock, uFlush, uWorn; uniform float uScorch; uniform vec3 uEmber[2], uFill, uSunlit;')
+      s.fragmentShader = s.fragmentShader.replace('pow(1. - max(0., dot(n, v)), 3.)', 'pow(clamp(1. - dot(n, v), 0., 1.), 3.)').replace('#include <common>', '#include <common>\nvarying vec4 vAux; uniform float uPower, uClock, uFlush, uWorn; uniform float uScorch; uniform vec3 uEmber[2], uFill, uEdge, uSunlit;')
         // kenar pikselinde köşe rengi eksiye taşabiliyor; üs alınca NaN olur
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = max(diffuseColor.rgb, vec3(.002));').replace('vec3 outgoingLight = painted + totalEmissiveRadiance;', HEAT);
       if (plain) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', MASONRY).replace(COOL, CRUST);
     };
     m.customProgramCacheKey = () => `koruyucu-${key}-${plain}`;
     materials.push(m);
-    return m;
+    return parted(m);
   };
   /** Mühür yayı: boyalı, kendi ışığı azdır. */
   const sealPaint = (glow = '#6e5426'): T.Material => paintMaterial({ map, side: T.DoubleSide, space: 'object', brush: 0.5, brushScale: 0.8, emissive: glow, emissiveMap: map, emissiveIntensity: 1.1 });
@@ -165,7 +180,7 @@ async function loadSkinned(ctx: GameContext, name: string, look: Look) {
     return openable(m, false);
   };
   /** Yere yatan boyalı iz: kenarı dokudan kesik, kabartmasız. */
-  const groundPaint = (): T.Material => Object.assign(paintMaterial({ map, transparent: true, side: T.DoubleSide, brush: 0.7, brushScale: 1.2 }), { depthWrite: false });
+  const groundPaint = (): T.Material => Object.assign(paintMaterial({ map, transparent: true, side: T.DoubleSide, brush: 0.7, brushScale: 1.2 }), { depthWrite: false, forceSinglePass: true });
   const body = paint(look.body), web = paint({ alphaTest: 0.5, through: 0.45, brush: 0.45, ...look.thin });
   const aurora = curtain(uniforms.clock);
   const skins: Record<string, () => T.Material> = { govde: () => body, buz: () => paint({ transparent: true, side: T.FrontSide }), isik: () => aurora.material };
@@ -222,7 +237,14 @@ async function loadSkinned(ctx: GameContext, name: string, look: Look) {
 export type SkinnedView = Awaited<ReturnType<typeof loadSkinned>>;
 /** Dövüş kodunun iki görünümde de kullandığı ortak yüz. */
 export interface GuardianView extends Skeleton { root: T.Object3D; uniforms: SkinUniforms; dispose(): void }
+/** Tüylü gövdenin kendi gölgelendiricisi dünyadaki yeri `at` ile taşır. */
+async function loadOpen(ctx: GameContext, name: string): Promise<GuardianView> {
+  const view = await loadFeathered(ctx, `${import.meta.env.BASE_URL}${BASE}${name}.glb`), { material } = view.root.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh<T.BufferGeometry, T.ShaderMaterial>;
+  material.defines = { ...material.defines, vPaintWorld: 'at' };
+  parted(material);
+  return view;
+}
 export async function load(ctx: GameContext, name: string): Promise<GuardianView> {
   const look = LOOKS[name];
-  return look ? loadSkinned(ctx, name, look) : loadFeathered(ctx, `${import.meta.env.BASE_URL}${BASE}${name}.glb`);
+  return look ? loadSkinned(ctx, name, look) : loadOpen(ctx, name);
 }

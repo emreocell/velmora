@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { modelLoader } from './modelLoader';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import type { GameContext } from '../contracts';
+import type { GameContext, Quality } from '../contracts';
 
-const ANISOTROPY = 8;
+const ANISOTROPY: Record<Quality, number> = { low: 8, mid: 8, high: 8, ultra: 16 };
 const KTX2_WORKERS = 2;
 const PHONE_EDGE = 1024;
 
@@ -29,12 +29,35 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
   private readonly skins = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   private readonly models = new Map<string, Promise<THREE.Object3D>>();
   private readonly textures = new Map<string, Promise<THREE.Texture>>();
-  private readonly anisotropy: number;
+  private anisotropy = 0;
+  private refresh = 0;
+  private readonly maxAnisotropy: number;
 
-  constructor(renderer: THREE.WebGLRenderer, private readonly phone = false) {
+  constructor(renderer: THREE.WebGLRenderer, private readonly phone = false, quality: Quality = 'high') {
     this.ktx2 = new KTX2Loader().setWorkerLimit(KTX2_WORKERS).detectSupport(renderer);
     this.gltf = modelLoader().setKTX2Loader(this.ktx2);
-    this.anisotropy = Math.min(ANISOTROPY, renderer.capabilities.getMaxAnisotropy());
+    this.maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    this.setQuality(quality);
+  }
+
+  setQuality(q: Quality): void {
+    const old = this.anisotropy;
+    this.anisotropy = Math.min(ANISOTROPY[q], this.maxAnisotropy);
+    if (old === this.anisotropy) return;
+    if (this.textures.size) void this.refilter(++this.refresh);
+  }
+
+  /** Büyük atlasların yeniden yüklenmesini ayrı karelere yay. */
+  private async refilter(version: number): Promise<void> {
+    for (const pending of this.textures.values()) {
+      const t = await pending.catch(() => null);
+      if (version !== this.refresh) return;
+      if (!t || t.anisotropy === this.anisotropy || t.anisotropy < Math.min(ANISOTROPY.high, this.maxAnisotropy)) continue;
+      await new Promise(requestAnimationFrame);
+      if (version !== this.refresh) return;
+      t.anisotropy = this.anisotropy;
+      t.needsUpdate = true;
+    }
   }
 
   loadModel = async (url: string): Promise<THREE.Object3D> => clone(await once(this.models, url, async () => {
@@ -70,7 +93,7 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
       return t;
     });
 
-  dispose(): void { this.ktx2.dispose(); for (const t of this.textures.values()) void t.then((x) => { x.dispose(); if (typeof ImageBitmap !== 'undefined' && x.image instanceof ImageBitmap) x.image.close(); }, () => {}); }
+  dispose(): void { this.refresh++; this.ktx2.dispose(); for (const t of this.textures.values()) void t.then((x) => { x.dispose(); if (typeof ImageBitmap !== 'undefined' && x.image instanceof ImageBitmap) x.image.close(); }, () => {}); }
 }
 
 /** Başarısız indirme bellekte kalmaz; sonraki istek yeniden dener. */

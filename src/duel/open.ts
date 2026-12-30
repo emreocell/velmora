@@ -30,9 +30,9 @@ export const forgetful = (): Save => { const kept = new Map<string, string>(); r
 
 /** Çizmeyen ekran kartı: sorulan yeteneği söyler, gerisini yutar. */
 const KNOWN: Record<string, unknown> = { extensions: { has: () => false }, capabilities: { isWebGL2: true, maxTextureSize: 4096, getMaxAnisotropy: () => 1 }, domElement: { width: 640, height: 360 }, getRenderTarget: () => null };
-const DUMB = new Proxy(KNOWN, { get: (t, k) => (k in t ? t[k as string] : () => undefined) }) as unknown as WebGLRenderer;
+export const DUMB = new Proxy(KNOWN, { get: (t, k) => (k in t ? t[k as string] : () => undefined) }) as unknown as WebGLRenderer;
 const HAND = new Vector3(0, 1.2, 0);
-const bare = (player: Player): HeroBody => ({ object: new Object3D(), update() {}, settle() {}, hold() {}, dispose() {}, tail: (out) => out.copy(player.position), tip: (out) => out.copy(player.position).add(HAND) });
+export const bare = (player: Player): HeroBody => ({ object: new Object3D(), update() {}, settle() {}, hold() {}, dispose() {}, tail: (out) => out.copy(player.position), tip: (out) => out.copy(player.position).add(HAND) });
 
 function sit({ renderer, scene, camera }: Pick<Screen, 'renderer' | 'scene' | 'camera'>, { client, clock, seed = 1, lang, quality, save = forgetful() }: Side, plan: ArenaPlan): Table {
   const game = new Game({ renderer, scene, camera, seed, save, ...(lang && { lang }), ...(quality && { quality }) }); game.provide('terrain', plan.ground); game.air.hour = HOUR;

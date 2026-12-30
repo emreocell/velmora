@@ -220,6 +220,11 @@ section, .altlik { position: relative; isolation: isolate; scroll-margin-top: 0;
 .alt ol { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: clamp(18px, 2.2vw, 44px); counter-reset: adim; }
 .alt b { display: block; font-size: clamp(21px, 1.6vw, 32px); margin-bottom: 8px; }
 
+/* Düellonun yanında kısa söz: birlikte dövüş */
+.birlikte { display: grid; grid-template-columns: clamp(180px, 20vw, 380px) 1fr auto; align-items: center; gap: clamp(20px, 3vw, 60px); margin-top: clamp(26px, 5svh, 60px); padding: 0 8px; }
+.birlikte img { display: block; width: 100%; height: 100%; } .birlikte .cerceve { width: 100%; } .birlikte .cerceve::after { border-width: 9px; }
+.birlikte h3 { font-size: clamp(24px, 2.1vw, 42px); margin-bottom: 8px; } .birlikte p { font-size: clamp(17px, 1.2vw, 22px); line-height: 1.4; max-width: 34em; }
+
 /* Altlık: sayfa tarlada biter. Yazılar resmin sakin köşelerindedir. */
 .altlik { --odak: 50% 30%; margin-top: var(--ara); color: var(--tebesir); }
 .altlik::before { content: ''; position: absolute; z-index: 1; inset: -1px 0 auto; height: 18px; background: url(/site/kagit/yirtik.webp) 0 0 / auto 18px repeat-x; transform: scale(-1); pointer-events: none; }
@@ -289,7 +294,7 @@ section, .altlik { position: relative; isolation: isolate; scroll-margin-top: 0;
   .paneller b { display: none; } .paneller article > div { opacity: 1; width: auto; right: 24px; } .paneller h3 { font-size: 8vw; }
   .dunya { height: 78svh; }
   .at h2 { font-size: 11vw; } .at .ikili { grid-template-columns: 1fr; }
-  .bas { grid-template-columns: 1fr; gap: 12px; } .bas p { font-size: 20px; } .sozler p { align-self: start; } :is(.duello, .icinden) h2 { font-size: 10.4vw; } .alt { grid-template-columns: 1fr; justify-items: start; gap: 28px; }
+  .bas { grid-template-columns: 1fr; gap: 12px; } .bas p { font-size: 20px; } .sozler p { align-self: start; } :is(.duello, .icinden) h2 { font-size: 10.4vw; } .alt { grid-template-columns: 1fr; justify-items: start; gap: 28px; } .birlikte { grid-template-columns: 1fr; justify-items: start; } .birlikte p { font-size: 20px; }
   .kaynak main { grid-template-columns: 1fr; gap: 40px; } .kaynak h1 { font-size: 15vw; } .yok main { align-content: center; } .yok h1 { font-size: 11vw; }
   .altlik { --odak: 77% 50%; } .altlik .logo { font-size: 25vw; } .imza { width: 170px; }
 }

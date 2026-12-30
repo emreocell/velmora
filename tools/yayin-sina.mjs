@@ -32,6 +32,12 @@ async function verify(root, split) {
         assert.ok(csp.includes('sha256-' + hash('sha256', body.replace(/\r\n?/g, '\n'), 'base64')));
       }
     }
+    const early = [...(await get(a, 'oyun', {}, 'HEAD')).headers.get('link').matchAll(/<\/([^>]+)>/g)].map(m => m[1]);
+    assert.ok(early.some(path => /^assets\/oyun-.+\.js$/.test(path)) && !early.some(path => path.includes('world/')));
+    for (const path of early) assert.equal((await get(a, path, {}, 'HEAD')).status, 200, path);
+    const gone = await get(a, 'v/0000000000/world/yukseklik.bin', {}, 'HEAD');
+    assert.equal(gone.status, 404);
+    assert.ok(!/immutable/.test(gone.headers.get('cache-control')));
     assert.equal((await get(a, 'oyun.html?dil=en')).headers.get('location'), '/oyun?dil=en');
     for (const path of ['_headers', 'lab.html']) assert.equal((await get(a, path)).status, 404);
     const all = files(pages).filter(p => p !== '_headers'), moved = files(bucket);
@@ -42,10 +48,12 @@ async function verify(root, split) {
     for (const path of all) {
       const r = await get(a, path, {}, 'HEAD');
       assert.equal(r.status, path.endsWith('.html') ? 308 : 200, path);
-      if (path.startsWith('assets/')) assert.match(r.headers.get('cache-control'), /immutable/, path);
+      if (/^(?:assets|v)\//.test(path)) assert.match(r.headers.get('cache-control'), /immutable/, path);
       if (path.endsWith('.js')) scripts.push(await (await get(a, path)).text());
     }
     assert.equal(scripts.some(js => js.includes(media)), split);
+    assert.ok(all.some(p => /^v\/[\da-f]+\/world\/yukseklik\.bin$/.test(p)));
+    assert.ok(all.filter(p => p.startsWith('v/')).every(p => !streaming(p.replace(/^v\/[^/]+\//, '')) && all.includes(p.replace(/^v\/[^/]+\//, ''))));
     for (const path of ['site/film/acilis.avif', 'models/at/at.glb', 'audio/ses/bolt_strike.mp3']) {
       const r = await get(a, path, { Range: 'bytes=0-1' });
       assert.equal(r.status, 200);

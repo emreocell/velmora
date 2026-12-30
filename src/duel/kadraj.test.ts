@@ -27,7 +27,7 @@ describe('hazırlık kadrajı', () => {
 
   it('odaya ikinci giren iki ekranda da bordodur, seçtiği kıyafet değişmez', async () => {
     const gear = readGear({ outfit: 'cirak' }), a = await arena(3, { delay: 0.02, jitter: 0, loss: 0 }, [gear, gear]), [first, second] = a.tables; a.run(0.5);
-    const dyed = ({ bout }: typeof first): (boolean | undefined)[] => [(bout.player.motionView as { dyed?: boolean }).dyed, bout.foe.view.dyed];
+    const dyed = ({ bout }: typeof first): unknown[] => [(bout.player.motionView as { dyed?: boolean }).dyed, bout.foe.view.dyed];
     expect(a.clients.map((c) => c.seat)).toEqual([0, 1]); expect(dyed(first)).toEqual([false, true]); expect(dyed(second)).toEqual([true, false]);
     expect(a.clients.map((c) => [c.gear.outfit, c.rival?.gear.outfit])).toEqual([['cirak', 'cirak'], ['cirak', 'cirak']]); for (const t of a.tables) t.game.dispose();
   });

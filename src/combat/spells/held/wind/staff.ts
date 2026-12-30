@@ -15,7 +15,7 @@ import { autumn, autumnLeaf, dustRing, scatter } from './autumn';
 import { Crest } from './crest';
 import { Maw } from './maw';
 
-const GRID: Record<Quality, readonly [number, number]> = { low: [56, 14], mid: [84, 20], high: [120, 30] };
+const GRID: Record<Quality, readonly [number, number]> = { low: [56, 14], mid: [84, 20], high: [120, 30], ultra: [120, 30] };
 /** Ağzın hedefin ardındaki yeri: ileri, yukarı; yarıçapı, m; yere eğikliği */
 interface Gape { away: number; high: number; radius: number; nod: number }
 const GAPE: Record<HeldTier, Gape> = { 1: { away: 26, high: 15, radius: 8, nod: 0.75 }, 2: { away: 38, high: 17, radius: 27, nod: 1.7 } };

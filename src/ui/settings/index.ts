@@ -10,7 +10,7 @@ import { LANGUAGE_NAMES, QUALITY_NAMES, TEXT } from '../metin';
 import { Page, wash } from '../page';
 import { Controls } from './controls';
 import { KeysPane } from './keys';
-import { GAUGE, GAUGE_NAMES, HINTS, SECTIONS, type Section } from './text';
+import { GAUGE, GAUGE_NAMES, HINTS, SECTIONS, TEXT_SIZE, TEXT_SIZE_NAMES, type Section } from './text';
 
 export { slider } from './controls';
 
@@ -53,9 +53,11 @@ export class SettingsScreen extends Page {
     this.controls = new Controls(shell);
     this.fillGame(this.pane('game')); this.fillLook(this.pane('look'));
     this.keys = new KeysPane(shell, this.pane('keys'), scope.commands);
-    this.show();
+    this.show(); this.enlarge();
   }
   dispose(): void { this.keys.leave(); }
+  /** Sınıf burada kurulur: düello da aynı ekranı açar. */
+  private enlarge(): void { this.shell.root.classList.toggle('big', this.shell.model.settings.textSize === 'large'); }
 
   protected compose(v: View): void {
     if (this.back.fit(v.w, v.h)) wash(this.back.clear(), v.w, v.h, 17, (u) => COVER + (EDGE - COVER) * Math.abs(u * 2 - 1));
@@ -97,8 +99,9 @@ export class SettingsScreen extends Page {
   }
   private fillLook(el: HTMLElement): void {
     const { controls, shell: { text, model: { settings: s } } } = this;
-    controls.choice<Quality>(el, 'quality', TEXT.quality, (['low', 'mid', 'high'] as const).map((q) => [q, text(QUALITY_NAMES[q])] as const), s.quality, (q) => { s.quality = q; });
+    controls.choice<Quality>(el, 'quality', TEXT.quality, (['low', 'mid', 'high', 'ultra'] as const).map((q) => [q, text(QUALITY_NAMES[q])] as const), s.quality, (q) => { s.quality = q; }, HINTS.quality);
     controls.choice(el, 'gauge', GAUGE, (['off', 'fps', 'full'] as const).map((g) => [g, text(GAUGE_NAMES[g])] as const), gaugeOf(s.gauge), (g) => { s.gauge = g; }, HINTS.gauge);
+    controls.choice(el, 'textSize', TEXT_SIZE, (['normal', 'large'] as const).map((z) => [z, text(TEXT_SIZE_NAMES[z])] as const), s.textSize ?? 'normal', (z) => { s.textSize = z; this.enlarge(); });
     controls.range(el, 'music', TEXT.music); controls.range(el, 'effects', TEXT.effects); controls.range(el, 'ambience', TEXT.ambience);
   }
 }

@@ -4,8 +4,7 @@
  */
 import { Mesh, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
 import type { Lang, Quality } from '../contracts';
-import { attachDevices, TOUCH_RADIANS, type Devices } from '../core/devices';
-import type { Action } from '../core/actions';
+import { attachDevices, type Devices } from '../core/devices';
 import { bindings } from '../core/bindings';
 import { keyNames } from '../core/keyNames';
 import { Game } from '../core/game';
@@ -24,7 +23,7 @@ import type { BodyView } from '../player/figure';
 import { createHeroBody, type HeroFigure } from '../player/hero/body';
 import { outfitAt } from '../player/outfits';
 import { Painter } from '../render';
-import { createModel, NO_BAG, Ui, type BagActions, type Screen, type Settings, type TouchButton, type UiModel } from '../ui';
+import { createModel, NO_BAG, Ui, type BagActions, type Screen, type Settings, type UiModel } from '../ui';
 import { BagStage } from '../ui/bag/stage';
 import { Thumbs } from '../ui/bag/thumbs';
 import { prepareGlyphs } from '../ui/glyphs';
@@ -40,10 +39,11 @@ import { Lens } from './lens';
 import { Loading } from './loading';
 import { createSpawner } from './spawner';
 import { Stage } from './stage';
+import { touchActs } from './touch';
 import { Veil } from './veil';
 import { firstTerrain } from '../world/terrain/material';
 import { compilePasses } from '../render/fullscreen';
-import { submit, inSlices, warmAll, warmPart, warmHidden } from './warmup';
+import { breath, submit, inSlices, warmAll, warmPart, warmHidden } from './warmup';
 import { openWorld, type World } from './world';
 
 export interface AppOptions {
@@ -69,9 +69,6 @@ const POSTER_WAIT = 2.2;
 const LIGHT_HOURS = 5.5;
 /** Fare ayarı 0..1; ortası 1 kat. */
 const mouseSpeed = (k: number): number => 0.3 + 1.4 * k;
-const BUTTON: Record<Exclude<TouchButton, 'ride'>, Action> = {
-  spell0: 'fire', spell1: 'frost', spell2: 'wind', spell3: 'storm', grand: 'seal', attack: 'attack', jump: 'jump', dash: 'dash', swap: 'swap', interact: 'interact', descend: 'descend',
-};
 
 export class App {
   readonly game: Game;
@@ -115,9 +112,7 @@ export class App {
       talkDone: (talk, option) => this.flow.talkDone(talk, option),
       photo: (focus, light) => { this.lens.focus = focus; this.game.air.hour = this.hour + (light - 0.5) * 2 * LIGHT_HOURS; },
       capture: () => this.capture(),
-      move: (x, y) => input.stick('touch', x, -y),
-      look: (dx, dy) => input.turn(dx * TOUCH_RADIANS, dy * TOUCH_RADIANS),
-      press: (b, down) => { if (b !== 'ride') input.set('touch', BUTTON[b], down); else if (down) this.player.ride(); },
+      ...touchActs(() => input, () => this.player.ride()),
       bag: { ...NO_BAG },
     });
     Object.assign(this.model.settings, { quality: this.game.ctx.quality, lang: this.game.ctx.lang }, save.read<Settings>('ayarlar'), o.quality && { quality: o.quality });
@@ -133,6 +128,7 @@ export class App {
   /** Kurar ve açılış ekranına getirir. Dönen sözü beklerken `drawLoading` çağrılırsa çember dolar. */
   static async open(o: AppOptions, loading: (app: App) => void = () => {}): Promise<App> {
     const app = new App(o);
+    if (o.quality === 'ultra') await breath();
     await app.build(app.ui.init(app.game.ctx).then(() => loading(app)));
     return app;
   }
@@ -142,9 +138,11 @@ export class App {
     ctx.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const painter = new Painter(ctx), ground = new Mesh(undefined, firstTerrain(ctx.quality));
     ctx.renderer.compile(ground, ctx.camera);
+    if (ctx.quality === 'ultra') await breath();
     compilePasses(ctx.renderer);
     const [world, body] = await bar.stage(SHARE.start, () => Promise.all([openWorld(ctx, painter), openFolk(ctx), prepareAtlas(ctx.renderer), painter.init(), ui]));
     compilePasses(ctx.renderer);
+    if (ctx.quality === 'ultra') await breath();
     this.world = world;
     game.provide('terrain', world.terrain);
     game.nature = withUpdraft(() => this.flow.bells.awake);
@@ -179,6 +177,7 @@ export class App {
     });
     ctx.events.on('story:flag', ({ flag }) => { if (flag === 'sky.complete') this.poster = POSTER_WAIT; });
     if (this.films) this.programme = new Programme(ctx.events, this.flow, this.films);
+    if (ctx.quality === 'ultra') await breath();
     this.pack();
     this.brush = new Brush(this.o.host, this.flow, () => this.devices?.free(), () => this.devices?.grip());
     if (this.o.devices) {

@@ -16,7 +16,7 @@ const KINDS: Record<MoteKind, Kind> = {
   ash: { count: 620, box: 28, size: [0.018, 0.05], fall: 0.38, drift: 0.7, swirl: 0.8, shape: 2, glow: 0, colors: ['#4a4450', '#c9bdb8'] },
   ember: { count: 170, box: 26, size: [0.012, 0.034], fall: -0.55, drift: 0.9, swirl: 1.1, shape: 2, glow: 9, colors: ['#ff5a1c', '#ffb040'] },
 };
-const SHARE: Record<Quality, number> = { low: 0.22, mid: 0.7, high: 1 };
+const SHARE: Record<Quality, number> = { low: 0.22, mid: 0.7, high: 1, ultra: 1 };
 
 const VERTEX = /* glsl */`
 attribute vec4 aSeed;

@@ -7,6 +7,7 @@ export const SIGNALS = {
   'drawing.matched': 'Gözlemevinde yarım çizim gökle üst üste getirildi',
   'tide.returned': 'Fenerin ışığı Camsırt\'ın üstünde tutuldu, deniz döndü',
   'seal.drawn': 'Oyuncu son çizgiyi kendi eliyle çizdi',
+  'rootlibrary.burned': 'Kök Ana dövüşünde ateş kullanıldı; adım beklemez, son sözünü seçer',
 } as const;
 
 /** Hikâyenin oyuna yolladığı işaretler. */

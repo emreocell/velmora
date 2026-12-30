@@ -24,7 +24,7 @@ const LOOKS: Record<RockLook, { mould: Mould; variants: number; paint: PaintOpti
   char: { mould: 'boulder', variants: 2, paint: { color: '#4b4048', ember: 0.55 } },
 };
 /** Taş, boyunun bu katı uzaklıkta kaba kalıba döner; VANISH katında yere gömülüp kaybolur. */
-const COARSE: Record<Quality, number> = { low: 7, mid: 20, high: 30 }, VANISH: Record<Quality, number> = { low: 80, mid: 180, high: 240 };
+const COARSE: Record<Quality, number> = { low: 7, mid: 20, high: 30, ultra: 110 }, VANISH: Record<Quality, number> = { low: 80, mid: 180, high: 240, ultra: 800 };
 /** Listeler kare başına bu kadar milisaniye yenilenir; kalanı sonraki karede sürer. */
 const LIST_MS = 0.4;
 

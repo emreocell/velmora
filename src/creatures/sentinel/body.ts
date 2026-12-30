@@ -59,6 +59,7 @@ export abstract class SentinelBody extends Guardian {
   protected held!: T.Mesh;
   protected mood!: Mood;
   protected readonly wrist = new Float32Array(2);
+  get parts(): Float32Array { return this.wrist; }
   protected dormant = true;
   protected left = false;
   protected stung = -9;
@@ -74,7 +75,7 @@ export abstract class SentinelBody extends Guardian {
 
   protected setup(): void {
     const { ctx, view } = this, { scene, terrain } = ctx, skin = view as SkinnedView, part = (n: string): T.BufferGeometry => skin.extras.get(n)!.clone();
-    const hurt = (d: { damage: number }, at: T.Vector3, dir: T.Vector3): void => { if (this.player) this.deal(this.player, d.damage, null, this.aim.copy(at).sub(dir)); this.burst.rubble.burst(at, 8, 0.7, 0.5, 5, 6); };
+    const hurt = (d: { damage: number }, at: T.Vector3, dir: T.Vector3): void => { if (this.prey) this.deal(this.prey, d.damage, null, this.aim.copy(at).sub(dir)); this.burst.rubble.burst(at, 8, 0.7, 0.5, 5, 6); };
     const column = part('sutun').rotateX(Math.PI / 2).scale(1.45, 1.45, 1.45), rock = part('tas'), stump = part('tas');
     stump.computeBoundingBox();
     const { min, max } = stump.boundingBox!;
@@ -117,6 +118,7 @@ export abstract class SentinelBody extends Guardian {
     const { x, z } = this.target, side = (x - this.position.x) * Math.cos(this.yaw) - (z - this.position.z) * Math.sin(this.yaw);
     this.left = this.move.link ? !this.left : side < 0;
   }
+  get turns(): number { return +this.left; } set turns(bits: number) { this.left = !!bits; }
   protected stance(): string {
     if (this.dormant && this.clip === 'idle') return 'uyku';
     const name = this.clip + MIRROR;
@@ -151,6 +153,10 @@ export abstract class SentinelBody extends Guardian {
   }
   /** Mühür kırılır, yumruk koldan kopar. */
   protected unlock(i: number): void {
+    this.broke(i);
+    if (this.wrist[1 - i]) this.collapse(); else this.advance();
+  }
+  protected broke(i: number): void {
     const at = this.weakPoints[i]!, { burst, ctx } = this;
     this.arms.free(i, 1);
     burst.sparks(at, 46, 12);
@@ -158,7 +164,6 @@ export abstract class SentinelBody extends Guardian {
     burst.rubble.burst(at, 16, 1.1, 0.8, 7, 7);
     ctx.cameraFx.shake(0.6, 0.4);
     ctx.audio.play('sentinel.crack', { at });
-    if (this.wrist[1 - i]) this.collapse(); else this.advance();
   }
   protected subside(): void { super.subside(); this.ctx.events.emit('story:flag', { flag: 'sentinel.calm' }); }
 
@@ -176,7 +181,7 @@ export abstract class SentinelBody extends Guardian {
   }
   /** Yerden açılan dalga oyuncunun ayağından geçti mi. */
   protected pass(w: { r: number; was: number; at: T.Vector3; damage: number }): boolean {
-    const p = this.player;
+    const p = this.prey;
     if (!p || !this.alive) return false;
     const d = Math.hypot(p.position.x - w.at.x, p.position.z - w.at.z);
     if (d < w.was - p.radius || d > w.r + p.radius || p.position.y - this.ground(p.position.x, p.position.z) > HOP) return false;

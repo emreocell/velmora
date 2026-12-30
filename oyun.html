@@ -16,9 +16,19 @@ body>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(5
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 @media(prefers-reduced-motion:reduce){#app>canvas{transition:none}}
 </style>
+<template id="ilk">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="/world/yukseklik.bin">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="/world/haritalar.bin">
+<link rel="preload" fetchpriority="low" as="image" crossorigin href="/world/doga/zemin.webp">
+<link rel="preload" fetchpriority="low" as="image" crossorigin href="/world/doga/zemin-yukseklik.webp">
+<link rel="preload" fetchpriority="low" as="image" crossorigin href="/world/doga/kaya.webp">
+<link rel="preload" fetchpriority="low" as="fetch" crossorigin href="/world/doga/dal.webp">
+</template>
+<script>/* Dünyanın ilk dosyaları betiği beklemesin. Düello dünyayı indirmez. */
+if(!/[?&]duello/.test(location.search))document.head.append(document.getElementById("ilk").content.cloneNode(true))</script>
 </head>
 <body><h1 lang="en">%GAME_NAME%</h1><div id="app"></div><div id="bekle"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path pathLength="46" d="M71.93 -69.47A100 100 0 0 1 -24.19 97.03"/></svg></div>
-<script>/* Sayfanın bıraktığı çember, oyun kendi çemberini çizene dek durur; düelloda çember yoktur. */
-(function(){var c=document.getElementById("bekle");if(/[?&]duello/.test(location.search)){c.remove();return}new MutationObserver(function(_,m){if(document.querySelector("#app .halo")){m.disconnect();c.remove()}}).observe(document.getElementById("app"),{childList:true,subtree:true})})()</script>
+<script>/* Sayfanın bıraktığı çember, oyun kendi çemberini çizene dek durur; düelloda ve birlikte dövüşte çember yoktur. */
+(function(){var c=document.getElementById("bekle");if(/[?&](duello|birlikte)/.test(location.search)){c.remove();return}new MutationObserver(function(_,m){if(document.querySelector("#app .halo")){m.disconnect();c.remove()}}).observe(document.getElementById("app"),{childList:true,subtree:true})})()</script>
 <script type="module" src="/src/main.ts"></script></body>
 </html>

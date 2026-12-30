@@ -25,12 +25,14 @@ const FLUTTER = /* glsl */`
   transformed += objectNormal * hang * gustNow * (.1 * sin(uTime * 2.1 + phase) + .07 * sin(uTime * 4.3 - position.y * 3.1 + (position.x + position.z) * 1.7) + .06);
   transformed.xz += uWind.xy * hang * gustNow * .04 * sin(uTime * 3.1 - position.y * 2.2 + phase);`;
 
-/** Çoklu örneklemede köşe rengi üçgen dışına taşıp eksiye düşer; boya bunu sonsuz parlak noktaya çevirir. */
+/** Çoklu örneklemede köşe rengi üçgen dışına taşıp eksiye düşer; boya bunu sonsuz parlak noktaya çevirir. Yerleşimin bütün boyası buradan geçer: kesit de burada takılır. */
 const CLAMP = '\n  diffuseColor.rgb = clamp(diffuseColor.rgb, 0., 1.);';
+/** Fener camı merceğe üç metreden yakınken kısılır, kahramanı parıltıya boğmaz. */
+const NEAR_LAMP = 'painted += mix(.12, 1., smoothstep(1., 3., paintDist)) * vLampMask';
 export function clampColor(m: MeshLambertMaterial): MeshLambertMaterial {
   const own = m.onBeforeCompile.bind(m);
-  m.onBeforeCompile = (shader, renderer) => { own(shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${CLAMP}`); };
-  return m;
+  m.onBeforeCompile = (shader, renderer) => { own(shader, renderer); shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${CLAMP}`).replace('painted += vLampMask', NEAR_LAMP); };
+  return openable(m, true);
 }
 
 const motionOf = (name: string, village: boolean): Motion => {
@@ -106,7 +108,7 @@ export class Kit {
     for (const node of nodes) {
       // Oyun sürerken iner: ağır örgüler ayrı karelerde sadeleşir, boya ilk görünüşten önce karta geçer.
       await new Promise((next) => { setTimeout(next); });
-      if (!this.looks.has(set)) { const look = this.paint(node.material as MeshStandardMaterial, set); openable(look.solid, true); openable(look.cloth, true); this.looks.set(set, look); if (this.ctx.quality !== 'low' && look.solid.map) this.ctx.renderer.initTexture(look.solid.map); }
+      if (!this.looks.has(set)) { const look = this.paint(node.material as MeshStandardMaterial, set); this.looks.set(set, look); if (this.ctx.quality !== 'low' && look.solid.map) this.ctx.renderer.initTexture(look.solid.map); }
       const geometry = part === ROPE.part ? straighten(node.geometry as BufferGeometry, node.matrixWorld.elements[12]!) : (node.geometry as BufferGeometry), motion = motionOf(node.name, set === 'koy');
       out.push({ geometry, lite: motion === 'cloth' ? geometry : lite(geometry, part === ROPE.part ? ROPE_CELL : undefined), motion, pivot: new Vector3().setFromMatrixPosition(node.matrixWorld) });
     }

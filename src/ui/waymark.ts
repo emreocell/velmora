@@ -5,15 +5,16 @@ import type { Shell, View } from '.';
 import { SIGNS, glyph } from './glyphs';
 import { SMEARS, Sheet, approach, dab, label, pen, smear } from './ink';
 import { DOWN_THERE, UP_THERE } from './metin';
+import { textScale } from './view';
 
-const W = 340, H = 84, STAR_Y = 24, FADE = 0.35, LIFT = 2.6, /** Ekranın kenarından pay; altta düğmeler, üstte ufuk var. */ SIDE = 64, TOP = 0.24, BOTTOM = 0.62, /** Dokunmatikte sol üstteki harita ve durak düğmelerinin altı, piksel. */ UNDER_SIGNS = 166, /** Kenarda büyü yayının üstünde kalır. */ EDGE = 0.34;
+const W = 340, H = 88, STAR_Y = 24, FADE = 0.35, LIFT = 2.6, /** Ekranın kenarından pay; altta düğmeler, üstte ufuk var. */ SIDE = 64, TOP = 0.24, BOTTOM = 0.62, /** Dokunmatikte sol üstteki harita ve durak düğmelerinin altı, piksel. */ UNDER_SIGNS = 166, /** Kenarda büyü yayının üstünde kalır. */ EDGE = 0.34;
 /** Bu kadar yaklaşmadan bu süre geçerse yol yitmiştir; yıldız bir süre durur, sonra susar. */
 const PROGRESS = 8, LOST = 9, SHOWN = 6, REST = 24, NEAR = 16, MOVED = 6;
 /** Yıldız bu kadar yakına gelene dek durur; aranmıyorken soluktur. */
 const ARRIVED = 5, CALM = 0.85;
-const FIRST = '700 18px "Alegreya Sans"', SECOND = '500 16px "Alegreya Sans"';
+const FIRST = '700 20px "Alegreya Sans"', SECOND = '700 18px "Alegreya Sans"';
 /** Yazının altındaki leke: yandan pay ve kat sayısı. */
-const PLATE = 26, PLATE_COATS = 2;
+const PLATE = 26, PLATE_COATS = 3;
 /** Başlığın altına iniş: bırakılan pay ve hız, piksel ve px/sn. */
 const UNDER = 20, SLIDE = 900;
 /** Kahramanın tepesi, m; omzunun 1 m uzaktaki yarı eni, ekran boyuna oranı. */
@@ -47,10 +48,16 @@ export class Waymark {
   readonly sheet: Sheet;
   private readonly bearings = new Bearings();
   private shown = 0; private stamp = ''; private off = 0; private floor = 0; private raise = 0; private wide = 0;
+  /** Yazı çarpanı; tuval bütünüyle büyür. */ private f = 1;
 
   private transform = '';
   constructor(parent: Element, private readonly shell: Shell) { this.sheet = new Sheet(parent, 'waymark'); this.sheet.el.style.opacity = '0'; }
-  layout(): void { this.sheet.fit(W, H); this.stamp = ''; }
+  layout(v: View): void {
+    this.f = textScale(v.k, this.shell.model.settings.textSize);
+    // `fit` yalnız boy değişince dönüşümü kurar.
+    if (this.sheet.fit(W * this.f, H * this.f)) this.sheet.c.scale(this.f, this.f);
+    this.stamp = '';
+  }
 
   /** `wanted`: hedef yazısı ekranda ya da Tab basılı. `under`: ekrandaki başlığın alt kenarı, yıldız altında durur. */
   update(dt: number, v: View, wanted: boolean, busy: boolean, under: number): void {
@@ -68,10 +75,10 @@ export class Waymark {
     // Arkadaki hedef de yanından kenara iner.
     const behind = spot.z > -0.1; if (behind) spot.z = -0.1;
     spot.applyMatrix4(ctx.camera.projectionMatrix);
-    const wide = v.w / 2 - SIDE, sx = behind ? Math.sign(spot.x || 1) * wide : spot.x * v.w / 2, x = Math.max(-wide, Math.min(wide, sx)), low = Math.abs(sx) >= wide ? EDGE : BOTTOM, at = Math.max(this.floor, v.touch && sx <= -wide ? UNDER_SIGNS : 0, Math.max(TOP, Math.min(low, behind ? low : 0.5 - spot.y / 2)) * v.h);
+    const wide = v.w / 2 - SIDE, sx = behind ? Math.sign(spot.x || 1) * wide : spot.x * v.w / 2, inner = Math.min(wide, v.w / 2 - this.wide * this.f / 2), x = Math.abs(sx) >= wide ? Math.sign(sx) * wide : Math.max(-inner, Math.min(inner, sx)), low = Math.abs(sx) >= wide ? EDGE : BOTTOM, at = Math.max(this.floor, v.touch && sx <= -wide ? UNDER_SIGNS : 0, Math.max(TOP, Math.min(low, behind ? low : 0.5 - spot.y / 2)) * v.h);
     this.off = Math.abs(sx) >= wide ? Math.sign(sx) : 0;
     this.raise = approach(this.raise, this.over(v, x, at), dt * SLIDE, 1);
-    const transform = `translate(${(v.w / 2 + x - W / 2).toFixed(1)}px, ${(at - this.raise - STAR_Y).toFixed(1)}px)`;
+    const transform = `translate(${(v.w / 2 + x - W * this.f / 2).toFixed(1)}px, ${(at - this.raise - STAR_Y * this.f).toFixed(1)}px)`;
     if (this.transform !== transform) this.sheet.el.style.transform = this.transform = transform;
     if (this.shown > 0) this.draw(goal, d, y - ctx.camera.position.y);
   }
@@ -82,8 +89,8 @@ export class Waymark {
     spot.set(player.x, player.y + HEAD, player.z).applyMatrix4(camera.matrixWorldInverse);
     const far = -spot.z;
     spot.applyMatrix4(camera.projectionMatrix);
-    if (far < 1 || Math.abs(spot.x * v.w / 2 - x) > this.wide / 2 + v.h * SHOULDER / far) return 0;
-    const foot = at + H - STAR_Y, head = (0.5 - spot.y / 2) * v.h;
+    if (far < 1 || Math.abs(spot.x * v.w / 2 - x) > this.wide * this.f / 2 + v.h * SHOULDER / far) return 0;
+    const foot = at + (H - STAR_Y) * this.f, head = (0.5 - spot.y / 2) * v.h;
     return foot < head ? 0 : Math.min(foot - head, Math.max(0, at - Math.max(this.floor, TOP * v.h)));
   }
 
@@ -93,7 +100,8 @@ export class Waymark {
     if (stamp === this.stamp) return;
     this.stamp = stamp;
     // Kenarda yazı içeri yaslanır, ekrandan taşmaz.
-    const c = this.sheet.clear(), m = W / 2, align = off > 0 ? 'right' : off < 0 ? 'left' : 'center', x = m + off * SIDE * 0.7;
+    const c = this.sheet.c, m = W / 2, align = off > 0 ? 'right' : off < 0 ? 'left' : 'center', x = m + off * SIDE * 0.7;
+    c.clearRect(0, 0, W, H);
     c.font = FIRST;
     const wide = Math.max(c.measureText(first).width, c.measureText(second).width) + PLATE * 2, left = off > 0 ? x - wide + PLATE : off < 0 ? x - PLATE : x - wide / 2;
     this.wide = wide;
@@ -103,6 +111,6 @@ export class Waymark {
     pen.glyph(glyph(SIGNS.star), m, STAR_Y, 30, 2.6); pen.circle(m, STAR_Y, 3, 2, 1);
     if (off) { pen.line(m + off * 21, STAR_Y - 8, m + off * 29, STAR_Y, 2.4, 1, 0); pen.line(m + off * 29, STAR_Y, m + off * 21, STAR_Y + 8, 2.4, 2, 0); }
     pen.ink(c);
-    label(c, first, x, STAR_Y + 28, FIRST, align); label(c, second, x, STAR_Y + 47, SECOND, align);
+    label(c, first, x, STAR_Y + 29, FIRST, align); label(c, second, x, STAR_Y + 51, SECOND, align);
   }
 }

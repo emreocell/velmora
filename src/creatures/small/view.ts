@@ -17,7 +17,7 @@ const marksPerElite=21;
 const maxCurtains=16;
 /** Yer değiştiren seçkin bütünüyle silinmez: soluk bir iz kalır. */
 const VEIL=.96;
-const qualityMotes={low:4,mid:6,high:9};
+const qualityMotes={low:4,mid:6,high:9,ultra:9};
 
 function strokes(ctx:GameContext){
   const rng=ctx.rng.fork('gouache'), size=512;

@@ -46,7 +46,7 @@ export class Game {
 
   constructor(o: GameOptions) {
     const { renderer, scene, camera } = o;
-    this.assets = new Assets(renderer, o.quality === 'low');
+    this.assets = new Assets(renderer, o.quality === 'low', o.quality);
     this.save = o.save ?? createSave(browserStorage());
     const seed = o.seed ?? 1;
     this.ctx = {
@@ -61,7 +61,7 @@ export class Game {
   /** Yer tutucu uygulamayı gerçeğiyle değiştirir. Sistemler bu alanları saklamaz, her kullanımda `ctx`ten okur. */
   provide<K extends Swappable>(key: K, value: GameContext[K]): void {
     (this.ctx as { -readonly [P in Swappable]: GameContext[P] })[key] = value;
-    if (key === 'quality') this.systems.setQuality(this.ctx.quality);
+    if (key === 'quality') { this.assets.setQuality(this.ctx.quality); this.systems.setQuality(this.ctx.quality); }
   }
 
   /** Bir kare: girdi, sabit dünya adımları, kare güncellemesi, kamera. */

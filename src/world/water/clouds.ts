@@ -6,9 +6,9 @@ import { BRUSH_GLSL } from '../terrain/brush';
 import { LIGHT_GLSL } from '../terrain/light';
 import { waterMaterial, type WaterUniforms } from './paint';
 
-const GRID: Record<Quality, number> = { low: 40, mid: 72, high: 128 }, SWELL = 25;
+const GRID: Record<Quality, number> = { low: 40, mid: 72, high: 128, ultra: 256 }, SWELL = 25;
 /** Köşe ızgarası gürültünün ancak bu kaba düzeyini taşır; incesi üçgen üçgen görünür. */
-const MESH_LOD: Record<Quality, string> = { low: '4.2', mid: '3.5', high: '3.' };
+const MESH_LOD: Record<Quality, string> = { low: '4.2', mid: '3.5', high: '3.', ultra: '3.' };
 /** Suyla birlikte bulutlardan önce çizilir. */
 const ORDER = -995;
 const HEIGHT = /* glsl */ `
@@ -60,9 +60,13 @@ void main() {
   gl_FragColor = vec4(applyAir(c, vec3(p.x, max(p.y, uCloudTop + CLEAR), p.z)), alpha);
 }`;
 
+export function cloudGrid(q: Quality): THREE.PlaneGeometry {
+  return new THREE.PlaneGeometry(2, 2, GRID[q], GRID[q]).rotateX(-Math.PI / 2);
+}
+
 export function makeCloudSea(uniforms: WaterUniforms, quality: Quality): THREE.Mesh {
-  const teeth = REGIONS.find((r) => r.id === 'windteeth')!, n = GRID[quality], g = new THREE.PlaneGeometry(2, 2, n, n).rotateX(-Math.PI / 2);
-  const material = waterMaterial(uniforms, quality, VERTEX.replace('MESH_LOD', MESH_LOD[quality]), FRAGMENT, quality === 'high' ? { PAINT_HIGH: 1 } : {}), mesh = new THREE.Mesh(g, material); material.depthWrite = true;
+  const teeth = REGIONS.find((r) => r.id === 'windteeth')!, g = cloudGrid(quality);
+  const material = waterMaterial(uniforms, quality, VERTEX.replace('MESH_LOD', MESH_LOD[quality]), FRAGMENT, quality === 'high' || quality === 'ultra' ? { PAINT_HIGH: 1 } : {}), mesh = new THREE.Mesh(g, material); material.depthWrite = true;
   mesh.position.set(teeth.x, CLOUD_LEVEL, teeth.z); mesh.scale.set(teeth.rx * 1.08, 1, teeth.rz * 1.08); mesh.frustumCulled = false; mesh.renderOrder = ORDER; mesh.name = 'bulut-denizi';
   return mesh;
 }

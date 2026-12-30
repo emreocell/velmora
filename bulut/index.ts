@@ -1,0 +1,43 @@
+/** Oyunun Cloudflare Worker'ı. Gizli anahtar yalnız burada durur; oyuncuya kısa ömürlü bağlantı bilgisi verilir. */
+import { isCode } from '../src/duel/protocol';
+import { MEET_PATH, isKim } from '../src/net/signal';
+import { SALON_PATH } from '../src/salon/protocol';
+export { Bulusma } from './bulusma';
+export { Salon } from './salon';
+
+interface Room { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } }
+interface Env { SALON: Room; BULUSMA: Room; TURN_ID: string; TURN_KEY: string; KOKLER: string; SINIR: { limit(o: { key: string }): Promise<{ success: boolean }> } }
+interface Ice { urls: string | string[]; username?: string; credential?: string }
+
+/** Aktarma bilgisinin ömrü, sn: uzun bir maç akşamına yeter, sızan bilgi işe yaramaz. */
+const TTL = 4 * 3600;
+/** Az adres hızlı toplanır: olağan yol, UDP kapalıysa TLS 443. */
+const WAYS = ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'];
+const reply = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+
+/** `tür/KOD` yoksa ya da yer ve ad bozuksa null. */
+function roomOf(address: string): string | null {
+  const { pathname, searchParams } = new URL(address), [, kind, code] = new RegExp(`^${MEET_PATH}/(duel|birlik)/([^/]+)$`).exec(pathname) ?? [];
+  const seat = searchParams.get('yer');
+  return code && isCode(code) && (seat === 'ev' || seat === 'konuk') && isKim(searchParams.get('kim')) ? `${kind}/${code}` : null;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    const salon = pathname === SALON_PATH, room = roomOf(request.url), socket = salon || room !== null;
+    if (!socket && pathname !== '/hat/buz') return reply({ hata: 'yok' }, 404);
+    if (socket ? request.headers.get('upgrade')?.toLowerCase() !== 'websocket' : request.method !== 'POST') return reply({ hata: 'yöntem' }, 405);
+    if (!env.KOKLER.split(',').includes(request.headers.get('origin') ?? '')) return reply({ hata: 'köken' }, 403);
+    // Salonun ve buluşmanın sayacı ayrıdır: yeniden bağlanan hat aktarıcı hakkını yemez.
+    if (!(await env.SINIR.limit({ key: (salon ? 'salon:' : room ? 'oda:' : '') + (request.headers.get('cf-connecting-ip') ?? '') })).success) return reply({ hata: 'sık' }, 429);
+    if (salon) return env.SALON.get(env.SALON.idFromName('salon')).fetch(request);
+    if (room) return env.BULUSMA.get(env.BULUSMA.idFromName(room)).fetch(request);
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, {
+      method: 'POST', headers: { authorization: `Bearer ${env.TURN_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: TTL }),
+    });
+    if (!r.ok) return reply({ hata: 'aktarıcı' }, 502);
+    const { iceServers } = await r.json() as { iceServers: Ice | Ice[] }, key = [iceServers].flat().find(x => x.credential);
+    return key ? reply({ turn: [{ urls: WAYS, username: key.username, credential: key.credential }] }) : reply({ hata: 'aktarıcı' }, 502);
+  },
+};

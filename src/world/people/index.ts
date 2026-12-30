@@ -19,7 +19,7 @@ export interface NpcBody {
   dispose(): void;
 }
 
-const lodDistance = { high: 22, mid: 14, low: 8 };
+const lodDistance = { high: 22, mid: 14, low: 8, ultra: 22 };
 const { sin, cos, max } = Math;
 
 function spring() {

@@ -79,7 +79,7 @@ export class Hud implements Panel {
   private get held(): boolean { return this.told > 0; }
   dispose(): void { this.titles.disconnect(); for (const f of this.off) f(); }
 
-  layout(v: View): void { this.vital.layout(v); this.spells.layout(v); this.horizon.layout(v); this.guardian.layout(v); this.waymark.layout(); this.reticle.layout(); this.minimap.layout(v); this.regionLine.fit(Math.min(560, v.w - 48), 84); this.regionDrawn = -1; this.spell(); }
+  layout(v: View): void { this.vital.layout(v); this.spells.layout(v); this.horizon.layout(v); this.guardian.layout(v); this.waymark.layout(v); this.reticle.layout(); this.minimap.layout(v); this.regionLine.fit(Math.min(560, v.w - 48), 84); this.regionDrawn = -1; this.spell(); }
   /** Tuş geçen satırlar; bağlama değişince yeniden yazılır. */
   private spell(): void {
     const { shell: { model, text } } = this;
@@ -107,7 +107,8 @@ export class Hud implements Panel {
     this.skyAlpha = this.fade(this.horizon.sheet.el, this.skyAlpha, sky, dt);
 
     this.foes.update(dt, v, busy); this.numbers.update(dt, v, busy);
-    if (this.skyAlpha > 0) this.horizon.update();
+    // Görev başlığı altındayken ufuk bölge adı yazmaz.
+    if (this.skyAlpha > 0) this.horizon.update(this.goal.p > 0);
     this.takeTurns(dt, asked);
     this.updateRegion(dt, busy); this.updateGoal(dt, busy);
     this.reticle.update(dt, busy); this.minimap.update(dt, busy, this.pressed / HOLD);

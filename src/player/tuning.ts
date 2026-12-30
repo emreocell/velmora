@@ -84,7 +84,8 @@ export const CAMERA = {
   followHertz: 3.4, rideFollowHertz: 2.6, riseHertz: 1.7, backLag: 0.5, /** Kol boyunun payı. */ sideLag: 0.18, /** Kahramanın ortadan en çok uzaklığı, yarı kadrajın payı. */ sideKeep: 0.48, lead: 0.1, blend: 3.2,
   /** Yokuşta bakış yamacı izler; ufuk kadrajdan çıkmaz. */ slope: { ahead: 13, share: 0.75, most: 0.32, rate: 2.2 },
   /** Dar ekranda yana kaymalar kısalır: bu en-boy oranının altında, en az bu paya. */ narrow: { aspect: 1.5, least: 0.35 },
-  skin: 0.32, clearance: 0.85, retract: 26, extend: 2.4,
+  skin: 0.32, clearance: 0.85, retract: 26, /** Kol saniyede en çok bu kadar kısalır, m: kadraj sıçramaz. */ haste: 22, extend: 2.4,
+  /** Yürürken ve dövüşte yapı kahramanı `wait` saniye örterse kol önüne geçer, yayada `least` metreden kısaya inmeden; daha çabuk geçen direk kesitle açılır. */ cover: { wait: 0.16, least: 2.1 },
   /** Sırt duvara dayanınca kol kısalır; kamera omzun üstünden bakar ki kahraman önünü kapatmasın. */ tight: { from: 3.2, to: 1.6, shoulder: 0.9, rise: 0.24, rate: 5, /** Kol bundan da kısaysa omuz geri gelir, kamera başın üstüne çıkar: kahraman kadrajdan taşmaz. */ pinned: { from: 1.7, to: 0.8, shoulder: 0.55, rise: 0.3 } },
   /** Bakış girdisi yokken arkaya dönme. */ recenterAfter: 1.3, recenterRate: 1.15,
   pitchFollow: 0.62, rollFollow: 0.17, rollRate: 3.4, /** Sabit hızda takibin karşıladığı pay. */ keepUp: 0.78,
@@ -99,7 +100,7 @@ export const CAMERA = {
     /** Yüzün yüksekliği, merceğin duvardan uzağı (m), en geniş açı, konuşanın yüzünün ağırlığı. */ head: 1.55, skin: 0.2, widest: 66, speaker: 3, /** İki kişinin sığmadığı kadrajın ağırlığı. */ cut: 0.6, /** Görüşün yeniden yoklanışı, sn. */ again: 0.4, /** Bir karede denenen açı, yapıların toplandığı çevre (m), yüzün yarı eni (m). */ tries: 3, around: 7, cheek: 0.16, /** Bakış çizgisinin yanındakinden uzaklığı, m. */ beside: 0.55,
   },
   fight: { range: 20, memory: 5, distance: 2, pull: 0.9, weight: 0.32, /** Bu boydaki hedef devdir. */ giant: 10 },
-  /** Dev kadrajı: başı ve kahramanın ayağı birlikte sığana dek kol `near`den `far`a uzar, bakış yukarı döner; duvar kolu keserse mercek en çok `fov` açılır. `keep` yarı açının kullanılan payı, `zoom` nişanda kalan pay, `ride` asada kalan pay. Kolu `hold` metreden kısa yalnız arazi keser; yapı, kaya ve kök kesit olur. Göğsün yeri `chest` ve yarı eni `breadth`, bel üstü boyunun payı. */
-  giant: { near: 9, far: 17, step: 1, keep: 0.84, fov: 16, arm: -0.09, zoom: 0.65, ride: 0.5, rate: 2.4, hold: 6, chest: 0.2, breadth: 0.8 },
+  /** Dev kadrajı: başı ve kahramanın ayağı birlikte sığana dek kol `near`den `far`a uzar, bakış yukarı döner; duvar kolu keserse mercek en çok `fov` açılır. `keep` yarı açının kullanılan payı, `zoom` nişanda kalan pay, `ride` asada kalan pay. Kolu `hold` metreden kısa yalnız arazi keser, geçici engel kesit olur; tavan gibi örtüp kalan yapıda kol `low` metreye dek iner. Göğsün yeri `chest` ve yarı eni `breadth`, bel üstü boyunun payı. */
+  giant: { near: 9, far: 17, step: 1, keep: 0.84, fov: 16, arm: -0.09, zoom: 0.65, ride: 0.5, rate: 2.4, hold: 6, low: 4.6, chest: 0.2, breadth: 0.8 },
   /** Dev hedefte ve büyük büyüde kamera başakların üstüne çıkar; büyüde göğe doğru da açılır. */ vista: { rate: 1.9, arm: -0.1, clearance: 1.7, distance: 8.6, lift: 0.17, fov: 12, /** Kahramanın ayakları kadrajın alt kenarına bundan çok yaklaşmaz; yarı açının payı. Kol `close`dan kısaysa bu aranmaz, yoksa kamera yere bakar. */ keep: 0.88, close: 1.6, open: 3.4 },
 };

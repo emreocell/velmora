@@ -6,7 +6,7 @@ export class Instances<M extends T.Material=T.MeshBasicMaterial> extends T.Insta
   private readonly t=new T.Object3D();
   private readonly tint=new T.Color();
   constructor(parent:T.Object3D,geo:T.BufferGeometry,count:number,opacity=1,material?:M){
-    super(geo,material??new T.MeshBasicMaterial({transparent:opacity<1,opacity,depthWrite:opacity===1,side:T.DoubleSide}) as unknown as M,count);
+    super(geo,material??new T.MeshBasicMaterial({transparent:opacity<1,opacity,depthWrite:opacity===1,side:T.DoubleSide,forceSinglePass:true}) as unknown as M,count);
     parent.add(this);
     this.frustumCulled=false;
     this.clearInstances();

@@ -3,12 +3,14 @@ import type { Localized } from '../../contracts';
 import type { Command, Refusal } from '../../core/bindings';
 import { t } from '../../story/types';
 import type { GaugeMode } from '../gauge';
+import type { TextSize } from '../view';
 
 export type Section = 'game' | 'look' | 'keys';
 export const SECTIONS: readonly (readonly [Section, Localized])[] = [
   ['game', t('Oyun', 'Game')], ['look', t('Görüntü ve ses', 'Picture and sound')], ['keys', t('Tuşlar', 'Keys')],
 ];
 export const HINTS = {
+  quality: t('Ultra güçlü bir ekran kartı ister.', 'Ultra requires a powerful graphics card.'),
   shake: t('Güçlü vuruşlarda ekran titrer.', 'The screen trembles on heavy blows.'),
   calm: t('Kamera sakinleşir, kısa filmler oynamaz.', 'The camera settles down and short films are skipped.'),
   numbers: t('Vurduğun düşmanın üstünde yazar.', 'Shown above the enemy you hit.'),
@@ -16,6 +18,8 @@ export const HINTS = {
   slowHold: t('Büyü güçlenirken dünya ağırlaşır.', 'The world slows while a spell grows.'),
   gauge: t('Köşede kare hızını yazar.', 'Shows the frame rate in the corner.'),
 } satisfies Record<string, Localized>;
+export const TEXT_SIZE = t('Yazı boyu', 'Text size');
+export const TEXT_SIZE_NAMES: Record<TextSize, Localized> = { normal: t('Normal', 'Normal'), large: t('Büyük', 'Large') };
 export const GAUGE = t('Performans göstergesi', 'Performance display');
 export const GAUGE_NAMES: Record<GaugeMode, Localized> = { off: t('Kapalı', 'Off'), fps: t('FPS', 'FPS'), full: t('Ayrıntılı', 'Detailed') };
 

@@ -4,7 +4,7 @@ import type { Weapon } from '../contracts';
 
 export type BlowId = SpellId | HeldId | SealId | AttackId | ChargedId | PlungeId | ReactionId;
 /** `damage` bütün vuruşların toplamı, `poise` dengeden götürdüğü pay, `freeze` donma süresi (sn). */
-export interface Blow { damage: number; poise: number; freeze: number }
+export interface Blow { damage: number; poise: number; freeze: number; weapon?: Weapon }
 
 export const HEALTH = 100;
 /** Denge dolunca sersemler; sonra bir süre ne sersemler ne donar: zincirleme kilit yok. */
@@ -21,6 +21,11 @@ export const SWAP_REST = 0.4;
 export const LEAP_PLUNGE = 1.2;
 /** Uçuş kapalıyken silah değişen odada hasarın katı: yaydan havalanarak kaçılamaz, kılıçla üstüne inilemez. */
 const GROUND_DAMAGE: Record<Weapon, number> = { sword: 1.3, staff: 0.97, bow: 0.83 };
+/** İki silahlı uçuşta yayın gerilme aralığı için ek hasar katı. */
+export const PAIR_BOW = 1.06;
+/** Tek silahta yay yakın dövüşe geçemez. Uçuşla kılıç arayı daha kolay kapatır. */
+export const SOLO_FLIGHT: Record<Weapon, number> = { sword: 0.9, staff: 1, bow: 1.09 };
+export const SOLO_GROUND: Record<Weapon, number> = { sword: 0.94, staff: 0.98, bow: 1 };
 /** Uçuş: raunt başına soluk (sn) ve arenanın tavanı (m). */
 export const FLIGHT = { seconds: 7, ceiling: 13 } as const;
 
@@ -79,7 +84,10 @@ export const ROWS: Record<string, Row> = { ...SPELLS, ...HELD, ...SEALS, ...ATTA
 /** Düelloda tam gerilen yayın atış arası uzundur. Mühür ve dalış üç silahta da ayrı dengelenir. */
 const BOW_DAMAGE = 1.13;
 for (const [id, blow] of Object.entries(BLOWS)) {
-  if (ROWS[id]!.weapon === 'bow' && !(id in SEALS) && !(id in PLUNGES)) blow.damage *= BOW_DAMAGE;
+  const { weapon } = ROWS[id]!;
+  if (!weapon || id in SEALS) continue;
+  blow.weapon = weapon;
+  if (weapon === 'bow' && !(id in PLUNGES)) blow.damage *= BOW_DAMAGE;
 }
 
 /** Asanın hortumu inişte avını kaçırdıysa bu ana dek kovalamayı sürdürür, sn (sahnedeki bırakış ve düşüş). */

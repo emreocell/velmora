@@ -5,6 +5,7 @@ import { REGIONS as PLANS } from '../world/layout';
 import type { Shell, View } from '.';
 import { LANDMARKS, SIGNS, glyph } from './glyphs';
 import { CHALK, Sheet, TAU, clamp01, label, mix, noise, pen, smooth } from './ink';
+import { textScale } from './view';
 
 export const REGION_CENTERS = Object.fromEntries(PLANS.map(({ id, x, z }) => [id, { x, z }])) as Record<RegionId, { x: number; z: number }>;
 export const REGIONS = PLANS.map((r) => r.id);
@@ -18,24 +19,26 @@ const HEIGHT = 104, BASE = 62, BOW = 8, SPAN = 1.35, MAX_W = 680, /** Yanlarda d
 
 export class Horizon {
   readonly sheet: Sheet;
-  private roomy = true; private last = NaN; private x = NaN; private z = NaN; private goalX = NaN; private goalZ = NaN;
+  private roomy = true; private k = 1; private mute = false; private last = NaN; private x = NaN; private z = NaN; private goalX = NaN; private goalZ = NaN;
   private readonly rel = new Float32Array(REGIONS.length); private readonly dist = new Float32Array(REGIONS.length);
 
   constructor(parent: Element, private readonly shell: Shell) { this.sheet = new Sheet(parent, 'horizon'); }
 
   layout(v: View): void {
+    this.k = v.k;
     const room = v.w - (v.touch ? SIDES_TOUCH : SIDES * v.k);
     this.roomy = room >= LEAST_W; this.sheet.el.hidden = !this.roomy; this.last = NaN;
     if (this.roomy) this.sheet.fit(Math.min(MAX_W * v.k, room), HEIGHT);
   }
 
-  update(): void {
+  /** `mute`: altta başlık var, bölge adı yazılmaz. */
+  update(mute: boolean): void {
     if (!this.roomy) return;
     const { player, goalAt, settings } = this.shell.model;
     // Harita açıkken yıldız yalnız oradadır.
     const to = settings.minimap ?? true ? null : goalAt?.via ?? goalAt, gx = to?.x ?? 0, gz = to?.z ?? 0;
-    if (Math.abs(player.heading - this.last) < 0.002 && Math.hypot(player.x - this.x, player.z - this.z) < 1 && gx === this.goalX && gz === this.goalZ) return;
-    this.last = player.heading; this.x = player.x; this.z = player.z; this.goalX = gx; this.goalZ = gz;
+    if (Math.abs(player.heading - this.last) < 0.002 && Math.hypot(player.x - this.x, player.z - this.z) < 1 && gx === this.goalX && gz === this.goalZ && mute === this.mute) return;
+    this.last = player.heading; this.x = player.x; this.z = player.z; this.goalX = gx; this.goalZ = gz; this.mute = mute;
     this.draw(to);
   }
 
@@ -63,7 +66,7 @@ export class Horizon {
       pen.ink(c, CHALK, this.strength(i) * mix(1, 0.85, clamp01(this.dist[i]! / FAR)), 1.3);
     }
     // Hedefin adını dünyadaki yıldız söyler; burada ikinci kez yazılmaz.
-    const name = nearest >= 0 && this.visible(nearest) ? REGION_NAMES[REGIONS[nearest]!] : null;
+    const name = !this.mute && nearest >= 0 && this.visible(nearest) ? REGION_NAMES[REGIONS[nearest]!] : null;
     if (name && name !== this.shell.model.goalAt?.name) this.name(c, name, this.at(this.rel[nearest]!));
     if (to) this.star(c, to);
   }
@@ -80,7 +83,7 @@ export class Horizon {
   }
 
   private name(c: CanvasRenderingContext2D, name: Localized, x: number): void {
-    label(c, this.shell.text(name), x, BASE + 24, '500 17px "Alegreya Sans"', 'center', smooth(1.6 - Math.abs(x / this.sheet.w - 0.5) * 12));
+    label(c, this.shell.text(name), x, BASE + 24, `700 ${Math.round(18 * textScale(this.k, this.shell.model.settings.textSize))}px "Alegreya Sans"`, 'center', smooth(1.6 - Math.abs(x / this.sheet.w - 0.5) * 12));
   }
 
   private star(c: CanvasRenderingContext2D, to: { x: number; z: number }): void {

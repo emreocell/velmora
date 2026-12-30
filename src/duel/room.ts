@@ -5,7 +5,7 @@ import { DEFAULT_GEAR, type ClientMsg, type Gear, type Refusal, type ServerMsg }
 import { USUAL, sameTerms, type Terms } from './terms';
 import { Match, SEATS, other, type Phase, type Seat } from './rules';
 
-export type Post = (m: ServerMsg) => void;
+type Post = (m: ServerMsg) => void;
 interface Chair { name: string; key: string; gear: Gear; ready: boolean; post: Post | null; judge: Judge }
 /** Vurulanın ekranındaki an gelene dek bekleyen vuruş. */
 interface Blowing { earliest: number; from: Seat; n: number; id: string; share: number; screen: number; by: number; dir: [number, number] }

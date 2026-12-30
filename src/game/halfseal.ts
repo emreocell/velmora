@@ -99,7 +99,7 @@ export class HalfSeal {
   private spark = 0;
   private laid = false;
 
-  constructor(private readonly ctx: GameContext) {
+  constructor(private readonly ctx: GameContext, /** Yarıçap, m. */ private readonly size = SIZE) {
     this.mood = new Mood(ctx.atmosphere, 1.6);
     const g = new BufferGeometry(), index: number[] = [], uv: number[] = [], n = (RINGS + 1) * (SLICES + 1);
     for (let j = 0; j <= RINGS; j++) for (let i = 0; i <= SLICES; i++) {
@@ -118,7 +118,7 @@ export class HalfSeal {
     if (this.laid && this.center.equals(at)) return;
     this.laid = true; this.center.copy(at);
     const { ctx: { terrain }, mesh: { geometry } } = this, p = geometry.getAttribute('position'), uv = geometry.getAttribute('uv'), raise = at.y - terrain.heightAt(at.x, at.z) + LIFT;
-    for (let i = 0; i < p.count; i++) { const x = at.x + uv.getX(i) * SIZE, z = at.z + uv.getY(i) * SIZE; p.setXYZ(i, x, terrain.heightAt(x, z) + raise, z); }
+    for (let i = 0; i < p.count; i++) { const x = at.x + uv.getX(i) * this.size, z = at.z + uv.getY(i) * this.size; p.setXYZ(i, x, terrain.heightAt(x, z) + raise, z); }
     p.needsUpdate = true;
   }
   /** `away` oyuncunun uzaklığı; `warm` hazır; `drawn` 0 yarım, 1 tam. */

@@ -21,7 +21,7 @@ export const makeSkyUniforms = () => ({
   /** x küme bulut, y ince bulut, z kuzey ışığı */ uAir: { value: new Vector3(1, 1, 0) },
   /** Ucuzlatma: 0 yüksek, 1 orta, 2 düşük kalite */ uCheap: { value: 0 },
 });
-const CHEAP: Record<Quality, number> = { high: 0, mid: 1, low: 2 };
+const CHEAP: Record<Quality, number> = { high: 0, mid: 1, low: 2, ultra: 0 };
 export type SkyUniforms = ReturnType<typeof makeSkyUniforms>;
 
 const SHARED = /* glsl */`

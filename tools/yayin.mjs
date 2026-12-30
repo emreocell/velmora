@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { build } from 'vite';
 import { defaultRelayUrls } from 'trystero';
 import { audit, files, inspect, streaming } from './yayin-denetim.mjs';
+import { carry, place, versions } from './yayin-surum.mjs';
 
 function origin(input, protocol = 'https:') {
   const url = new URL(input);
@@ -18,7 +19,18 @@ function origin(input, protocol = 'https:') {
   return url.origin;
 }
 
-function headers(dir, media) {
+/** Sayfadan önce giden 103 yanıtı: betik ve stil, HTML beklenmeden istenir. Düello dünyayı indirmediği için dünya burada yok.
+ *  103 içindeki `modulepreload`u Chrome en arka sıraya koyar (u=4), betik dünyanın arkasında kalır; `preload` öndedir (u=1). */
+function early(html) {
+  const links = [];
+  for (const [tag] of html.matchAll(/<(?:script|link)\b[^>]*>/g)) {
+    const path = /(?:src|href)="(\/assets\/[^"]+)"/.exec(tag)?.[1];
+    if (path) links.push('<' + path + '>; rel=preload; as=' + (path.endsWith('.css') ? 'style' : 'script') + '; crossorigin');
+  }
+  return links.join(', ');
+}
+
+function headers(dir, media, table, site) {
   const scripts = new Set(), cache = new Map();
   const fresh = 'no-cache, must-revalidate', immutable = 'public, max-age=31536000, immutable';
   for (const file of files(dir)) {
@@ -31,9 +43,12 @@ function headers(dir, media) {
   }
   for (const path of ['/', '/oyun', '/kaynaklar', '/404', '/robots.txt', '/sitemap.xml', '/duello.json',
     '/audio/*', '/models/*', '/film/*', '/site/*', '/world/*', '/img/*', '/ui/*']) cache.set(path, fresh);
+  for (const [path, version] of Object.entries(table)) cache.set('/v/' + version + '/' + path + '/*', immutable);
   const { sunucu } = JSON.parse(readFileSync(join(dir, 'duello.json'), 'utf8'));
   const sockets = new Set(defaultRelayUrls.map(url => origin(url, 'wss:')));
   if (sunucu) sockets.add(origin(sunucu, 'wss:'));
+  // 'self' her tarayıcıda wss'i kapsamaz.
+  sockets.add(site.replace(/^https/, 'wss'));
   const local = ["'self'", 'blob:', media].filter(Boolean).join(' ');
   const csp = [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'",
@@ -44,14 +59,17 @@ function headers(dir, media) {
   const lines = ['/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin',
     '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), fullscreen=(self)',
     '  Content-Security-Policy: ' + csp];
-  for (const [path, value] of cache) lines.push(path, '  Cache-Control: ' + value);
+  for (const [path, value] of cache) {
+    lines.push(path, '  Cache-Control: ' + value);
+    if (path === '/oyun') lines.push('  Link: ' + early(readFileSync(join(dir, 'oyun.html'), 'utf8')));
+  }
   if (cache.size + 1 > 100 || lines.some(line => line.length > 2000)) throw Error('_headers Pages sınırını aşıyor');
   writeFileSync(join(dir, '_headers'), lines.join('\n') + '\n');
 }
 
 async function publish() {
-  const { values } = parseArgs({ options: { adres: { type: 'string' }, medya: { type: 'string' } } });
-  if (!values.adres) throw Error('node tools/yayin.mjs --adres https://… [--medya https://…]');
+  const { values } = parseArgs({ options: { adres: { type: 'string' }, medya: { type: 'string' }, onceki: { type: 'string' } } });
+  if (!values.adres) throw Error('node tools/yayin.mjs --adres https://… [--medya https://…] [--onceki <canlıdaki sürümün site klasörü>]');
   const site = origin(values.adres), media = values.medya ? origin(values.medya) : '';
   if (site === media) throw Error('Aynı kök için --medya seçeneğini kaldırın.');
   const { name } = JSON.parse(readFileSync('game.config.json', 'utf8'));
@@ -60,7 +78,8 @@ async function publish() {
   inspect(name, 'game.config.json', errors);
   if (errors.length) throw Error(errors.join('\n'));
 
-  Object.assign(process.env, { SITE_URL: site, SITE_BASE: '/', MEDYA_URL: media });
+  const table = versions('public');
+  Object.assign(process.env, { SITE_URL: site, SITE_BASE: '/', MEDYA_URL: media, OYUN_SURUM: JSON.stringify(table) });
   const out = resolve('yayin'), stage = mkdtempSync(resolve('.yayin-'));
   const pages = join(stage, 'site'), bucket = join(stage, 'medya');
   try {
@@ -70,10 +89,14 @@ async function publish() {
       mkdirSync(dirname(join(bucket, path)), { recursive: true });
       renameSync(join(pages, path), join(bucket, path));
     }
-    headers(pages, media);
+    place(pages, table);
+    headers(pages, media, table, site);
+    const kept = new Set(values.onceki ? carry(pages, values.onceki).map(path => 'site/' + path) : []);
     const { sizes, unused, errors } = await audit(stage, site, media);
     if (errors.length) throw Error(errors.join('\n'));
-    console.log('İstenmeyen dosyalar (' + unused.length + ')\n' + unused.join('\n'));
+    const idle = unused.filter(key => !kept.has(key));
+    console.log('İstenmeyen dosyalar (' + idle.length + ')\n' + idle.join('\n'));
+    if (values.onceki) console.log('Önceki sürümden taşınan: ' + kept.size);
     writeFileSync(join(stage, '.uretim'), 'tools/yayin.mjs\n');
     const backup = join(stage, 'onceki');
     if (existsSync(out)) {

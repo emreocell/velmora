@@ -2,19 +2,23 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ROAD_LINES } from '../layout';
 import { FILES, readData, seeded, testField } from '../layout/testWorld';
+import type { Quality } from '../../contracts';
 import { CELL, CELLS, EXTENT, TILE, type HeightField } from './field';
+import { RANGE } from './index';
 import { drawnVertex } from './mesh';
-import { MORPH_START, Quadtree } from './quadtree';
+import { MAX_TILES, MORPH_START, Quadtree } from './quadtree';
 import { RoadField } from './roads';
 
-const HALF = EXTENT / 2, PLAY = 1200, TOLERANCE = 0.05, RANGES = [96, 210];
+const HALF = EXTENT / 2, PLAY = 1200, TOLERANCE = 0.05;
 const EYES: [number, number][] = [[-6, 520], [780, 660], [-684, 112], [-480, -600], [700, -500], [0, -900]];
 let field: HeightField;
 beforeAll(async () => { field = await testField(); });
 
 /** Bütün yönleri gören seçim: karolar bütün araziyi kaplamalı. */
-function tiles(x: number, z: number, lift: number, range: number): { cx: number; cz: number; step: number; lod: number; cells: number }[] {
-  const all = new THREE.Frustum(...Array.from({ length: 6 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6))), tree = new Quadtree(field); tree.select(x, z, lift, range, all);
+function tiles(x: number, z: number, lift: number, quality: Quality): { cx: number; cz: number; step: number; lod: number; cells: number }[] {
+  const all = new THREE.Frustum(...Array.from({ length: 6 }, () => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6)));
+  const tree = new Quadtree(field, MAX_TILES[quality]);
+  tree.select(x, z, lift, RANGE[quality], all);
   const read = (data: Float32Array, n: number, cells: number) => Array.from({ length: n }, (_, i) => ({ cx: data[i * 4]!, cz: data[i * 4 + 1]!, step: data[i * 4 + 2]!, lod: data[i * 4 + 3]!, cells }));
   return [...read(tree.full, tree.fullCount, TILE), ...read(tree.quarter, tree.quarterCount, TILE / 2)];
 }
@@ -22,8 +26,10 @@ function tiles(x: number, z: number, lift: number, range: number): { cx: number;
 describe('çizilen örgü', () => {
   it('yakında yükseklik sorgusuyla 5 cm içinde aynıdır', () => {
     const rng = seeded(3); let worst = 0;
-    for (const range of RANGES) for (const [ex, ez] of EYES) for (let i = 0; i < 400; i++) {
+    for (const range of Object.values(RANGE)) for (const [ex, ez] of EYES) for (let i = 0; i < 400; i++) {
       const a = rng.range(0, 6.28), d = rng.range(0, range * MORPH_START - CELL * 2), x = ex + Math.cos(a) * d, z = ez + Math.sin(a) * d;
+      // Dış örgüyü groundAt ayrı haritadan okur. İçeriden yine 400 nokta al.
+      if (Math.abs(x) >= HALF || Math.abs(z) >= HALF) { i--; continue; }
       const u = (x + HALF) / CELL, v = (z + HALF) / CELL, cx = Math.floor(u), cz = Math.floor(v), fx = u - cx, fz = v - cz; const at = (dx: number, dz: number): number => drawnVertex(field, cx + dx, cz + dz, 0, Math.hypot((cx + dx) * CELL - HALF - ex, (cz + dz) * CELL - HALF - ez), range);
       const drawn = fx > fz ? at(0, 0) * (1 - fx) + at(1, 0) * (fx - fz) + at(1, 1) * fz : at(0, 0) * (1 - fz) + at(0, 1) * (fz - fx) + at(1, 1) * fx;
       worst = Math.max(worst, Math.abs(drawn - field.groundAt(x, z)));
@@ -32,8 +38,9 @@ describe('çizilen örgü', () => {
   });
 
   it('her yerde bütün araziyi bir kez kaplar, karo kenarlarında yarık bırakmaz', () => {
-    for (const range of RANGES) for (const [ex, ez] of EYES) for (const lift of [0, 180]) {
-      const list = tiles(ex, ez, lift, range); expect(list.reduce((a, t) => a + (t.cells * t.step) ** 2, 0)).toBe(CELLS ** 2);
+    for (const quality of Object.keys(RANGE) as Quality[]) for (const [ex, ez] of EYES) for (const lift of [0, 180]) {
+      const range = RANGE[quality], list = tiles(ex, ez, lift, quality);
+      expect(list.reduce((a, t) => a + (t.cells * t.step) ** 2, 0)).toBe(CELLS ** 2);
       expect(list.every((t) => t.cx < CELLS && t.cz < CELLS)).toBe(true); expect(new Set(list.map((t) => t.cz * CELLS + t.cx)).size).toBe(list.length);
       // Aynı köşeyi paylaşan karolar aynı yüksekliği çizmeli.
       const seen = new Map<number, number>(); let gap = 0; const edges = list.map((t) => ({ ...t, size: t.cells * t.step }));

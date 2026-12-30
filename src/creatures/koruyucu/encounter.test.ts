@@ -71,6 +71,14 @@ describe.each(Object.keys(KINDS))('%s', (kind) => {
 });
 
 describe('mekanik zayıflıklar', () => {
+  it('Kök Ana ateşi yalnız yenildiği denemede kullanıldıysa anar', async () => {
+    const unit = new RootMother(), { ctx, step, strike } = await arena(unit), said: string[] = [];
+    ctx.events.on('story:flag', ({ flag }) => { said.push(flag); }); ctx.events.on('combat:death', () => { said.push('son'); });
+    const finish = (): void => { for (let i = 0; i < 60 && unit.alive; i++) { strike(1e6); step(1); } };
+    step(0.1); strike(10, unit.core, 'fire'); expect(said).toEqual([]);
+    unit.reset(); finish(); expect(said).toEqual(['son']);
+    unit.reset(); step(0.1); strike(10, unit.core, 'fire'); finish(); expect(said).toEqual(['son', 'rootlibrary.burned', 'son']);
+  });
   it('çan turnanın duruşunu bir anda kırar, rüzgâr dövüş bitince eski yönüne döner', async () => {
     const unit = new CliffCrane(), { step, strike, ctx } = await arena(unit), wind = ctx.atmosphere.wind.x;
     unit.play('gust');

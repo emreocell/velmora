@@ -36,6 +36,7 @@ export class TitleScreen extends Page {
       this.asked = false; model.actions.start(); shell.go('play');
     });
     button('duel', text(TEXT.duel), () => { location.search = '?duello'; });
+    button('coop', text(TEXT.coop), () => { location.search = '?birlikte'; });
     // İşletim sisteminin isteğine uyulur, ama oyuncu bunu bilir ve buradan değiştirebilir.
     this.motion = button('motion', text(TEXT.fullMotion), () => { model.settings.reducedMotion = false; shell.apply(); });
     this.motion.className = 'motion';

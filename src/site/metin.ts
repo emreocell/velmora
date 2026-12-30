@@ -23,6 +23,7 @@ export const EN: Record<string, string> = {
   aynaAd: 'Mirror Cove', ayna: 'The cats set the price of fish. Haggling is brief.', kulAd: 'Ash Crown', kul: 'A crater. Wide, quiet and not empty.',
   at: 'Whistle, and it comes.', at1Ad: 'First day', at1: 'Old saddle, good temper.', at2Ad: 'Halfway', at2: 'Never slows uphill. Call it while falling and it runs beneath you.', at3Ad: 'Full grown', at3: 'Runs on water, glides when it leaps.',
   duello: 'One on one, with a friend', duelloSoz: 'Every weapon and spell from the story. This time the other side is a real person.', duelloAc: 'Call a friend',
+  birlikte: 'Or stand on the same side', birlikteSoz: 'Two, three or four of you, one guardian. The more you are, the stronger it grows. Lift up whoever falls, and let your elements meet on it.', birlikteAc: 'Fight together',
   adim1: 'Open a room', adim1Soz: 'You choose the weapons, flight, health and rounds.', adim2: 'Send the code', adim2Soz: 'Your friend types it in and appears in front of you.', adim3: 'Step into the arena', adim3Soz: 'Switch between three weapons in the middle of the fight.',
 };
 const t = (tr: string, en: string): Localized => ({ tr, en });

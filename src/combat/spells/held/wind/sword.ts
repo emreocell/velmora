@@ -12,7 +12,7 @@ import { loose } from '../loose';
 import { autumn, dustRing, scatter } from './autumn';
 import { Crest } from './crest';
 
-const COLUMNS: Record<Quality, number> = { low: 72, mid: 110, high: 156 };
+const COLUMNS: Record<Quality, number> = { low: 72, mid: 110, high: 156, ultra: 156 };
 const TICKS = [0, 0.13, 0.26, 0.4] as const;
 /** Dalganın doğduğu yarıçap ve arkadan başlayıp çevreyi dolanma süresi */
 const BIRTH = 1.9;

@@ -129,6 +129,7 @@ export class HeroFigure implements HeroBody {
   tip(out: Vector3): Vector3 { return this.hero.weaponTip(out); }
   tail(out: Vector3): Vector3 { return this.hero.staffTail(out); }
   setQuality(q: Quality): void { this.hero.setQuality(q); }
+  far(on: boolean): void { this.hero.wardrobe.far = on; }
   /** Yüz ifadesi; konuşurken ağız oynar. */
   mood(expression: Expression, talking: boolean): void { this.hero.face.expression = expression; this.hero.face.talking = talking; }
   dispose(): void { this.hero.dispose(); this.object.removeFromParent(); }

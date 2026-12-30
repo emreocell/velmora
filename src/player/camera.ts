@@ -59,6 +59,8 @@ export class CameraRig {
   private reach: number = C.walk.distance;
   /** Arkada yer daraldı 0..1 */ private tight = 0;
   /** Sırt duvarda 0..1 */ private pinned = 0;
+  /** Yapının kahramanı örttüğü süre, sn, ve kolun buna uyması. */ private hidden = 0;
+  private covered = false;
   private fov: number = C.fov;
   private readonly veer = new Veer();
   /** Omuzun açık payı 0..1. */ private open = 1;
@@ -114,7 +116,8 @@ export class CameraRig {
     this.reach = C.walk.distance;
     this.fov = C.fov;
     this.span = C.giant.near;
-    this.roll = this.lean = this.widen = this.quiet = this.fight = this.zoom = this.stage = this.loom = this.vista = this.tight = this.pinned = 0;
+    this.roll = this.lean = this.widen = this.quiet = this.fight = this.zoom = this.stage = this.loom = this.vista = this.tight = this.pinned = this.hidden = 0;
+    this.covered = false;
     this.pace = this.thrust = this.kick = this.fallen = this.frozen = 0;
     this.fell = false;
     this.foe = null;
@@ -175,10 +178,8 @@ export class CameraRig {
     arm.set(Math.sin(yaw) * flat, -Math.sin(low), Math.cos(yaw) * flat);
     this.veer.update(dt, world, s, spot.copy(pivot).addScaledVector(arm, this.reach), yaw, this.reach);
     pivot.x += cos * this.veer.value; pivot.z -= sin * this.veer.value;
-    const { line } = world, looms = giant > 0.01 && line !== undefined;
-    if (looms) line.follow(s.position); else if (this.fight < 0.01) line?.drop();
-    const swept = world.sweep(pivot, arm, want, C.skin), clear = Math.max(0.6, looms ? Math.max(line.clear(pivot, arm, swept, s.position), world.slope?.(pivot, arm, Math.min(want, C.giant.hold), C.skin) ?? 0) : swept);
-    this.reach = clear < this.reach ? lerp(this.reach, clear, ease(C.retract, dt)) : lerp(this.reach, clear, ease(C.extend, dt));
+    const clear = Math.max(0.6, this.room(dt, s, world, want, giant));
+    this.reach = clear < this.reach ? Math.max(lerp(this.reach, clear, ease(C.retract, dt)), this.reach - C.haste * dt) : lerp(this.reach, clear, ease(C.extend, dt));
     camera.position.copy(pivot).addScaledVector(arm, this.reach);
     camera.position.y = Math.max(camera.position.y, world.heightAt(camera.position.x, camera.position.z) + lerp(lerp(C.clearance, C.vista.clearance, above), C.stage.clearance, this.stage));
 
@@ -199,11 +200,23 @@ export class CameraRig {
     camera.fov = lerp(this.fov, staged, this.stage) + zoom * C.aim.fov + vista * C.vista.fov + this.widen + extraFov * lerp(0.3, 1, calm);
     camera.updateProjectionMatrix();
     const chest = s.position.y + C.walk.height, tall = this.crown - this.foeAt.y, cut = smooth(0.01, C.giant.zoom, giant);
-    sightline.value.set(s.position.x, chest, s.position.z, Math.max(saddle, cut));
+    sightline.value.set(s.position.x, chest, s.position.z, 1);
+    cutaway.eye.value.copy(camera.position);
     cutaway.hero.value.set(s.position.x, chest, s.position.z, cut);
     cutaway.giant.value.set(this.foeAt.x, this.foeAt.y + tall * C.giant.chest, this.foeAt.z, tall * C.giant.breadth);
   }
 
+  /** Kolun uzayabileceği yer. Katılar hemen, görünen yapı ancak kahramanı örtüp kalınca keser. */
+  private room(dt: number, s: CameraSubject, world: CameraWorld, want: number, giant: number): number {
+    const { line } = world, looms = giant > 0.01, swept = world.sweep(pivot, arm, want, C.skin);
+    if (!line || !(looms || (!s.riding && !s.saddle))) { if (this.fight < 0.01) line?.drop(); this.hidden = 0; this.covered = false; return swept; }
+    line.follow(s.position);
+    const seen = line.clear(pivot, arm, swept, s.position);
+    this.hidden = clamp(this.hidden + (seen < swept ? dt : -dt), 0, C.cover.wait);
+    if (this.hidden === C.cover.wait) this.covered = true; else if (this.hidden === 0) this.covered = false;
+    if (looms) return Math.max(seen, world.slope?.(pivot, arm, Math.min(want, this.covered ? C.giant.low : C.giant.hold), C.skin) ?? 0);
+    return this.covered ? Math.max(seen, Math.min(swept, C.cover.least)) : swept;
+  }
   /** Başın ve ayağın birlikte sığdığı en kısa kol. */
   private frame(dt: number, s: CameraSubject, giant: number): number {
     const G = C.giant, eye = C.walk.height, room = C.fov * HALF_DEG * 2 * G.keep, away = Math.hypot(this.foeAt.x - s.position.x, this.foeAt.z - s.position.z), high = this.crown - s.position.y - eye;

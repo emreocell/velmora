@@ -1,7 +1,7 @@
 import { loadEnv, type Connect, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const cfg = JSON.parse(readFileSync(new URL('./game.config.json', import.meta.url), 'utf8'));
@@ -12,6 +12,16 @@ const home = process.env.SITE_URL ? slash(process.env.SITE_URL) : '', base = sla
 const PAGES: Record<string, { path: string; langs?: boolean }> = { 'index.html': { path: '', langs: true }, 'oyun.html': { path: 'oyun' }, 'kaynaklar.html': { path: 'kaynaklar', langs: true } };
 /** Dışarıya verilmiş eski adres: aynı sayfa orada da durur, adres çubuğunu kendisi düzeltir. */
 const OLD = 'oyun.html';
+
+/** Oyun dosyalarının klasör özetleri (tools/yayin-surum.mjs); yalnız yayında dolu. */
+const SURUM: Record<string, string> = JSON.parse(process.env.OYUN_SURUM ?? '{}'), FONTS = 'ui/yazi/fonts.css';
+const versioned = (path: string): string => { const hash = SURUM[posix.dirname(path)]; return base + (hash ? `v/${hash}/` : '') + path; };
+/** `src/surum.ts` indirmeleri çevirir; HTML'deki ön yüklemeyi ve yazı tipinin stil bağını derleme çevirir. */
+const versions = (): Plugin => ({
+  name: 'versions',
+  transformIndexHtml: { order: 'post', handler: (html) => html.replace(/(<link rel="preload"[^>]* href=")([^"]+)/g, (_, head: string, href: string) => head + versioned(href.slice(base.length))) },
+  renderChunk: (code) => (SURUM[posix.dirname(FONTS)] && code.includes(base + FONTS) ? { code: code.replaceAll(base + FONTS, versioned(FONTS)), map: null } : null),
+});
 
 const alternates = (path: string): [string, string][] => [['tr', `${home}${path}?dil=tr`], ['en', `${home}${path}?dil=en`], ['x-default', home + path]];
 function meta(file: string, html: string): string {
@@ -51,12 +61,13 @@ const addresses = (pages: boolean): Plugin => {
 
 export default defineConfig(({ mode }) => ({
   base, appType: 'mpa',
-  define: { 'import.meta.env.MEDYA_URL': JSON.stringify(process.env.MEDYA_URL ?? loadEnv(mode, process.cwd(), 'MEDYA_URL').MEDYA_URL ?? '') },
-  plugins: [words(), addresses(mode === 'pages')],
+  define: { 'import.meta.env.MEDYA_URL': JSON.stringify(process.env.MEDYA_URL ?? loadEnv(mode, process.cwd(), 'MEDYA_URL').MEDYA_URL ?? ''), 'import.meta.env.SURUM': JSON.stringify(SURUM) },
+  plugins: [words(), versions(), addresses(mode === 'pages')],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { host: '127.0.0.1' },
   // Oyunu baştan sona oynayan testler yoğun makinede uzar; süre hata sayılmasın.
   test: { maxWorkers: 2, testTimeout: 120_000, hookTimeout: 120_000 },
   // lab.html yalnız geliştirme sunucusunda açılır.
-  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'oyun.html', 'kaynaklar.html', '404.html'] } },
+  // three ayrı parçadır: oyun değişen yayında özeti değişmez, dönen oyuncu onu yeniden indirmez.
+  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'oyun.html', 'kaynaklar.html', '404.html'], output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } } },
 }));

@@ -8,7 +8,7 @@ import { isCrafted } from './parts';
 import type { Placed } from './types';
 
 /** Bundan az geçen ya da toplam üçgeni küçük kalan parça örneklenmez, ortak örgüye katılır; düşükte çağrı azalsın diye eşik yüksektir. */
-const FEW = 3, WORTH: Record<Quality, number> = { low: 40000, mid: 16000, high: 16000 };
+const FEW = 3, WORTH: Record<Quality, number> = { low: 40000, mid: 16000, high: 16000, ultra: 16000 };
 /** Birleştirirken bir adımda taşınan köşe ve üçgen köşesi sayısı. */
 const STRIDE = 1500, INDEX_STRIDE = 12000;
 /** Kendiliğinden dönenlerin açısal hızı ve salınanların genliği. */

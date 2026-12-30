@@ -1,6 +1,9 @@
 import { MathUtils } from 'three';
 import type { Atmosphere } from '../../contracts';
 
+/** Koruyucu sahneyi en çok bu kadar karartır: hamlesi ve kahraman hep seçilsin. */
+const DARKEST = 0.45;
+
 /** Dövüşün havası: karartma ve rüzgâr şiddeti üstüne eklenir, bırakılınca eski hâline döner. */
 export class Mood {
   dark = 0;
@@ -10,7 +13,7 @@ export class Mood {
   constructor(private readonly air: Atmosphere, private readonly rate = 1.2) {}
 
   update(dt: number): void {
-    this.lay(MathUtils.damp(this.laidDark, this.dark, this.rate, dt), MathUtils.damp(this.laidGale, this.gale, this.rate, dt));
+    this.lay(MathUtils.damp(this.laidDark, Math.min(DARKEST, this.dark), this.rate, dt), MathUtils.damp(this.laidGale, this.gale, this.rate, dt));
   }
   release(): void {
     this.dark = this.gale = 0;

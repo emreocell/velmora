@@ -1,23 +1,22 @@
 /** İletiler ve biçim denetimi. İki uç da bu dosyayı kullanır; sunucu burada geçmeyen hiçbir şeyi işlemez. */
+import { LONG, NAME_LENGTH, cleanName, isCode, num, oneOf, read, stamped, triple, whole, word, type Checks, type Stamp, type Triple } from '../net/check';
+import { REFUSALS, type Refusal } from '../net/hub';
 import { HEALTH, ROWS } from './balance';
 import type { Control, End, Phase, Seat } from './rules';
 import { MOST_LIFE, isTerms, readTerms, type Terms } from './terms';
+
+export { CODE_LENGTH, LETTERS, NAME_LENGTH, cleanCode, cleanName, isCode, type Stamp, type Triple } from '../net/check';
+export type { Refusal } from '../net/hub';
 
 /** İleti biçimi ya da denge değişince artar; eski sekme odaya giremez. */
 export const VERSION = 4;
 /** Rakibin bedeninin görüntüsü en çok bu kadar geriden gelir, sn. */
 export const MAX_LAG = 0.32;
 export const MAX_BYTES = 640;
-/** Karışan harfler yok: I, L, O, Q, U ve rakamlar. */
-export const LETTERS = 'ABCDEFGHJKMNPRSTVWXYZ';
-export const CODE_LENGTH = 5;
-export const NAME_LENGTH = 12;
-
-const WEAPONS = ['sword', 'staff', 'bow'] as const, ELEMENTS = ['fire', 'frost', 'wind', 'storm'] as const, OUTFITS = ['cirak', 'gokcizer'] as const;
+export const WEAPONS = ['sword', 'staff', 'bow'] as const; export const ELEMENTS = ['fire', 'frost', 'wind', 'storm'] as const; export const OUTFITS = ['cirak', 'gokcizer'] as const;
 /** Sıra `HeroMotion.mode` ile değil, iletiyle sabittir. */
 export const MODES = ['ground', 'air', 'ride', 'slide'] as const;
 export interface Gear { /** Maça bununla başlanır. */ weapon: (typeof WEAPONS)[number]; /** İki silahlı maçta öteki; ilkinden başkadır. */ spare: (typeof WEAPONS)[number]; /** Baş element. */ element: (typeof ELEMENTS)[number]; outfit: (typeof OUTFITS)[number] }
-export type Triple = [number, number, number];
 export interface Pose {
   /** Sunucu saatiyle çekildiği an. */ t: number;
   p: Triple; v: Triple;
@@ -46,7 +45,6 @@ export type ClientMsg =
   | { k: 'ping'; t: number }
   | { k: 'again'; rev: number } | { k: 'bye' };
 
-export type Refusal = 'version' | 'full' | 'missing' | 'busy' | 'format' | 'rate' | 'closed';
 export interface MatchView { phase: Phase; /** Evrenin bitişine kalan, sn; sınırsızsa -1. */ left: number; round: number; wins: [number, number]; hp: [number, number]; last: Seat | null; winner: Seat | null; end: End | null }
 export type ServerMsg =
   | { k: 'room'; code: string; seat: Seat; seed: number; key: string; now: number }
@@ -65,31 +63,24 @@ export type ServerMsg =
 
 export const DEFAULT_GEAR: Gear = { weapon: 'staff', spare: 'sword', element: 'storm', outfit: 'cirak' };
 
-const FAR = 500, FAST = 120, LONG = 1e7;
-const num = (x: unknown, most: number): x is number => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= most;
-const whole = (x: unknown, most: number): x is number => num(x, most) && Number.isInteger(x) && x >= 0;
-const triple = (x: unknown, most: number): x is Triple => Array.isArray(x) && x.length === 3 && x.every((v) => num(v, most));
-const word = (x: unknown, most: number): x is string => typeof x === 'string' && x.length <= most && /^[a-z0-9_-]*$/i.test(x);
-const oneOf = (x: unknown, list: readonly string[]): boolean => typeof x === 'string' && list.includes(x);
+const FAR = 500, FAST = 120;
 
-/** Harf, rakam, boşluk, nokta, kesme, tire kalır; ötekiler silinir. Ekrana her zaman metin olarak basılır. */
-export const cleanName = (raw: string): string => [...raw.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_LENGTH).join('').trim();
-export const cleanCode = (raw: string): string => [...raw.toUpperCase()].filter((c) => LETTERS.includes(c)).slice(0, CODE_LENGTH).join('');
-export const isCode = (x: string): boolean => x.length === CODE_LENGTH && cleanCode(x) === x;
-
-const isGear = (g: unknown): g is Gear => { const x = g as Gear | null; return !!x && typeof x === 'object' && oneOf(x.weapon, WEAPONS) && oneOf(x.spare, WEAPONS) && x.spare !== x.weapon && oneOf(x.element, ELEMENTS) && oneOf(x.outfit, OUTFITS); };
+export const isGear = (g: unknown): g is Gear => { const x = g as Gear | null; return !!x && typeof x === 'object' && oneOf(x.weapon, WEAPONS) && oneOf(x.spare, WEAPONS) && x.spare !== x.weapon && oneOf(x.element, ELEMENTS) && oneOf(x.outfit, OUTFITS); };
 /** Saklanan donanım eski bir biçimden kalmış olabilir. */
 export const readGear = (x: Partial<Gear> | undefined): Gear => { const g = { ...DEFAULT_GEAR, ...x }; if (g.spare === g.weapon) g.spare = WEAPONS.find((w) => w !== g.weapon)!; return isGear(g) ? g : { ...DEFAULT_GEAR }; };
-const CHECK: { [K in ClientMsg['k']]: (m: Record<string, unknown>) => ClientMsg | null } = {
+/** Duruşun ve atışın denetimi; `far` konumun tavanıdır, m. */
+export const readPose = (m: Record<string, unknown>, far = FAR): Pose | null => (num(m.t, LONG) && triple(m.p, far) && triple(m.v, FAST) && triple(m.r, 100) && whole(m.mode, MODES.length - 1) && whole(m.f, 15) && word(m.act, 20) && whole(m.an, 1e9) && (m.load === '' || m.load === 'attack' || oneOf(m.load, ELEMENTS)) && num(m.lt, 60)
+  ? { t: m.t, p: m.p, v: m.v, r: m.r, mode: m.mode, f: m.f, act: m.act, an: m.an, load: m.load as string, lt: m.lt } : null);
+export const readCast = (m: Record<string, unknown>, far = FAR): Cast | null => (whole(m.n, 1e9) && typeof m.id === 'string' && Object.hasOwn(ROWS, m.id) && whole(m.seed, 1e9) && triple(m.o, far) && triple(m.a, far) && triple(m.d, 1.01) && num(m.pw, 4) && m.pw > 0 && num(m.t, LONG)
+  && (m.lag === undefined || (num(m.lag, MAX_LAG) && m.lag >= 0)) && (m.free === undefined || typeof m.free === 'boolean')
+  ? { n: m.n, id: m.id, seed: m.seed, o: m.o, a: m.a, d: m.d, pw: m.pw, t: m.t, ...(m.lag !== undefined && { lag: m.lag }), ...(m.free && { free: true }) } : null);
+const CHECK: Checks<ClientMsg> = {
   join: (m) => (whole(m.v, 1e6) && typeof m.code === 'string' && (m.code === '' || isCode(m.code)) && typeof m.name === 'string' && m.name.length <= NAME_LENGTH * 4 && word(m.key, 40) && (m.terms === undefined || isTerms(m.terms)) ? { k: 'join', v: m.v, code: m.code, name: cleanName(m.name), key: m.key, ...(m.terms !== undefined && { terms: readTerms(m.terms) }) } : null),
   gear: (m) => (isGear(m.gear) && typeof m.ready === 'boolean' && whole(m.rev, LONG) ? { k: 'gear', gear: { weapon: m.gear.weapon, spare: m.gear.spare, element: m.gear.element, outfit: m.gear.outfit }, ready: m.ready, rev: m.rev } : null),
   terms: (m) => (isTerms(m.terms) ? { k: 'terms', terms: readTerms(m.terms) } : null),
   swap: (m) => (oneOf(m.weapon, WEAPONS) && num(m.t, LONG) ? { k: 'swap', weapon: m.weapon as Gear['weapon'], t: m.t } : null),
-  pose: (m) => (num(m.t, LONG) && triple(m.p, FAR) && triple(m.v, FAST) && triple(m.r, 100) && whole(m.mode, MODES.length - 1) && whole(m.f, 15) && word(m.act, 20) && whole(m.an, 1e9) && (m.load === '' || m.load === 'attack' || oneOf(m.load, ELEMENTS)) && num(m.lt, 60)
-    ? { k: 'pose', t: m.t, p: m.p, v: m.v, r: m.r, mode: m.mode, f: m.f, act: m.act, an: m.an, load: m.load as string, lt: m.lt } : null),
-  cast: (m) => (whole(m.n, 1e9) && typeof m.id === 'string' && Object.hasOwn(ROWS, m.id) && whole(m.seed, 1e9) && triple(m.o, FAR) && triple(m.a, FAR) && triple(m.d, 1.01) && num(m.pw, 4) && m.pw > 0 && num(m.t, LONG)
-    && (m.lag === undefined || (num(m.lag, MAX_LAG) && m.lag >= 0)) && (m.free === undefined || typeof m.free === 'boolean')
-    ? { k: 'cast', n: m.n, id: m.id, seed: m.seed, o: m.o, a: m.a, d: m.d, pw: m.pw, t: m.t, ...(m.lag !== undefined && { lag: m.lag }), ...(m.free && { free: true }) } : null),
+  pose: (m) => { const p = readPose(m); return p && { k: 'pose', ...p }; },
+  cast: (m) => { const c = readCast(m); return c && { k: 'cast', ...c }; },
   claim: (m) => (whole(m.n, 1e9) && num(m.share, 4) && m.share > 0 && num(m.t, LONG) ? { k: 'claim', n: m.n, share: m.share, t: m.t } : null),
   seen: (m) => (whole(m.n, 1e9) && num(m.late, 5) && m.late >= 0 ? { k: 'seen', n: m.n, late: m.late } : null),
   dodge: (m) => (num(m.t, LONG) && typeof m.roll === 'boolean' ? { k: 'dodge', t: m.t, roll: m.roll } : null),
@@ -99,27 +90,15 @@ const CHECK: { [K in ClientMsg['k']]: (m: Record<string, unknown>) => ClientMsg 
   bye: () => ({ k: 'bye' }),
 };
 
-export interface Stamp { line: number; seq: number; epoch: number }
-const stamped = (m: Partial<Stamp>): m is Stamp => whole(m.line, LONG) && whole(m.seq, LONG) && whole(m.epoch, LONG);
-
 /** Bilinmeyen alanlar atılır; bozuk ya da iri ileti null döner. */
-export const parseClient = (text: string): (ClientMsg & Partial<Stamp>) | null => {
-  if (text.length > MAX_BYTES) return null;
-  let raw: unknown; try { raw = JSON.parse(text); } catch { return null; }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const { k } = raw as { k?: unknown };
-  const msg = typeof k === 'string' && Object.hasOwn(CHECK, k) ? CHECK[k as ClientMsg['k']](raw as Record<string, unknown>) : null;
-  const stamp = raw as Partial<Stamp>;
-  if (msg && stamped(stamp)) return Object.assign(msg, { line: stamp.line, seq: stamp.seq, epoch: stamp.epoch });
-  return msg;
-};
+export const parseClient = (text: string): (ClientMsg & Partial<Stamp>) | null => read(text, MAX_BYTES, CHECK);
 
 const seat = (s: unknown): boolean => s === 0 || s === 1;
 const health = (x: unknown): boolean => num(x, HEALTH * MOST_LIFE) && x >= 0;
 const pair = (x: unknown, valid: (y: unknown) => boolean): boolean => Array.isArray(x) && x.length === 2 && x.every(valid);
 const validServer = (m: ServerMsg): boolean => {
   switch (m.k) {
-    case 'no': return oneOf(m.why, ['version', 'full', 'missing', 'busy', 'format', 'rate', 'closed']);
+    case 'no': return oneOf(m.why, REFUSALS);
     case 'room': return typeof m.code === 'string' && isCode(m.code) && seat(m.seat) && word(m.key, 40) && !!m.key && whole(m.seed, 1e9) && num(m.now, LONG);
     case 'peer': return typeof m.name === 'string' && cleanName(m.name) === m.name && isGear(m.gear) && typeof m.ready === 'boolean' && typeof m.present === 'boolean';
     case 'terms': return isTerms(m.terms) && seat(m.owner) && whole(m.rev, LONG) && typeof m.reset === 'boolean';

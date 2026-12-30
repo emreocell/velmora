@@ -99,6 +99,8 @@ export function references(file, text, site, media, need) {
     for (const [, path] of text.matchAll(/(?:\bfetch|import|loadAsync|loadModel|loadTexture|new Worker|new Audio)\(\s*["'\x60]([^$"'\x60\s]+)["'\x60]\s*[,)]/g)) {
       // KTX2Loader boş transcoderPath ile yalnız Vite'ın özetli URL'lerini kullanır.
       if (/^basis_transcoder\.(js|wasm)$/.test(path) && text.includes('/assets/basis_transcoder-')) continue;
+      // Buluşma servisi dosya değildir; `bulut/` karşılar.
+      if (path.startsWith('/hat/')) continue;
       url(path, /\.m?js$/.test(path) ? new URL(file, site) : site);
     }
   }
@@ -149,5 +151,7 @@ export async function audit(root, site, media) {
     }
     if (file === 'audio/konusma/dizin.json') for (const id of JSON.parse(text)) need('audio/konusma/' + id + '.mp3');
   }
-  return { sizes, errors: [...new Set(errors)], unused: [...all].filter(key => !used.has(key)) };
+  // Sürümlü kopyayı JS adıyla değil tabloyla ister; sabit adı kullanılıyorsa o da kullanılıyordur.
+  const plain = key => key.replace(/^site\/v\/[^/]+\//, 'site/');
+  return { sizes, errors: [...new Set(errors)], unused: [...all].filter(key => !used.has(key) && !used.has(plain(key))) };
 }

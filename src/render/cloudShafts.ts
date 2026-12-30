@@ -9,7 +9,7 @@ import { paintUniforms } from './uniforms';
 const ACROSS = 15, CELL = 118, REACH = (ACROSS * CELL) / 2;
 /** Huzmenin göründüğü en alçak ve en yüksek yer (m); en yatık güneş. */
 const FOOT = -20, HEAD = 330, LOWEST_SUN = 0.24;
-const COUNT: Record<Quality, number> = { low: 0, mid: 113, high: ACROSS ** 2 };
+const COUNT: Record<Quality, number> = { low: 0, mid: 113, high: ACROSS ** 2, ultra: ACROSS ** 2 };
 
 const VERTEX = /* glsl */`
 attribute vec2 aCell; uniform vec2 uCell; uniform vec3 uSunDir, uCloudShade; uniform float uTime;

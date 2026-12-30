@@ -55,13 +55,28 @@ export class Lifespan {
   clear(): void { this.start = Infinity; this.end = -Infinity; }
 }
 
+/** Yazılan örneklerin en çok iki aralığı: halka başa sarınca iki uç yüklenir, arası yüklenmez. */
+class Spans {
+  lo = 0; hi = -1; lo2 = 0; hi2 = -1;
+  add(from: number, to: number): void {
+    if (this.hi < 0) { this.lo = from; this.hi = to; return; }
+    const first = from <= this.hi + 1 && to >= this.lo - 1;
+    if (!first && this.hi2 < 0) { this.lo2 = from; this.hi2 = to; return; }
+    const second = from <= this.hi2 + 1 && to >= this.lo2 - 1;
+    // İkisine de değmiyorsa en az büyüyecek olana katılır.
+    if (first || (!second && Math.max(this.hi, to) - Math.min(this.lo, from) - (this.hi - this.lo) <= Math.max(this.hi2, to) - Math.min(this.lo2, from) - (this.hi2 - this.lo2))) { this.lo = Math.min(this.lo, from); this.hi = Math.max(this.hi, to); }
+    else { this.lo2 = Math.min(this.lo2, from); this.hi2 = Math.max(this.hi2, to); }
+    if (this.hi2 >= 0 && this.lo2 <= this.hi + 1 && this.hi2 >= this.lo - 1) { this.lo = Math.min(this.lo, this.lo2); this.hi = Math.max(this.hi, this.hi2); this.hi2 = -1; }
+  }
+  clear(): void { this.hi = this.hi2 = -1; }
+}
+
 export class Lanes {
   readonly span = new Lifespan();
   readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly lanes: THREE.InstancedBufferAttribute[];
   private cursor = 0;
-  private from = Infinity;
-  private to = -1;
+  private readonly written = new Spans();
 
   constructor(base: THREE.BufferGeometry, names: readonly string[], readonly capacity: number) {
     this.geometry.setIndex(base.index); for (const [name, a] of Object.entries(base.attributes)) this.geometry.setAttribute(name, a);
@@ -71,22 +86,26 @@ export class Lanes {
 
   /** Yeni örneğin sırası; yer dolunca en eskinin üstüne yazar. */
   next(): number {
-    const i = this.cursor; this.cursor = (i + 1) % this.capacity; this.from = Math.min(this.from, i); this.to = Math.max(this.to, i);
+    const i = this.cursor; this.cursor = (i + 1) % this.capacity; this.written.add(i, i);
     this.geometry.instanceCount = Math.max(this.geometry.instanceCount, i + 1); return i;
   }
   /** Var olan örneğe yeniden yazılacağını bildirir. */
-  touch(i: number): void { this.from = Math.min(this.from, i); this.to = Math.max(this.to, i); }
+  touch(i: number): void { this.written.add(i, i); }
   put(lane: number, i: number, a: number, b: number, c: number, d: number): void { const t = this.lanes[lane]!.array, o = i * WIDTH; t[o] = a; t[o + 1] = b; t[o + 2] = c; t[o + 3] = d; }
 
   /** Yazılanı ekran kartına yollar. Çizilmeden geçen adımın aralığı bekler, yenisiyle birleşir. */
   flush(): void {
-    if (this.to < 0) return;
-    const waiting = this.lanes[0]!.updateRanges[0]; let start = this.from * WIDTH, end = (this.to + 1) * WIDTH;
-    if (waiting) { start = Math.min(start, waiting.start); end = Math.max(end, waiting.start + waiting.count); }
-    for (const l of this.lanes) { l.clearUpdateRanges(); l.addUpdateRange(start, end - start); l.needsUpdate = true; }
-    this.from = Infinity; this.to = -1;
+    const written = this.written;
+    if (written.hi < 0) return;
+    for (const r of this.lanes[0]!.updateRanges) written.add(r.start / WIDTH, (r.start + r.count) / WIDTH - 1);
+    for (const l of this.lanes) {
+      l.clearUpdateRanges(); l.addUpdateRange(written.lo * WIDTH, (written.hi - written.lo + 1) * WIDTH);
+      if (written.hi2 >= 0) l.addUpdateRange(written.lo2 * WIDTH, (written.hi2 - written.lo2 + 1) * WIDTH);
+      l.needsUpdate = true;
+    }
+    written.clear();
   }
-  clear(): void { this.span.clear(); this.cursor = this.geometry.instanceCount = 0; this.from = Infinity; this.to = -1; }
+  clear(): void { this.span.clear(); this.cursor = this.geometry.instanceCount = 0; this.written.clear(); }
 }
 
 /** u boyunca `segments` parçalı şerit: x 0..1 uzunluk, y -1..1 en. */

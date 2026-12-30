@@ -10,7 +10,7 @@ import { createShared, refreshShared, type Shared } from './paint';
 import { createSky } from './sky';
 
 const SHADOW_REACH = 46;
-const SHADOW_PIXELS: Record<Quality, number> = { low: 1024, mid: 2048, high: 4096 };
+const SHADOW_PIXELS: Record<Quality, number> = { low: 1024, mid: 2048, high: 4096, ultra: 4096 };
 const SUN = new THREE.Vector3(-0.62, 0.255, -0.74).normalize();
 const SEAL = new THREE.Vector3(0.05, 0.255, -0.96);
 

@@ -17,7 +17,7 @@ const STANCES: Record<TracePose, Stance> = {
 };
 const HIP = 0.93, SHOULDER = 0.17;
 /** Toz tanesi ve parıltı sayısı; tanenin çapı, m. */
-const DUST = { high: 7600, mid: 4800, low: 2600 } as const, GLOW = 150, WARMTH = 46, GRAIN = 0.017, BLOOM = 0.34;
+const DUST = { high: 7600, mid: 4800, low: 2600, ultra: 7600 } as const, GLOW = 150, WARMTH = 46, GRAIN = 0.017, BLOOM = 0.34;
 
 /** Gövdenin yüzeyine yayılmış noktalar. */
 function figure(pose: TracePose, count: number, rnd: () => number): Float32Array {

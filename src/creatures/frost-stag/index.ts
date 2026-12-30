@@ -62,6 +62,7 @@ export class FrostStag extends Guardian {
   ];
   readonly weakPoints = KNOTS.map(() => new T.Vector3());
   /** Düğümlerin kalan canı. */ readonly knots = new Float32Array(KNOTS.length);
+  get parts(): Float32Array { return this.knots; }
   protected readonly poses = POSES;
   protected readonly beats = BEATS;
   protected readonly gait = { near: 7, far: 17, speed: 5, side: 0.8, turn: 1.9, leash: 29 };
@@ -93,7 +94,7 @@ export class FrostStag extends Guardian {
     const { ctx } = this, { scene, terrain } = ctx, skin = this.skin = this.view as SkinnedView, part = (name: string): T.BufferGeometry => skin.extras.get(name)!.clone();
     this.rings = [0, 1, 2].map((i) => new Instances<T.Material>(scene, part(`muhur${i}`), KNOTS.length * 2, 1, skin.sealPaint(GLOW)));
     this.spikes = new Spikes(scene, [0, 1, 2].map(shard), iceMaterial, terrain, 40, 1, (at, size) => this.pierce(at, size));
-    this.darts = new Darts(scene, terrain, shard(LANCE).rotateX(Math.PI / 2), iceMaterial(), 30, (d, at, dir) => this.player && this.deal(this.player, d.damage, d.element, this.aim.copy(at).sub(dir), 0.25), (at) => this.burst.sparks(at, 4, 4));
+    this.darts = new Darts(scene, terrain, shard(LANCE).rotateX(Math.PI / 2), iceMaterial(), 30, (d, at, dir) => this.prey && this.deal(this.prey, d.damage, d.element, this.aim.copy(at).sub(dir), 0.25), (at) => this.burst.sparks(at, 4, 4));
     this.floes = new Floes(scene, terrain, LAKE);
     this.beam = new Beam(scene, skin.uniforms.clock);
     this.herd = new Herd(scene, skin.silhouette(), this.floor, (at) => this.trample(at), (at) => this.burst.dust(at, 0.8, 1, 1.5, 1.6, 0.9));
@@ -131,11 +132,14 @@ export class FrostStag extends Guardian {
     if (i < 0) return;
     this.knots[i] = Math.max(0, this.knots[i]! - d.amount);
     if (this.knots[i]) return;
+    this.broke(i);
+    this.collapse();
+  }
+  protected broke(i: number): void {
     const at = this.weakPoints[i]!;
     this.ctx.audio.play('stag.knot', { at });
     this.burst.sparks(at, 26, 10);
     this.burst.rubble.burst(at, 9, 0.5, 0.4, 5, 5);
-    this.collapse();
   }
 
   /** Yerden fırlayan buz, üstünde duranı yaralar. */
@@ -149,7 +153,7 @@ export class FrostStag extends Guardian {
   protected simulate(dt: number): void {
     this.mood.update(dt);
     this.spikes.update(dt);
-    this.darts.update(dt, this.alive ? this.player : undefined);
+    this.darts.update(dt, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
     this.herd.update(dt);
     this.floes.update(dt);
     if (this.clip === 'calm') { this.mood.dark = this.mood.gale = this.floes.target = 0; this.spikes.hush(); }
@@ -225,7 +229,7 @@ export class FrostStag extends Guardian {
     this.crown(this.tip);
     if (!live) { if (since < 0) this.beam.show(this.tip, this.aim.copy(this.tip).setY(this.tip.y + 7), 0.7 * this.windup, 0.6 + this.windup); else this.beam.hide(); return; }
     this.beam.show(this.tip, this.ray, 1, 0.75);
-    const p = this.player;
+    const p = this.prey;
     if (p && !this.touched && this.ray.distanceTo(this.aim.copy(p.position).setY(p.position.y + 0.6)) < SWEEP.reach + 0.6) { this.touched = true; this.deal(p, m.damage, m.element, this.position, 0.35); }
     if (up || since < 0 || !pulse(this.time, 0.075, dt)) return;
     this.burst.dust(this.ray, 0.5, 2, 1.8, 3, 2);
@@ -239,7 +243,8 @@ export class FrostStag extends Guardian {
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1) - 0.5, side = u * 11;
       this.aim.set(this.tip.x + Math.cos(this.yaw) * side, this.tip.y + 2.4 - 7 * u * u, this.tip.z - Math.sin(this.yaw) * side);
-      this.darts.throw(SHARD, this.aim, this.ray.copy(this.target).sub(this.aim), -since * 0.15 + 0.11 * i);
+      const foe = this.foe(i);
+      this.darts.throw(SHARD, this.aim, this.ray.copy(foe && foe === this.mate ? foe.position : this.target).sub(this.aim), -since * 0.15 + 0.11 * i, foe);
     }
   }
   private crown(out: T.Vector3): T.Vector3 { return this.onBone(out, 'bas', 0, 12.2, -1.6); }

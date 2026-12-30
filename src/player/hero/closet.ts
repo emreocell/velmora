@@ -7,7 +7,7 @@ import type { Outfit } from '../outfits';
 import { heroFlash, regalGlow } from './material';
 import { flowNight, loadNight } from './night';
 import { edgeMaterial, heroMaterial, sheetDepth, type Skin } from './paint';
-import { Sheet, type Weather } from './sheet';
+import { Sheet, type SheetKind, type Weather } from './sheet';
 
 /** İç yüzü gece göğü olan kumaşlar. */
 const NIGHT_LINED: ReadonlySet<Outfit> = new Set(['pelerinli']);
@@ -55,8 +55,12 @@ class Garment {
   dispose(): void { for (const p of this.parts) p.removeFromParent(); for (const o of this.owned) o.dispose(); }
 }
 
+/** Uzaktan da savrulduğu görülen kumaşlar. */
+const SWEEPING = new Set<SheetKind>(['pelerin', 'kuyruk']);
+
 export class Closet {
-  /** 1: soğuk renkli kumaşlar bordodur. */ readonly dye = { value: 0 };
+  /** Beden uzakta: küçük kumaşlar hesaplanmaz, iskelete dikilir ve ayrıca gölge düşürmez. */ far = false;
+  /** Soğuk renkli kumaşların boyası: 0 kendi rengi, 1 bordo, 2 hardal, 3 mor. */ readonly dye = { value: 0 };
   private readonly made = new Map<Outfit, Garment>(); private readonly coming = new Map<Outfit, Promise<void>>();
   private worn: Outfit | null = null; private wanted: Outfit | null = null; private age = Infinity; private gone = false; private lined = true;
   /** `rest`: iskeleti bağlanma duruşuna alıp verilen işi yapar. `cloak`: sırta düşen kumaş değişti. */
@@ -85,6 +89,6 @@ export class Closet {
     this.age += dt; if (this.age >= RISE && this.worn !== this.wanted && this.age < Infinity) this.swap();
     const flash = heroFlash.value = this.age > RISE + FADE ? 0 : smooth(0, RISE, this.age) * (1 - smooth(RISE, RISE + FADE, this.age)), g = regalGlow.value, glow = casting ? GLOW.cast : Math.max(riding ? GLOW.ride : 0, flash * GLOW.dress);
     g.x = lerp(g.x, glow, ease(glow > g.x ? GLOW.up : GLOW.down, dt)); g.y = (g.y + dt * GLOW.flow) % (Math.PI * 2); flowNight(dt, w.air.length());
-    if (this.worn) for (const s of this.made.get(this.worn)!.sheets) s.update(dt, w);
+    if (this.worn) for (const s of this.made.get(this.worn)!.sheets) { const sewn = this.far && !SWEEPING.has(s.kind); s.mesh.castShadow = !sewn; if (sewn) s.sew(); else s.update(dt, w); }
   }
 }

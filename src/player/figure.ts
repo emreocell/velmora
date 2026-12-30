@@ -31,6 +31,7 @@ export interface HeroBody {
   /** Asanın kuyruk ucu, dünya. */ tail(out: THREE.Vector3): THREE.Vector3;
   /** 0 dolu, 1 görünmez. */ fade?(k: number): void;
   setQuality?(q: Quality): void;
+  /** Uzaktan bakılıyor: küçük kumaşlar savrulmaz. */ far?(on: boolean): void;
   dispose(): void;
 }
 /** Eyerdeki oturuş; at yazar, gövde uyar. Noktalar dünya uzayında, [sol, sağ]. */
@@ -59,7 +60,7 @@ export interface BodyView {
   /** Uçuşun hâli, 0..1: tuşsuz süzülüş, tükenmiş asaya asılı kalma, konuşa hazırlık, soluğu azalan çöküklük. */ sail?: number; weary?: number; flare?: number; sag?: number;
   /** Asanın ışığı, 0..1. */ glow?: number;
   winded?: boolean;
-  /** Kıyafet bordoya boyalı. */ dyed?: boolean;
+  /** Kıyafetin boyası: 1 bordo, 2 hardal, 3 mor. */ dyed?: boolean | number;
 }
 
 /** Göğse göre pelerin kesimi: önden açık, arkada uzun kısa pelerin. */

@@ -28,7 +28,8 @@ const BODY: readonly (readonly [string, string, number, number, string])[] = [
 const LAYER: Partial<Record<SheetKind, number>> = { pelerin: 0.036, icetek: -0.012 };
 /** Atın sırtı, kahramanın uzayında: eyerden kuyruğa uzanan kapsül. Serilen kumaş dikiliş yerinden `free` kat uzağa gidebilir. */
 const CROUP = { from: new Vector3(0, 0.47, 0), to: new Vector3(0, 0.49, 1), radius: 0.385, free: 1.8, on: new Set<SheetKind>(['pelerin', 'etek']) };
-const STEP = 1 / 90, MOST_STEPS = 4, ROUNDS = 4, SETTLE = 70, MAX_ACCEL = 26, MAX_AIR = 17;
+/** Fizik adımı, sn. `QUICK`ten kısa karelerde (yüksek tazeleme, ağır çekim) ince adım: kumaş seyrek kımıldamasın. */
+const STEP = 1 / 60, FINE = 1 / 90, QUICK = 1 / 72, MOST_STEPS = 4, /** Kare süresi adımın altında oynayınca bir karede 0, sonrakinde 2 adım atılmasın. */ SLACK = 0.25, ROUNDS = 4, SETTLE = 70, MAX_ACCEL = 26, MAX_AIR = 17;
 /** Bağların sıkışmaya direnci: komşu, çapraz, atlamalı. */
 const GIVE = { near: 0.6, cross: 0.25, skip: 0.45 };
 const WAVE = { length: 7.5, rate: 0.9, base: 3.2, full: 14 };
@@ -43,7 +44,7 @@ export class Sheet {
   private readonly rest: Float32Array; private readonly prev: Float32Array; private readonly goal: Float32Array; private readonly nrm: Float32Array; private readonly joints: Uint8Array; private readonly weights: Float32Array;
   private readonly pull: Float32Array; private readonly links: { a: Uint16Array; b: Uint16Array; len: Float32Array; give: Float32Array };
   private readonly bodies: { a: Object3D; b: Object3D; from: Vector3; to: Vector3; r0: number; r1: number; own: Float32Array }[];
-  private readonly used: number[]; private readonly mats: Matrix4[]; private readonly texels: Float32Array; private fresh = true; private carry = 0;
+  private readonly used: number[]; private readonly mats: Matrix4[]; private readonly texels: Float32Array; private fresh = true; private carry = 0; private h = STEP;
 
   constructor(readonly mesh: Mesh, readonly root: Object3D, private readonly skeleton: Skeleton) {
     const size = mesh.userData as { tur: SheetKind; rows: number; cols: number; sabit: number; yon: number }, net = (mesh.children[0] as Mesh).geometry as BufferGeometry;
@@ -84,13 +85,22 @@ export class Sheet {
 
   /** Dünya matrisleri güncelken. */
   update(dt: number, w: Weather): void {
-    this.skin(); this.place();
+    this.skin(); this.place(); this.pace(dt);
     if (this.fresh) { this.pos.set(this.goal); this.prev.set(this.goal); this.fresh = false; for (let s = 0; s < SETTLE; s++) this.step(w, 1); }
-    this.carry = Math.min(this.carry + dt, STEP * MOST_STEPS); const steps = Math.floor(this.carry / STEP + 1e-6); this.carry -= steps * STEP;
+    this.carry = Math.min(this.carry + dt, this.h * MOST_STEPS); const steps = Math.floor(this.carry / this.h + SLACK); this.carry -= steps * this.h;
     for (let s = 0; s < steps; s++) this.step(w, (s + 1) / steps);
-    if (dt === 0) for (let i = 0; i < this.pinned * 3; i++) this.pos[i] = this.goal[i]!;
+    if (steps === 0) for (let i = 0; i < this.pinned * 3; i++) this.pos[i] = this.goal[i]!;
     this.flush();
   }
+  /** Kare süresine göre adımı seçer; adım değişirse düğümlerin hızı korunur. */
+  private pace(dt: number): void {
+    const h = dt > 0 && dt < QUICK ? FINE : STEP, { pos, prev } = this;
+    if (dt === 0 || h === this.h) return;
+    for (let k = 0; k < pos.length; k++) prev[k] = pos[k]! - (pos[k]! - prev[k]!) * (h / this.h);
+    this.h = h;
+  }
+  /** Savrulmadan iskelete uyar: uzaktaki bedenin küçük kumaşları. */
+  sew(): void { this.skin(); this.pos.set(this.goal); this.prev.set(this.goal); this.flush(); }
   /** Düğümleri ekran kartına yollar. */
   flush(): void { const { texels, pos } = this; for (let i = 0, k = 0; k < pos.length; i += 4, k += 3) { texels[i] = pos[k]!; texels[i + 1] = pos[k + 1]!; texels[i + 2] = pos[k + 2]!; } this.uniforms.uNodes.value.needsUpdate = true; }
   /** Düğümlerin iskelete dikili yeri. */
@@ -107,17 +117,17 @@ export class Sheet {
   private place(): void { for (const c of this.bodies) { c.from.setFromMatrixPosition(c.a.matrixWorld).applyMatrix4(inverse); c.to.setFromMatrixPosition(c.b.matrixWorld).applyMatrix4(inverse); } }
 
   private step(w: Weather, share: number): void {
-    const { pos, prev, goal, nrm, weave, pull, pinned, count, cols } = this, hold = Math.exp(-weave.damping * STEP), dt2 = STEP * STEP;
+    const { pos, prev, goal, nrm, weave, pull, pinned, count, cols } = this, h = this.h, hold = Math.exp(-weave.damping * h), dt2 = h * h;
     air.copy(w.air).clampLength(0, MAX_AIR); push.copy(w.accel).clampLength(0, MAX_ACCEL).negate().addScaledVector(w.down, weave.weight); this.normals();
     const speed = air.length(), wind = smooth(1.5, WAVE.full, speed), wave = weave.wave * (0.25 + 5 * wind), run = w.time * (WAVE.base + WAVE.rate * speed);
     for (let i = 0, k = 0; i < count; i++, k += 3) {
       if (i < pinned) { for (let a = k; a < k + 3; a++) { prev[a] = pos[a]!; pos[a] = lerp(pos[a]!, goal[a]!, share); } continue; }
       const row = Math.floor(i / cols) / (this.rows - 1), nx = nrm[k]!, ny = nrm[k + 1]!, nz = nrm[k + 2]!, stiff = pull[i]!, calm = 1 / (1 + stiff * dt2);
-      const vx = (pos[k]! - prev[k]!) / STEP, vy = (pos[k + 1]! - prev[k + 1]!) / STEP, vz = (pos[k + 2]! - prev[k + 2]!) / STEP, rx = air.x - vx, ry = air.y - vy, rz = air.z - vz;
+      const vx = (pos[k]! - prev[k]!) / h, vy = (pos[k + 1]! - prev[k + 1]!) / h, vz = (pos[k + 2]! - prev[k + 2]!) / h, rx = air.x - vx, ry = air.y - vy, rz = air.z - vz;
       const into = rx * nx + ry * ny + rz * nz, f = into * (weave.across - weave.along) + wave * row * Math.sin(row * WAVE.length - run + (i % cols) * 0.55) * (0.6 + 0.4 * Math.sin((i % cols) * 0.9 + run * 0.31));
       for (let a = 0; a < 3; a++) {
         const v = a === 0 ? vx : a === 1 ? vy : vz, r = a === 0 ? rx : a === 1 ? ry : rz, n = a === 0 ? nx : a === 1 ? ny : nz, g = push.getComponent(a), at = pos[k + a]!;
-        const next = (at + v * STEP * hold + (g + r * weave.along + n * f + goal[k + a]! * stiff) * dt2) * calm; prev[k + a] = at; pos[k + a] = next;
+        const next = (at + v * h * hold + (g + r * weave.along + n * f + goal[k + a]! * stiff) * dt2) * calm; prev[k + a] = at; pos[k + a] = next;
       }
     }
     for (let r = 0; r < ROUNDS; r++) this.tighten();

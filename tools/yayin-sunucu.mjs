@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
+import { createSecureServer } from 'node:http2';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { once } from 'node:events';
+import { brotliCompressSync, constants } from 'node:zlib';
 import { files } from './yayin-denetim.mjs';
 
 const types = {
@@ -10,6 +12,8 @@ const types = {
   '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.json': 'application/json',
   '.glb': 'model/gltf-binary', '.txt': 'text/plain', '.xml': 'application/xml',
 };
+/** Pages'in yolda sıkıştırdıkları. Bu düzey canlıdaki boya en yakın olanı. */
+const TEXT = /\.(?:html|js|css|json|svg|wasm|txt|xml)$/, BROTLI = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
 function rules(root) {
   const list = [];
   for (const line of readFileSync(join(root, '_headers'), 'utf8').split(/\r?\n/)) {
@@ -22,18 +26,22 @@ function rules(root) {
   return list;
 }
 
-/** Yalnız ürettiğimiz _headers biçimi. İkinci kapı R2'nin Range ve CORS yanıtını verir. */
-export async function listen(root, allowedOrigin) {
+/** Yalnız ürettiğimiz _headers biçimi. İkinci kapı R2'nin Range ve CORS yanıtını verir.
+ *  `tls` verilirse HTTP/2 ve 103 (Early Hints); `seen(yol, durum)` her yanıtta çağrılır; `line` kısıtlı hattır (yayin-olc.mjs). */
+export async function listen(root, allowedOrigin, { tls, seen, line } = {}) {
   const media = !!allowedOrigin, headers = media ? [] : rules(root), paths = new Set(files(root));
   paths.delete('_headers');
-  const server = createServer((req, res) => {
+  const packed = new Map();
+  const answer = (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { res.writeHead(400).end(); return; }
+    if (seen) res.once('finish', () => seen(path, res.statusCode));
     for (const rule of headers) {
       if (rule.path.endsWith('*') ? path.startsWith(rule.path.slice(0, -1)) : path === rule.path)
         for (const [name, value] of Object.entries(rule.headers)) res.setHeader(name, value);
     }
+    if (tls && res.hasHeader('Link')) res.writeEarlyHints({ link: res.getHeader('Link').split(', ') });
     if (media) {
       if (req.headers.origin === allowedOrigin) res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD');
@@ -58,6 +66,13 @@ export async function listen(root, allowedOrigin) {
     res.setHeader('ETag', etag);
     res.setHeader('Content-Type', types[extname(key)] ?? 'application/octet-stream');
     if (req.headers['if-none-match'] === etag) { res.writeHead(304).end(); return; }
+    if (!media && TEXT.test(key) && /\bbr\b/.test(req.headers['accept-encoding'] ?? '')) {
+      if (!packed.has(key)) packed.set(key, brotliCompressSync(readFileSync(full), BROTLI));
+      const body = packed.get(key);
+      res.setHeader('Content-Encoding', 'br'); res.setHeader('Vary', 'Accept-Encoding'); res.setHeader('Content-Length', body.length);
+      if (req.method === 'HEAD') res.end(); else if (line) line.send(res, body, req.headers.priority); else res.end(body);
+      return;
+    }
     let start = 0, end = size - 1;
     if (media && req.headers.range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
@@ -69,9 +84,12 @@ export async function listen(root, allowedOrigin) {
     }
     res.setHeader('Content-Length', end - start + 1);
     if (req.method === 'HEAD' || !size) res.end();
+    else if (line) line.send(res, readFileSync(full).subarray(start, end + 1), req.headers.priority);
     else createReadStream(full, { start, end }).pipe(res);
-  });
+  };
+  const handle = line ? (req, res) => setTimeout(answer, line.latency, req, res) : answer;
+  const server = tls ? createSecureServer({ ...tls, allowHTTP1: true }, handle) : createServer(handle);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return { url: 'http://127.0.0.1:' + server.address().port, close: () => server.close() };
+  return { url: (tls ? 'https' : 'http') + '://127.0.0.1:' + server.address().port, port: server.address().port, close: () => server.close() };
 }

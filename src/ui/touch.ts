@@ -6,6 +6,10 @@ import { TEXT } from './metin';
 
 const REACH = 48, SIZE = 156, HOME_X = 86, HOME_Y = 98, KNOB = 17, SIGN = 44;
 
+/** Sol üstteki işaretler. */
+export type Corner = 'map' | 'gear' | 'pause' | 'steed';
+const CORNERS: readonly Corner[] = ['map', 'gear', 'pause', 'steed'];
+
 export class Touch implements Panel {
   private readonly el: HTMLElement; private readonly stick: Sheet;
   private view!: View; private x = 0; private y = 0; private homeX = HOME_X; private homeY = 0; private homeRest = 0;
@@ -13,12 +17,13 @@ export class Touch implements Panel {
   private readonly held = new Map<number, TouchButton>();
 
   /** `prompted`: alt satır şu an basılabilir mi. */
-  constructor(private readonly shell: Shell, private readonly hit: (x: number, y: number) => TouchButton | null, private readonly prompted: () => boolean) {
+  constructor(private readonly shell: Shell, private readonly hit: (x: number, y: number) => TouchButton | null, private readonly prompted: () => boolean, corners = CORNERS) {
     const { root, text } = shell;
     this.el = h('div', 'touch-layer', '', root);
     this.stick = new Sheet(this.el, 'stick'); this.stick.fit(SIZE, SIZE);
     const signs = h('div', 'signs', '', this.el);
-    for (const [sign, name, act] of [[SIGNS.map, TEXT.map, () => shell.go('map')], [SIGNS.bag, TEXT.gear, () => shell.go('gear')], [SIGNS.pause, TEXT.paused, () => shell.go('pause')], [PATH_SIGNS.steed, TEXT.steed, () => shell.model.steed?.call()]] as const) {
+    for (const [id, sign, name, act] of [['map', SIGNS.map, TEXT.map, () => shell.go('map')], ['gear', SIGNS.bag, TEXT.gear, () => shell.go('gear')], ['pause', SIGNS.pause, TEXT.paused, () => shell.go('pause')], ['steed', PATH_SIGNS.steed, TEXT.steed, () => shell.model.steed?.call()]] as const) {
+      if (!corners.includes(id)) continue;
       const b = h('button', '', '', signs), sheet = new Sheet(b, ''); b.setAttribute('aria-label', text(name));
       sheet.fit(SIGN, SIGN); pen.glyph(glyph(sign), SIGN / 2, SIGN / 2, 24, 2.4); pen.ink(sheet.clear());
       b.onpointerdown = (e) => e.stopPropagation(); b.onclick = act;

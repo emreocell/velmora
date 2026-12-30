@@ -430,7 +430,7 @@ const lab:Lab = {
       scene.fog=region==='windteeth'?new T.FogExp2('#d0c1ce',.018):new T.FogExp2('#f6d5bc',.013);
       renderer.shadowMap.enabled=sun.castShadow=ctx.quality!=='low';
       renderer.shadowMap.type=T.PCFShadowMap;
-      sun.shadow.mapSize.setScalar(ctx.quality==='high'?2048:1024);
+      sun.shadow.mapSize.setScalar(ctx.quality==='high' || ctx.quality === 'ultra'?2048:1024);
       Object.assign(sun.shadow.camera,{left:-27,right:27,bottom:-27,top:27,far:90});
       sun.shadow.normalBias=.023;
       sun.shadow.bias=-.00034;

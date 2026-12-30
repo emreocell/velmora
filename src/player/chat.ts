@@ -1,4 +1,5 @@
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { cutaway } from '../render/cutaway';
 import type { CameraWorld, Outlook } from './camera';
 import { ease, lerp, smooth } from './maths';
 import { BODY, CAMERA } from './tuning';
@@ -61,6 +62,7 @@ export class ChatShot {
     shot.copy(camera.quaternion);
     camera.quaternion.slerpQuaternions(own, shot, k);
     camera.fov = lerp(camera.fov, fov, k);
+    cutaway.eye.value.copy(camera.position);
     camera.updateProjectionMatrix();
   }
 

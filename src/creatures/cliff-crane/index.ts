@@ -78,7 +78,7 @@ export class CliffCrane extends Guardian {
 
   protected setup(): void {
     const { ctx } = this;
-    this.darts = new Darts(ctx.scene, ctx.terrain, featherShape(), featherPaint(), 90, (d, at, dir) => this.player && this.deal(this.player, d.damage, d.element, this.aim.copy(at).sub(dir), 0.3), (at) => this.burst.dust(at, 0.2, 2, 0.8, 1.5));
+    this.darts = new Darts(ctx.scene, ctx.terrain, featherShape(), featherPaint(), 90, (d, at, dir) => this.prey && this.deal(this.prey, d.damage, d.element, this.aim.copy(at).sub(dir), 0.3), (at) => this.burst.dust(at, 0.2, 2, 0.8, 1.5));
     this.funnels = new Funnels(ctx.scene, 5);
     this.mood = new Mood(ctx.atmosphere);
     const limb = (s: string, team: number) => ({ hip: `but${s}`, knee: `diz${s}`, foot: `ayak${s}`, team });
@@ -93,6 +93,8 @@ export class CliffCrane extends Guardian {
     this.darts.clear();
     this.legs!.reset();
   }
+  get turns(): number { return +this.aloft | (+this.reversed << 1); }
+  set turns(bits: number) { this.aloft = !!(bits & 1); this.reverse(!!(bits & 2)); }
   private reverse(on: boolean): void {
     if (on === this.reversed) return;
     const { wind } = this.ctx.atmosphere;
@@ -122,7 +124,7 @@ export class CliffCrane extends Guardian {
   protected simulate(dt: number): void {
     this.bell = Math.max(0, this.bell - dt);
     this.mood.update(dt);
-    this.darts.update(dt, this.alive ? this.player : undefined);
+    this.darts.update(dt, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
     if (this.alive && this.phase && this.player && !this.zones.live.length && this.clip === 'idle') this.twister(this.position, 0);
     if (this.clip === 'calm') {
       this.reverse(false);
@@ -226,7 +228,7 @@ export class CliffCrane extends Guardian {
     this.push(0, 0, dt, 1.4);
   }
   private throwFan(side: number): void {
-    const { burst, player } = this, n = FAN.count[this.phase]!;
+    const { burst } = this, player = this.foe(+(side < 0)), n = FAN.count[this.phase]!;
     this.onBone(this.tip, side > 0 ? 'bilek_p' : 'bilek_n', 7.4 * side, 11, -0.4);
     this.aim.copy(player?.position ?? this.target).addScaledVector(this.toward, 0.25);
     this.aim.y += 1;

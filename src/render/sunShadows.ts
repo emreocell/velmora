@@ -1,10 +1,10 @@
 /** Güneşin üç kademeli gölgesi. Uzak kademeler seyrek yenilenir. */
-import { type Color, DepthFormat, DepthTexture, DirectionalLight, LessEqualCompare, LinearFilter, Matrix4, type OrthographicCamera, PerspectiveCamera, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
+import { type Color, DepthFormat, DepthTexture, DirectionalLight, LessEqualCompare, LinearFilter, Matrix4, type OrthographicCamera, PerspectiveCamera, RedFormat, RGBAFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
 import type { Quality } from '../contracts';
 import { CASCADES, paintUniforms } from './uniforms';
 
-const FAR: Record<Quality, readonly [number, number, number]> = { low: [16, 50, 130], mid: [18, 60, 180], high: [20, 70, 240] };
-const SIZE: Record<Quality, readonly [number, number, number]> = { low: [1024, 512, 512], mid: [1536, 1024, 1024], high: [2048, 2048, 1024] };
+const FAR: Record<Quality, readonly [number, number, number]> = { low: [16, 50, 130], mid: [18, 60, 180], high: [20, 70, 240], ultra: [24, 95, 460] };
+const SIZE: Record<Quality, readonly [number, number, number]> = { low: [1024, 512, 512], mid: [1536, 1024, 1024], high: [2048, 2048, 1024], ultra: [4096, 4096, 4096] };
 /** Kaç karede bir çizilir. */
 const EVERY = [1, 2, 4] as const;
 /** Orta ve uzak kademelerin işi ayrı karelerde. Kesmede üçü de hemen yenilenir. */
@@ -14,8 +14,9 @@ const REACH = 260;
 const UP = new Vector3(0, 1, 0), ORIGIN = new Vector3();
 const forward = new Vector3(), center = new Vector3(), right = new Vector3(), up = new Vector3(), basis = new Matrix4();
 
-const shadowTarget = (size: number): WebGLRenderTarget => {
-  const t = new WebGLRenderTarget(size, size), d = new DepthTexture(size, size, UnsignedIntType);
+const shadowTarget = (size: number, q: Quality): WebGLRenderTarget => {
+  // Yalnız derinliği okuyoruz. Ultra’da renk ekinin üç kanalını ayırma.
+  const t = new WebGLRenderTarget(size, size, { format: q === 'ultra' ? RedFormat : RGBAFormat }), d = new DepthTexture(size, size, UnsignedIntType);
   d.format = DepthFormat; d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter;
   t.depthTexture = d;
   return t;
@@ -41,7 +42,7 @@ export class SunShadows {
     this.lights.forEach((l, i) => {
       l.shadow.map?.depthTexture?.dispose(); l.shadow.map?.dispose();
       l.shadow.mapSize.setScalar(SIZE[q][i]!);
-      l.shadow.map = shadowTarget(SIZE[q][i]!);
+      l.shadow.map = shadowTarget(SIZE[q][i]!, q);
       paintUniforms.uCsm.value[i] = l.shadow.map.depthTexture!;
       paintUniforms.uCsmMatrix.value[i] = l.shadow.matrix;
     });

@@ -1,5 +1,7 @@
 import * as T from 'three';
 import type { Combatant, Damage, Element, GameContext, Quality, System } from '../../contracts';
+import { heroIn } from '../../core/combat';
+import type { Bond, Cue, Lead, Rift } from './bond';
 import { ALOFT, Brain, type Move, type Sight } from './brain';
 import { Burst, type Matter } from './burst';
 import { ERUPTION, Eruption } from './eruption';
@@ -34,6 +36,10 @@ const MEND = { wait: 4, rate: 0.05 };
 const FLINCH = { every: 0.16, fade: 7, strong: 30 };
 /** Yerden doğuş: tozun ve taşın aralığı sn, genişliği m, taşın kesildiği hız. */
 const HEAVE = { dust: 0.07, rubble: 0.1, wide: 4.6, stones: 0.25 };
+/** Sürülen beden ev sahibindekine bu hızla yaklaşır, 1/sn; bundan uzaksa atlar, m. */
+const PULL = { rate: 7, turn: 10, leap: 7 };
+/** Bedenin saati bu kadar geriden gelirse düzelir, sn. */
+const CLOCK_SLIP = 0.12;
 const STEER = 5, TRACE = 6, CHEST = 1.1, RUSH = 8;
 /** Oyuncuya işleyen hasarın ortak payı: dövüşün uzunluğuyla birlikte ayarlanır. */
 const MIGHT = 0.64;
@@ -43,6 +49,8 @@ const BRINK = { drop: 14, back: 9 };
 export const THIRDS: readonly number[] = [0.66, 0.33];
 /** Bundan yükseğe zıplayan alçak süpürmeden kurtulur, m. */
 export const HOP = 1.1;
+
+const NONE = new Float32Array(0);
 
 export abstract class Guardian implements Combatant, System {
   readonly team = 'enemy';
@@ -76,6 +84,7 @@ export abstract class Guardian implements Combatant, System {
   time = 0;
   speed = 1;
   /** Oyuncuya işleyen hasarın katı; yeniden doğan koruyucu daha sert vurur. */ might = 1;
+  /** Duruşun direnci: kalabalığa karşı kolay devrilmez. */ grip = 1;
   energy = 0;
   yaw = 0;
   quality: Quality = 'high';
@@ -86,8 +95,14 @@ export abstract class Guardian implements Combatant, System {
   protected burst!: Burst;
   protected zones!: Zones;
   protected move?: Move;
-  protected player?: Combatant;
+  /** Nişan alınan. */ protected player?: Combatant;
+  /** Vuruşların değebildiği: bu ekranın kahramanı. Tek kişide nişan alınandır. */ protected get prey(): Combatant | undefined { return this.bond ? heroIn(this.nearby) : this.player; }
+  /** Kalabalık hamlenin ikinci hedefi; tek kişide yoktur. */ protected mate?: Combatant;
+  bond: Bond | null = null;
+  /** Vuranın yeri; uzaktan gelen vuruş azalır. */ striker: T.Vector3 | null = null;
+  /** Bu karede başlayan hamle; bağ okuyunca siler. */ started = false;
   protected readonly velocity = new T.Vector3();
+  /** Gidişi, m/s. */ get going(): T.Vector3 { return this.velocity; }
   protected readonly toward = new T.Vector3();
   protected readonly hooks: (() => void)[] = [];
   /** Bu hamle oyuncuya değdi mi: bir hamle bir kez yakar. */ protected touched = false;
@@ -150,7 +165,10 @@ export abstract class Guardian implements Combatant, System {
   protected ground(x = this.position.x, z = this.position.z): number { return Math.max(this.ctx.terrain.heightAt(x, z), this.home.y - BRINK.drop); }
   /** Vuruşa göre `t` anı bu karede mi geçildi. */
   protected at(t: number): boolean { const lead = this.move?.lead ?? 0; return this.before < lead + t && this.elapsed >= lead + t; }
-  protected gap(): number { const p = this.player; return p ? Math.hypot(p.position.x - this.position.x, p.position.z - this.position.z) : 0; }
+  /** Kırılabilen parçaların kalan canı. */ get parts(): Float32Array { return NONE; }
+  /** Hamlenin yönü, yerde mi havada mı: başka ekrandaki beden aynısını yapsın diye bit bit. */ get turns(): number { return 0; } set turns(_bits: number) {}
+  protected gap(p = this.player): number { return p ? Math.hypot(p.position.x - this.position.x, p.position.z - this.position.z) : 0; }
+  /** Kalabalık hamlenin `i`. vuruşu kime: tek sayılar ikinci hedefe gider. */ protected foe(i: number): Combatant | undefined { return i % 2 && this.mate ? this.mate : this.player; }
   protected ahead(out: T.Vector3, distance: number, turn = 0): T.Vector3 { const a = this.yaw + turn; return out.set(this.position.x - Math.sin(a) * distance, this.position.y, this.position.z - Math.cos(a) * distance); }
 
   async init(ctx: GameContext): Promise<void> {
@@ -191,7 +209,8 @@ export abstract class Guardian implements Combatant, System {
     this.hitAt = this.flinched = -Infinity;
     this.position.copy(this.home);
     this.velocity.set(0, 0, 0);
-    this.player = this.move = undefined;
+    this.player = this.mate = this.move = undefined;
+    this.started = false;
     this.clip = 'idle';
     this.group.rotation.set(0, this.yaw, 0);
     this.brain.reset(this.ctx.rng.fork(this.model));
@@ -208,6 +227,7 @@ export abstract class Guardian implements Combatant, System {
   play(name: string): void {
     this.elapsed = this.before = 0;
     this.touched = false;
+    this.started = true;
     this.move = this.moves.find((m) => m.name === name);
     this.clip = name;
     if (!this.move) return;
@@ -217,7 +237,7 @@ export abstract class Guardian implements Combatant, System {
   }
   hit(d: Damage): void {
     if (!this.alive || d.amount <= 0 || d.source !== 'player' || this.clip === 'phase') return;
-    const open = this.opened, { hide, soft, tough } = this.grit, share = this.pressure.share(this.player && this.gap());
+    const open = this.opened, { hide, soft, tough } = this.grit, share = this.pressure.share(this.striker ? Math.hypot(this.striker.x - this.position.x, this.striker.z - this.position.z) : this.player && this.gap());
     this.hitAt = this.time;
     this.flinch(d, open);
     if (!open) this.strain((d.amount * share * this.pressure.strain()) / tough);
@@ -225,7 +245,7 @@ export abstract class Guardian implements Combatant, System {
     if (this.poise >= 1 && !open) this.collapse();
   }
   /** Duruşu yıpratır. */
-  strain(k: number): void { if (this.alive && !this.opened && this.clip !== 'phase') this.poise = Math.min(1, this.poise + k); }
+  strain(k: number): void { if (this.alive && !this.opened && this.clip !== 'phase') this.poise = Math.min(1, this.poise + k / this.grip); }
   /** Duruş kırılır: çöker, zayıf nokta açılır. */
   collapse(): void {
     if (!this.alive || this.clip === 'phase' || this.clip === 'stagger') return;
@@ -275,6 +295,20 @@ export abstract class Guardian implements Combatant, System {
     this.ctx.cameraFx.punch(-9, 1.4);
     this.onPhase(this.phase);
   }
+  /** Ev sahibinde başlayan hamle bu bedende de başlar. */
+  follow(c: Cue): void {
+    if (c.clip === 'stagger') { this.poise = 0; this.clip = 'idle'; this.collapse(); }
+    else if (c.clip === 'phase') this.rouse(c.phase);
+    else if (c.clip === 'calm') { this.hp = 0; this.subside(); }
+    else this.play(c.clip);
+    this.turns = c.turns;
+    if (c.clock > this.time || this.time - c.clock > CLOCK_SLIP) this.time = c.clock;
+  }
+  protected rouse(phase: number): void { this.phase = phase - 1; this.advance(); }
+  /** Ev sahibinden gelen parça canları; biten parça burada da kırılır. */
+  mend(parts: readonly number[]): void { for (let i = 0; i < this.parts.length; i++) { const was = this.parts[i]!, now = parts[i] ?? was; this.parts[i] = now; if (was > 0 && now <= 0) this.broke(i); } }
+  /** Parçanın kırılışı: ses, kıvılcım. */ protected broke(_i: number): void {}
+  /** Vuruşun yalnız görünen yüzü. */ wince(d: Damage): void { if (this.alive && this.clip !== 'phase') this.flinch(d, this.opened); }
   private flinch(d: Damage, open: boolean): void {
     if (this.time - this.flinched < FLINCH.every) return;
     this.flinched = this.time;
@@ -298,17 +332,17 @@ export abstract class Guardian implements Combatant, System {
   }
   /** Yelpaze: `reach` metreye, yüzden `half` radyana kadar; `high` metreden yukarıdaki kurtulur. */
   protected sweepHit(m: Move, reach: number, half: number, high = Infinity, turn = 0): boolean {
-    const p = this.player;
+    const p = this.prey;
     if (!p || this.touched) return false;
     const { x, y, z } = p.position, off = wrap(Math.atan2(this.position.x - x, this.position.z - z) - this.yaw - turn);
-    if (this.gap() > reach + p.radius || Math.abs(off) > half || y - this.ground(x, z) > high || y > this.position.y + this.height) return false;
+    if (this.gap(p) > reach + p.radius || Math.abs(off) > half || y - this.ground(x, z) > high || y > this.position.y + this.height) return false;
     this.touched = true;
     this.deal(p, m.damage, m.element, this.position);
     return true;
   }
   /** Küre: vuruşun indiği yer. */
   protected blastHit(center: T.Vector3, radius: number, amount: number, element: Element | null, high = Infinity, reach = radius): boolean {
-    const p = this.player;
+    const p = this.prey;
     if (!p || p.position.y - center.y > high) return false;
     if (Math.hypot(p.position.x - center.x, p.position.z - center.z) > radius + p.radius || Math.abs(p.position.y - center.y) > reach + p.height) return false;
     this.deal(p, amount, element, center);
@@ -323,10 +357,10 @@ export abstract class Guardian implements Combatant, System {
     this.time += step;
     this.before = this.elapsed;
     this.elapsed += step;
-    if (this.alive) this.think(step);
+    if (this.alive) { if (this.bond?.lead) this.replay(step); else this.think(step); }
     this.simulate(step);
     this.press(step);
-    this.zones.update(step, this.alive ? this.player : undefined);
+    this.zones.update(step, this.alive ? this.player : undefined, this.alive ? this.prey : undefined);
     this.carry(step);
     this.burst.update(step);
     this.flush = damp(this.flush, 0, FLINCH.fade, dt);
@@ -334,18 +368,23 @@ export abstract class Guardian implements Combatant, System {
   }
   /** Oyuncuyu ve gidişini izler; ani ışınlanma hız sayılmaz. */
   private watch(dt: number): void {
-    const next = this.nearby[0], fresh = !this.player;
+    const { bond } = this, next = bond && this.nearby.length ? bond.aim() : this.nearby[0], fresh = this.player !== next;
     this.player = next;
+    this.mate = bond?.mate();
     if (!next || dt <= 0) return;
     if (!fresh) { this.trace.subVectors(next.position, this.seen).divideScalar(dt); if (this.trace.lengthSq() < 900) this.toward.lerp(this.trace, 1 - Math.exp(-TRACE * dt)); } else this.toward.set(0, 0, 0);
     this.seen.copy(next.position);
   }
   /** Yer yarılır: ileri aşamada durmadan, havada asılı kalana her aşamada. */
   private press(dt: number): void {
-    const { player: p, clip } = this, n = this.alive ? this.pressure.step(dt, p ? this.gap() : null, this.flying, this.gait.near, this.tempo, clip === 'stagger' || clip === 'phase') : 0;
-    if (n && p) this.eruption.open(p.position, this.toward, n, this.flying, this.brain.between(0, 6));
+    const { player: p, clip, bond } = this;
+    if (bond?.lead) { this.eruption.update(dt); return; }
+    bond?.crowd.forEach((c, i) => { if (c && c !== p) this.pressure.linger(i, dt, this.gap(c), this.high(c), this.gait.near); else if (c) this.pressure.attend(i); });
+    const n = this.alive ? this.pressure.step(dt, p ? this.gap() : null, this.flying, this.gait.near, this.tempo, clip === 'stagger' || clip === 'phase') : 0;
+    if (n && p) { const r = { at: p.position, drift: this.toward, n, tall: this.flying, turn: this.brain.between(0, 6) }; this.quake(r); bond?.rift(r); }
     this.eruption.update(dt);
   }
+  /** Yer, hedefin çevresinde yarılır. */ quake(r: Rift): void { this.eruption.open(r.at, r.drift, r.n, r.tall, r.turn); }
   private get tempo(): Tempo { return TEMPO[clamp(this.phase + this.fury, 0, TEMPO.length - 1)]!; }
   private think(dt: number): void {
     const { move: m, clip } = this;
@@ -359,28 +398,36 @@ export abstract class Guardian implements Combatant, System {
       if (this.player && this.elapsed >= this.rest) { const next = this.brain.choose(this.moves, this.sight()); if (next) this.play(next.name); }
     }
   }
+  /** Sürülen beden: hedef ve an ev sahibinden gelir, hamlenin kendisi burada oynar. */
+  private replay(dt: number): void {
+    const { move: m } = this;
+    this.target.copy(this.bond!.lead!.target);
+    if (!m) return;
+    this.act(m, this.since, dt);
+    if (this.at(0)) this.deliver(m);
+  }
+  private deliver(m: Move): void { this.impact(m); this.ctx.audio.play(`${this.kind}.${m.name}`, { at: this.target }); }
   private perform(m: Move, dt: number): void {
     const p = this.player, k = this.elapsed / m.lead;
     if (p && k < (m.lock ?? 0.72)) this.target.copy(p.position).addScaledVector(this.toward, m.foresee ?? 0);
     this.act(m, this.since, dt);
     if (this.move !== m) return;
-    if (this.at(0)) {
-      this.impact(m);
-      this.ctx.audio.play(`${this.kind}.${m.name}`, { at: this.target });
-    }
+    if (this.at(0)) this.deliver(m);
     const link = m.chain && this.at(m.recovery * CHAIN) && p && this.brain.chance(this.tempo.chain);
     if (link) this.play(m.chain!); else if (this.elapsed >= m.lead + m.recovery) this.relax(1);
   }
   private relax(k: number): void {
     this.play('idle');
-    this.rest = this.tempo.pace * this.brain.between(...PACE_SPREAD) * k;
+    this.rest = this.tempo.pace * this.brain.between(...PACE_SPREAD) * k * (this.bond?.haste ?? 1);
+    this.bond?.turn();
     this.circling = this.brain.side();
   }
   private sight(): Sight {
     const p = this.player!.position;
     return { gap: this.gap(), up: p.y - this.ground(p.x, p.z), off: Math.abs(wrap(this.bearing() - this.yaw)), phase: this.phase, ...this.pressure.mood };
   }
-  protected get flying(): boolean { const p = this.player?.position; return !!p && p.y - this.ground(p.x, p.z) > ALOFT; }
+  protected get flying(): boolean { return this.high(this.player); }
+  private high(c: Combatant | undefined): boolean { const p = c?.position; return !!p && p.y - this.ground(p.x, p.z) > ALOFT; }
   protected bearing(at = this.player?.position ?? this.target): number { return Math.atan2(this.position.x - at.x, this.position.z - at.z); }
 
   /** Oyuncuya döner; `rate` 1 olağan hız. */
@@ -393,6 +440,7 @@ export abstract class Guardian implements Combatant, System {
   protected push(vx: number, vz: number, dt: number, rate = 3): void { this.velocity.x = damp(this.velocity.x, vx, rate, dt); this.velocity.z = damp(this.velocity.z, vz, rate, dt); }
   /** Hamle yokken: mesafeyi korur, dolanır; hamlede yavaşlar. */
   private carry(dt: number): void {
+    if (this.bond?.lead) { this.trail(this.bond.lead, dt); return; }
     const { player: p, gait, move } = this, idle = this.alive && this.clip === 'idle';
     if (idle && p) {
       const yaw = this.bearing(), d = this.gap(), into = d > gait.far ? 1 : d < gait.near ? -0.8 : 0, side = this.circling * gait.side * (into ? 0.5 : 1);
@@ -408,6 +456,16 @@ export abstract class Guardian implements Combatant, System {
     if (out > 1) { this.position.x = this.home.x + dx / out; this.position.z = this.home.z + dz / out; }
     if (dx || dz) this.shy(dt, dx, dz);
     this.place(dt);
+  }
+  /** Sürülen beden ev sahibindekinin izinden gider; hamle kendi götürürken yalnız fark kapanır. */
+  private trail(lead: Lead, dt: number): void {
+    const { position: at, velocity: v } = this;
+    if (!this.move) v.set(lead.velocity.x, 0, lead.velocity.z);
+    at.x += v.x * dt; at.z += v.z * dt;
+    this.place(dt);
+    const k = at.distanceTo(lead.position) > PULL.leap ? 1 : 1 - Math.exp(-PULL.rate * dt);
+    at.lerp(lead.position, k);
+    this.yaw = wrap(this.yaw + wrap(lead.yaw - this.yaw) * (1 - Math.exp(-PULL.turn * dt)));
   }
   /** Uçurumun üstüne taşan gövde yuvasına doğru çekilir. */
   private shy(dt: number, dx: number, dz: number): void {

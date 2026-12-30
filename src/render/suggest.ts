@@ -6,7 +6,8 @@ import { Pass } from './fullscreen';
 export interface Suggestion { quality: Quality; /** Önerilen kare tavanı; `Painter.pace.cap`. */ fps: 30 | 60; /** Ölçüm kartına göre yavaşlık katı. */ slowness: number }
 
 /** Boyanan milyon piksel başına dünyanın en ağır bakışı (ms), ölçüm kartında (`diyar&olcum=1`). */
-const WORLD_MS: Record<Quality, number> = { high: 2.2, mid: 1.8, low: 1.1 };
+const WORLD_MS = { high: 2.2, mid: 1.8, low: 1.1, ultra: null } satisfies Record<Quality, number | null>;
+type Automatic = Exclude<Quality, 'ultra'>;
 /** Kahraman, köy, halk ve büyü payı; kare süresinin karta kalan kısmı. */
 const REST_OF_GAME = 1.8, SHARE = 0.85;
 /** Uyarlanan çözünürlük bu kadar açığı göze batmadan kapatır. */
@@ -14,10 +15,10 @@ const STRETCH = 1.3;
 /** Telefon ısınınca soğuk ölçümün bu katı yavaşlar. */
 const HEAT = 1.7;
 /** Sıra tercih sırasıdır: önce 60 kare, olmazsa 30. */
-const ORDER: readonly Quality[] = ['high', 'mid', 'low'];
+const ORDER: readonly Automatic[] = ['high', 'mid', 'low'];
 
 export function pickQuality(slowness: number, megapixels: number, phone: boolean): Suggestion {
-  const speed = slowness * (phone ? HEAT : 1), fits = (q: Quality, fps: number): boolean => WORLD_MS[q] * megapixels * REST_OF_GAME * speed <= (1000 / fps) * SHARE * STRETCH;
+  const speed = slowness * (phone ? HEAT : 1), fits = (q: Automatic, fps: number): boolean => WORLD_MS[q] * megapixels * REST_OF_GAME * speed <= (1000 / fps) * SHARE * STRETCH;
   // Telefonda yüksek, pili ve ısıyı boşa harcar.
   const quality = ORDER.find((q) => !(phone && q === 'high') && fits(q, 60)) ?? 'low';
   return { quality, fps: fits(quality, 60) ? 60 : 30, slowness };

@@ -15,9 +15,9 @@ const BODY = { x: 128, y: 80, z: 128 }, LIGHT = { x: 64, y: 40, z: 64 }, GRAIN =
 const RANGE = 0.3;
 /** Güneş bu kadar (radyan) dönünce ışık yeniden pişer; her karede bu kadar dilim. */
 const SUN_STEP = 0.012, SUN_JUMP = 0.12, SLICES_PER_FRAME = 32;
-const STEPS: Record<Quality, number> = { low: 18, mid: 28, high: 42 }, LIMIT: Record<Quality, number> = { low: 3, mid: 6, high: MAX_CLOUDS };
+const STEPS: Record<Quality, number> = { low: 18, mid: 28, high: 42, ultra: 84 }, LIMIT: Record<Quality, number> = { low: 3, mid: 6, high: MAX_CLOUDS, ultra: MAX_CLOUDS };
 /** Adım boyu katsayısı: az adım aynı derinliğe varsın. */
-const COARSE: Record<Quality, number> = { low: 1.7, mid: 1.3, high: 1 };
+const COARSE: Record<Quality, number> = { low: 1.7, mid: 1.3, high: 1, ultra: 1 };
 
 const WORLEY = /* glsl */`
 vec3 hash33(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }

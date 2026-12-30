@@ -24,7 +24,7 @@ function lighting({ scene, renderer, quality }: GameContext, square: boolean) {
   if (!square || quality === 'low') return;
   renderer.shadowMap.enabled = sun.castShadow = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const resolution = quality === 'high' ? 2048 : 1024;
+  const resolution = quality === 'high' || quality === 'ultra' ? 2048 : 1024;
   sun.shadow.mapSize.set(resolution, resolution);
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 18, bottom: -18, far: 80 });
   sun.shadow.normalBias = .013;

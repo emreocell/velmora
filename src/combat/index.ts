@@ -1,6 +1,7 @@
 /** Savaş sistemi: girdiyi büyüye çevirir, manayı ve beklemeyi tutar, element buluşunca tepkimeyi doğurur. */
 import * as THREE from 'three';
 import type { Combatant, Damage, Element, GameContext, SpellCast, SpellDef, SpellInstance, System, Weapon } from '../contracts';
+import { heroIn } from '../core/combat';
 import { Act, warmActs } from './act';
 import { aimAt, heightOver, pointAt, preyBelow } from './aim';
 import { ATTACK_ACTS, BOW_SHOT, CHARGED_ACTS, CHARGING, MOUNTED_ACTS, PLUNGE_ACTS, PLUNGE_FALLS, STAFF_SHOT, SWORD_CHAIN, castBrand, tinge, type Four } from './attacks';
@@ -85,6 +86,7 @@ export class CombatSystem implements System, CombatSystemState {
 
   constructor(private readonly host: CombatHost) {}
 
+  private get hero(): Combatant | undefined { return heroIn(this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', found)); }
   get loading(): Hold | null { return this.charging; }
   /** El dolu: yeni vuruş bekler. */ get busy(): boolean { return this.now < this.busyUntil; }
   get hold(): number { return this.charging?.load.share ?? 0; }
@@ -99,7 +101,7 @@ export class CombatSystem implements System, CombatSystemState {
     const ctx = this.ctx = softened(world); if (!this.host.deferWarm) { warmActs(ctx, REHEARSED); warmStorm(ctx); }
     this.stops.push(
       ctx.events.on('combat:hit', ({ target, damage: d }) => {
-        if (target.team === 'player') this.jolt(d); if (d.source !== 'player' || !d.weapon) return; if (!d.element) { this.mana = Math.min(MANA.max, this.mana + MANA.perHit); return; }
+        if (target.team === 'player' && heroIn([target])) this.jolt(d); if (d.source !== 'player' || !d.weapon) return; if (!d.element) { this.mana = Math.min(MANA.max, this.mana + MANA.perHit); return; }
         const power = this.reactions.power(target.id, this.now), id = this.reactions.touch(target.id, d.element, this.now); if (id) this.meet(id, target.position, d.dir, false, power);
       }),
       ctx.events.on('combat:death', ({ target }) => this.reactions.forget(target.id)),
@@ -116,7 +118,7 @@ export class CombatSystem implements System, CombatSystemState {
   /** Büyüler gerçek süreyle akar: vuruş durmasında dünya donar, boya sürer. */
   early(realDt: number): void {
     this.now += realDt; this.mana = Math.min(MANA.max, this.mana + MANA.perSecond * realDt);
-    const hero = this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', found)[0]; if (!hero) this.rest(); else if (this.drop) this.follow(realDt, hero); else this.listen(hero);
+    const hero = this.hero; if (!hero) this.rest(); else if (this.drop) this.follow(realDt, hero); else this.listen(hero);
     for (let i = 0; i < this.live.length; i++) this.live[i]!.update(realDt);
     for (let i = this.live.length; i--;) if (this.live[i]!.done) this.live.splice(i, 1);
     for (const r of this.due.splice(0)) this.live.push(castReaction(this.ctx, r.id, r.point, r.dir, ++this.casts, r.power));
@@ -135,7 +137,10 @@ export class CombatSystem implements System, CombatSystemState {
   rest(): void { this.wish = this.asked = null; this.unload(); this.drop?.end(); this.drop = null; }
 
   /** Sınama ve öykü için: tuşsuz büyü. Mana ya da bekleme yetmezse false. */
-  use(id: string): boolean { const def = BOOK.get(id), hero = this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', found)[0]; return !!def && !!hero && this.spend(def, hero); }
+  use(id: string): boolean { const def = BOOK.get(id), hero = this.hero; return !!def && !!hero && this.spend(def, hero); }
+
+  /** Dışarıdan doğan tepkime: iki kahramanın elementi buluştu. */
+  react(id: ReactionId, point: THREE.Vector3, dir: THREE.Vector3, power: number): void { this.due.push({ id, point, dir, power }); }
 
   // --- girdi ---
 
@@ -213,7 +218,7 @@ export class CombatSystem implements System, CombatSystemState {
   // --- dalış ---
 
   /** Dalış tuşu: silahla dalar; el doluysa ya da bekleme sürüyorsa false. */
-  plunge(): boolean { const hero = this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', found)[0]; return !!hero && !this.drop && this.now >= this.busyUntil && this.dive(hero); }
+  plunge(): boolean { const hero = this.hero; return !!hero && !this.drop && this.now >= this.busyUntil && this.dive(hero); }
 
   /** Havada basış dalar; nişan basılıysa, beden dalamıyorsa ya da bekleme sürüyorsa false. */
   private dive(hero: Combatant): boolean {

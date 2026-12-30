@@ -1,8 +1,12 @@
 import { Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Vector4 } from 'three';
 import type { AudioBus, Combatant, Damage, GameContext, GameEvents, Solid } from '../contracts';
+import type { Bond } from '../creatures/koruyucu/bond';
 import type { Guardian } from '../creatures/koruyucu/encounter';
 import { termsOf, type Terms } from './again';
 import type { Foe } from './foe';
+
+/** Birlikte dövüşün bağı: bu ekranın vuruşu burada işlemez, odaya gider. */
+export interface Tie extends Bond { struck(d: Damage): void }
 
 /** Koruyucunun oyundaki ölçüleri: gövde katısı ve vuruşun ulaştığı yarıçap, m. */
 interface Build { who: string; trunk: number; reach: number; /** Yerdeki gölgenin yarı eni ve boyu, m. */ shade: readonly [number, number] }
@@ -65,6 +69,7 @@ export class GuardianFoe implements Foe {
   /** Anı dövüşü: hikâyenin bayraklarını yaymaz. */ private memory = false;
   private terms: Terms = termsOf(0);
   private mild = 1;
+  private tie: Tie | null = null;
   /** Mühür tamamlanana dek görünmez. */ private veiled = false;
   /** Gövde bütünüyle yeryüzünde. */ private risen = true;
   /** Doğuşun saniyesi; dövüşe hazırsa sonsuz. */ private arriving = Infinity;
@@ -155,8 +160,22 @@ export class GuardianFoe implements Foe {
   private get emerged(): number { return this.risen ? 1 : Math.min(1, this.arriving / (this.arrival.time * EMERGED)); }
   private get arrival(): Arrival { return ARRIVAL[this.model.kind]!; }
 
+  /** Birlikte dövüşe girer; `null` hikâyeye döner. */
+  join(tie: Tie | null): this { this.tie = this.model.bond = tie; return this; }
+  /** Birlikte dövüşün gücü: kişiyle büyür. */
+  rally(terms: Terms): void { this.terms = terms; this.ease(1); }
   hit(d: Damage): void {
+    const { tie, model } = this;
+    if (!tie) { this.suffer(d); return; }
     if (this.loading || !this.alive || this.arriving < Infinity) return;
+    if (tie.lead) model.wince(d);
+    if (model.clip !== 'phase') { this.cry(); this.ctx.events.emit('combat:hit', { target: this, damage: d }); }
+    tie.struck(d);
+  }
+  /** Vuruş işler; `from` vuranın yeri, yoksa bakılan kahraman. */
+  suffer(d: Damage, from: Vector3 | null = null): void {
+    if (this.loading || !this.alive || this.arriving < Infinity) return;
+    this.model.striker = from;
     const heft = this.terms.heft * this.mild;
     this.model.hit(heft === 1 ? d : { ...d, amount: d.amount / heft });
   }
@@ -254,10 +273,11 @@ export class GuardianFoe implements Foe {
   }
   /** Hikâyeye haber; anı dövüşünde susar. */
   protected herald(flag: string): void { if (!this.memory) this.ctx.events.emit('story:flag', { flag }); }
+  private cry(): void { if (this.clock - this.flinched > FLINCH_EVERY) { this.flinched = this.clock; this.ctx.audio.play(`${this.build.who}_hurt`, { at: this.position, gain: 0.8 }); } }
   private tell(kind: string, e: object): void {
     const mine = kind === 'combat:hit' || kind === 'combat:death', { who } = this.build;
     if (kind === 'story:flag') { this.herald((e as { flag: string }).flag); return; }
-    if (kind === 'combat:hit' && this.clock - this.flinched > FLINCH_EVERY) { this.flinched = this.clock; this.ctx.audio.play(`${who}_hurt`, { at: this.position, gain: 0.8 }); }
+    if (kind === 'combat:hit') { this.cry(); if (this.tie) return; }
     if (kind === 'combat:death') this.ctx.audio.play(this.model.kind === 'last-guardian-storm' ? `${who}_wake` : `${who}_calm`, { at: this.position });
     this.ctx.events.emit(kind as 'combat:hit', (mine ? { ...e, target: this } : e) as GameEvents['combat:hit']);
   }

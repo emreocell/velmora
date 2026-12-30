@@ -81,7 +81,7 @@ export const TROUBLE: Record<Trouble, Localized> = {
   rate: t('Bağlantı kesildi. Yeniden gir.', 'The connection was cut. Join again.'),
   closed: t('Oda kapandı.', 'The room was closed.'),
   lost: t('Bağlantı koptu ve odaya dönülemedi.', 'Connection lost, could not return to the room.'),
-  'peer-connect-failed': t('Doğrudan bağlantı kurulamadı. Oda kodunu ve ağını kontrol et.', 'Could not connect directly. Check the room code and your network.'),
+  'peer-connect-failed': t('Bağlantı kurulamadı. Oda kodunu kontrol edip yeniden dene.', 'Could not connect. Check the room code and try again.'),
   silent: t('Sunucuya ulaşılamadı.', 'Could not reach the server.'),
 };
 export const tookRound = (name: string): Localized => ({ tr: `Raundu ${name} aldı`, en: `${name} took the round` });

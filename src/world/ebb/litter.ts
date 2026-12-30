@@ -22,7 +22,7 @@ const DRAUGHT = 0.3, RIGHTED = 0.9, SWAY = 0.05;
 interface Afloat { mesh: InstancedMesh; index: number; from: (typeof LEFT)[number]; low: number; local: Matrix4; solid: Solid }
 /** İskele parçasının altındaki ayaklar, parçanın kendi ölçüsünde. */
 const LEGS = [[-1.02, -2.9], [1.02, -2.9], [-1.02, 0], [1.02, 0], [-1.02, 2.9], [1.02, 2.9]] as const, LEG = 0.2, LEG_TOP = 0.75, LEG_ROOT = 0.5;
-const STONES = 74, STONE_SOLID = 0.7, GRASS = { low: 260, mid: 900, high: 1700 } as const, BOTTLES = 46, SHARDS = 90, STARS = 26;
+const STONES = 74, STONE_SOLID = 0.7, GRASS = { low: 260, mid: 900, high: 1700, ultra: 1700 } as const, BOTTLES = 46, SHARDS = 90, STARS = 26;
 /** Serpilenlerin alanı; balinanın yatağı boş kalır. */
 const AREA = { x0: 652, x1: 862, z0: 214, z1: 456 }, CLEAR = 21;
 const RAD = Math.PI / 180;

@@ -19,6 +19,9 @@ export interface Body extends Combatant {
   /** Dev bedenin ayakları ve dizleri: dünyadaki yerini ve kalınlığının yarısını (`w`) yazar, sayısını verir. */ joints?(out: Vector4[]): number;
 }
 
+/** Bu ekranın kahramanı: yanında, yerini başkasının yazdığı yoldaşlar da olabilir. */
+export const heroIn = (found: readonly Combatant[]): Combatant | undefined => { for (const c of found) if (!(c as Body).steered) return c; return undefined; };
+
 /** Sözleşmedeki `Damage`ın eki: Büyük Mühürden gelen vuruş kendi dolumunu beslemez. */
 export interface Blow extends Damage { readonly grand?: boolean }
 

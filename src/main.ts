@@ -4,13 +4,15 @@ import { keepBeat } from './app/beat';
 import type { Quality } from './contracts';
 import { browserStorage, createSave } from './core/save';
 import { suggestQuality } from './render';
+import { useVersions } from './surum';
 import type { Settings } from './ui';
 
-const PIXEL_RATIO: Record<Quality, number> = { low: 1.25, mid: 1.5, high: 1.75 };
+const PIXEL_RATIO: Record<Quality, number> = { low: 1.25, mid: 1.5, high: 1.75, ultra: 1.75 };
 /** Telefon serin kalsın, kare süresi dalgalanmasın. */
 const PHONE_FPS = 30;
 
 async function start(host: HTMLElement): Promise<void> {
+  useVersions();
   const chosen = new URLSearchParams(location.search).get('q') as Quality | null, save = createSave(browserStorage()), phone = matchMedia('(pointer: coarse)').matches;
 
   // Kenar yumuşatma resmin kendi işidir; ekran tuvali yalnız sonucu taşır.
@@ -31,8 +33,8 @@ async function start(host: HTMLElement): Promise<void> {
   // Seçilmemişse kart ölçülür; sonraki yük dalgalanmasını `pace` çözünürlükle karşılar.
   if (!quality) { quality = (await suggestQuality(renderer, phone)).quality; resize(); }
 
-  // Düello kendi küçük arenasını kurar; hikâyenin dünyası hiç inmez.
-  const Kind = new URLSearchParams(location.search).has('duello') ? (await import('./duel/app')).DuelApp : App;
+  // Düello kendi küçük arenasını kurar, hikâyenin dünyası hiç inmez; birlikte dövüş o dünyada, hikâyesiz oynanır.
+  const asked = new URLSearchParams(location.search), Kind = asked.has('duello') ? (await import('./duel/app')).DuelApp : asked.has('birlikte') ? (await import('./birlikte/app')).CoopApp : App;
   let app!: Awaited<ReturnType<typeof Kind.open>>, ready = false;
   const frame = (seconds: number): void => {
     if (!ready) { app.ui.update(seconds); return; }

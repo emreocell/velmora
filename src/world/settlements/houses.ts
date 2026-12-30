@@ -10,13 +10,13 @@ import { unroll } from './sight';
 import type { Placed } from './types';
 
 /** Bundan yakındaki yapı ayrıntılıdır; bırakma payı geçişin gidip gelmesini önler. */
-const NEAR: Record<Quality, number> = { low: 11, mid: 20, high: 32 }, LEAVE = 3;
+const NEAR: Record<Quality, number> = { low: 11, mid: 20, high: 32, ultra: 120 }, LEAVE = 3;
 /** İki model bu sürede birbirine karışır, saniye. */
 const BLEND = 0.45;
 /** Ayrıntılı ağ bu kadar erken istenir, m; köşeleri böyle öbek öbek açılır ki kare takılmasın. */
 const HEAD_START = 40, BITE = 6000;
 /** Dokunun kenarı; altındaki kalitelerde küçültülür. */
-const TEXTURE: Record<Quality, number> = { low: 1024, mid: 1024, high: 2048 };
+const TEXTURE: Record<Quality, number> = { low: 1024, mid: 1024, high: 2048, ultra: 4096 };
 /** Yapılar önce çizilir: arkalarında kalan zemin ve bitki boyanmaz. */
 const FIRST = -2;
 const LOOK = { brush: 0.35, rim: 0.3 } as const;
@@ -28,7 +28,7 @@ const WHITE = new Color(1, 1, 1), UNTOUCHED = new Color(0, 0, 0);
 
 type Motion = 'still' | 'sail' | 'sign' | 'bell';
 interface Layer { mesh: InstancedMesh; pivot: Vector3; motion: Motion; look: InstancedBufferAttribute; bloom: InstancedBufferAttribute; shutter: InstancedBufferAttribute }
-interface Model { homes: Home[]; near: Layer[]; far: Layer[]; shade: Layer[]; paint: Material; materials: Material[]; texture: Texture | null; /** Ayrıntılı ağın inişi. */ detail: Promise<void> | null }
+interface Model { homes: Home[]; near: Layer[]; far: Layer[]; shade: Layer[]; paint: MeshLambertMaterial; dark: MeshBasicMaterial; full: Texture; /** Ayrıntılı ağın inişi. */ detail: Promise<void> | null }
 interface Home { placed: Placed; site: number; bounds: Sphere; roof: Color; bloom: Color; shutter: Color; phase: number; /** 0 sade, 1 ayrıntılı. */ detail: number }
 /** Yerin o karedeki hâli. */
 export interface SiteState { shown: boolean; /** Yapılar kendi gölgesini düşürür; yoksa siluet verir. */ casts: boolean }
@@ -93,8 +93,9 @@ async function unpacked(node: Mesh, pivot: Vector3, panes: readonly (readonly [n
 const breath = (): Promise<void> => new Promise((next) => { setTimeout(next); });
 const meshesOf = (root: Object3D): Mesh[] => { const out: Mesh[] = []; root.updateMatrixWorld(true); root.traverse((o) => { if (o instanceof Mesh) out.push(o); }); return out; };
 
+const bitmap = (map: Texture): ImageBitmap => map.image as ImageBitmap;
 async function shrink(map: Texture, size: number): Promise<Texture> {
-  const image = map.image as ImageBitmap; if (image.width <= size) return map;
+  const image = bitmap(map); if (image.width <= size) return map;
   const small = map.clone(); small.source = new TextureSource(await createImageBitmap(image, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); small.needsUpdate = true;
   return small;
 }
@@ -143,14 +144,40 @@ export class Houses {
   private async fetch(part: string): Promise<void> {
     const { renderer, quality, loadModel } = this.ctx, nodes = meshesOf(await loadModel(partUrl(part)));
     const source = nodes[0]!.material as MeshStandardMaterial, full = source.map!, map = await shrink(full, TEXTURE[quality]);
-    source.map = map; renderer.initTexture(map);
+    renderer.initTexture(map);
     const paint = housePaint(source, hasLampMask(nodes[0]!.geometry as BufferGeometry), this.night, this.sway), dark = new MeshBasicMaterial({ map, alphaTest: source.alphaTest, side: source.side, colorWrite: false, depthWrite: false });
-    const model: Model = { homes: this.homes.get(part) ?? [], near: [], far: [], shade: [], paint, materials: [paint, dark], texture: map === full ? null : map, detail: null };
+    paint.map = map;
+    const model: Model = { homes: this.homes.get(part) ?? [], near: [], far: [], shade: [], paint, dark, full, detail: null };
     for (const node of nodes) {
       const plain = await this.layer(part, node, model, paint, false);
       model.far.push(plain); model.shade.push(this.instanced(part, new BufferGeometry().copy(plain.mesh.geometry as BufferGeometry), dark, model, plain, true));
     }
+    if (this.gone) { this.dropModel(model); return; }
     this.models.set(part, model);
+    if (quality !== this.ctx.quality) await this.resize(model, this.ctx.quality);
+  }
+
+  async setQuality(q: Quality): Promise<void> {
+    for (const model of this.models.values()) {
+      if (this.gone || this.ctx.quality !== q) return;
+      await new Promise(requestAnimationFrame);
+      if (this.gone || this.ctx.quality !== q) return;
+      await this.resize(model, q);
+    }
+  }
+
+  private async resize(model: Model, q: Quality): Promise<void> {
+    const { full, paint, dark } = model, old = paint.map!;
+    if (bitmap(old).width === Math.min(bitmap(full).width, TEXTURE[q])) return;
+    const map = await shrink(full, TEXTURE[q]);
+    if (this.gone || this.ctx.quality !== q || paint.map !== old) {
+      if (map !== full) { map.dispose(); bitmap(map).close(); }
+      return;
+    }
+    this.ctx.renderer.initTexture(map);
+    paint.map = dark.map = map;
+    old.dispose();
+    if (old !== full) bitmap(old).close();
   }
 
   private refine(part: string, model: Model): Promise<void> {
@@ -208,12 +235,17 @@ export class Houses {
     }
   }
 
+  private dropModel(m: Model): void {
+    [...m.near, ...m.far, ...m.shade].forEach(drop);
+    m.paint.dispose(); m.dark.dispose();
+    const map = m.paint.map!;
+    map.dispose();
+    if (map !== m.full) bitmap(map).close();
+  }
+
   dispose(): void {
     this.gone = true;
-    for (const m of this.models.values()) {
-      [...m.near, ...m.far, ...m.shade].forEach(drop);
-      for (const material of m.materials) material.dispose(); m.texture?.dispose();
-    }
+    for (const m of this.models.values()) this.dropModel(m);
   }
 }
 

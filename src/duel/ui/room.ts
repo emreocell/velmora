@@ -23,7 +23,7 @@ const WASH = 0.37, OUTFITS = ['cirak', 'gokcizer'] as const, COPIED_SECONDS = 2.
 const OVER = 2.02, STAR = 22, /** Etiketin yazıdan, kenardan ve öteki etiketten uzaklığı, px. */ GAP = 14;
 
 /** Ad ve hazır yıldızı: başın üstünde, dar ekranda yazının içinde. */
-class Tag {
+export class Tag {
   x = 0; y = 0; wide = 0; tall = 0;
   private readonly el: HTMLElement; private readonly name: HTMLElement; private readonly state: HTMLElement; private readonly star: Sheet; private stamp = '';
   constructor(parent: Element, className = 'tag') { this.el = h('div', className, '', parent); this.name = h('h2', 'display', '', this.el); const line = h('p', '', '', this.el); this.star = new Sheet(line, ''); this.state = h('span', '', '', line); this.star.fit(STAR, STAR); pen.glyph(glyph(SIGNS.star), STAR / 2, STAR / 2, STAR * 0.8, 2.2); pen.ink(this.star.clear(), GOLD); }

@@ -52,10 +52,11 @@ const BREATH = 'transformed += normalize(vec3(position.x, 0.0, position.z + 0.01
 export const breathing: IUniform<number> = { value: 0 };
 export type PaintKind = 'cloth' | 'skin' | 'hair' | 'sheet' | 'night';
 
-/** İkinci oyuncunun rengi: pelerinin yeşili ve ceketin laciverti kendi koyuluğunda bordoya döner; keten, deri, çizme ve yaldız kalır. */
+/** Öteki oyuncuların rengi: pelerinin yeşili ve ceketin laciverti kendi koyuluğunda bordoya (1), hardala (2) ya da mora (3) döner; keten, deri, çizme ve yaldız kalır. */
 const DYE = /* glsl */ `
   vec3 worn = diffuseColor.rgb; float tone = luma(worn), green = step(worn.b, worn.g) * smoothstep(-0.135, -0.085, (worn.g - worn.r) / max(worn.g, 1e-4)) * (1.0 - smoothstep(0.14, 0.22, tone)), navy = smoothstep(0.40, 0.55, (worn.b - worn.r) / max(worn.b, 1e-4));
-  diffuseColor.rgb = mix(worn, vec3(0.200, 0.012, 0.026) * (0.55 + 9.0 * tone), uDye * max(green, navy));`;
+  vec3 dyed = uDye < 1.5 ? vec3(0.200, 0.012, 0.026) : uDye < 2.5 ? vec3(0.330, 0.150, 0.012) : vec3(0.120, 0.022, 0.215);
+  diffuseColor.rgb = mix(worn, dyed * (0.55 + 9.0 * tone), min(uDye, 1.0) * max(green, navy));`;
 
 function prepare({ map, share }: Skin): void { map.flipY = share.flipY = false; map.colorSpace = SRGBColorSpace; map.anisotropy = share.anisotropy = 8; }
 

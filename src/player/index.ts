@@ -124,7 +124,7 @@ export class Player implements System, Combatant {
       breath: (stage) => this.sense.breath(stage),
     });
   }
-  /** Kıyafeti bordoya boyar. */ set dyed(on: boolean) { this.view.dyed = on; }
+  /** Kıyafetin boyası: 1 bordo, 2 hardal, 3 mor. */ set dyed(on: boolean | number) { this.view.dyed = on; }
   /** Çizilen hız; kahraman gövdesi kumaşı bununla sallar. */ get motionView(): { velocity: Vector3 } { return this.view; }
   get position(): Vector3 { return this.motion.pos; }
   /** Eyerdeki gövdenin yerden yüksekliği, m; nişan ve büyünün çıkışı bununla yükselir. */ get raised(): number { return this.mount.share * VIEW.lift; }

@@ -5,6 +5,8 @@ import { paintUniforms } from '../../render/uniforms';
 import { makeNoiseTexture } from './brush';
 import { EXTENT, HeightField } from './field';
 import { makeWorldUniforms } from './light';
+import { Field } from '../vegetation/field';
+import { MAX_TILES } from './quadtree';
 import { loadGround } from './ground';
 import { GroundMaps } from './maps';
 import { paintedCrag, paintedTerrain, type TerrainMaterialFactory } from './material';
@@ -19,7 +21,7 @@ export type { HeightField } from './field';
 export type { GroundMaps } from './maps';
 
 /** En ince katın yarıçapı, metre. */
-const RANGE: Record<Quality, number> = { low: 96, mid: 150, high: 210 };
+export const RANGE: Record<Quality, number> = { low: 96, mid: 150, high: 210, ultra: 420 };
 
 export class WorldTerrain implements System {
   readonly id = 'terrain';
@@ -49,14 +51,26 @@ export class WorldTerrain implements System {
 
   async init(ctx: GameContext): Promise<void> {
     this.ctx = ctx; this.quality = ctx.quality; await Promise.all([this.field ?? this.load(), this.prepare(ctx)]);
+    if (ctx.quality === 'ultra') await new Promise((done) => setTimeout(done));
     const u = this.uniforms, rng = ctx.rng.fork('terrain'); u.uNoise.value = makeNoiseTexture(rng.fork('noise'));
     this.surface = new SurfaceMaps(ctx.renderer, makeHeightTexture(this.field), ctx.quality === 'low'); u.uSurface.value = this.surface.surface.texture; paintUniforms.uLandShade.value = this.surface.sun.texture; paintUniforms.uLandShadeAt.value.set(-EXTENT / 2, -EXTENT / 2, 1 / EXTENT);
-    this.mesh = new TerrainMesh(this.field, this.surface.heights); this.rocks = makeRocks(this.field, rng.fork('rocks'), u); this.surface.cast(this.rocks.meshes);
+    if (ctx.quality === 'ultra') await new Promise((done) => setTimeout(done));
+    this.mesh = new TerrainMesh(this.field, this.surface.heights, MAX_TILES[ctx.quality]); this.rocks = makeRocks(this.field, rng.fork('rocks'), u); this.surface.cast(this.rocks.meshes);
     this.group.add(this.mesh.group, this.rocks.group); this.setQuality(ctx.quality); ctx.scene.add(this.group); this.surface.update(u.uSunDir.value);
   }
 
   setQuality(q: Quality): void {
-    this.quality = q; this.mesh.range = RANGE[q];
+    const sameProgram = this.material === paintedTerrain && q !== this.quality && q !== 'low' && this.quality !== 'low';
+    if (q !== this.quality) this.ground = loadGround(this.ctx);
+    this.quality = q; this.mesh.range = RANGE[q]; this.mesh.setCapacity(MAX_TILES[q]);
+    if (sameProgram) {
+      this.group.traverse((mesh) => {
+        if (mesh instanceof THREE.Mesh && mesh.material instanceof THREE.ShaderMaterial && mesh.material.uniforms.uShape) {
+          mesh.material.uniforms.uShape.value[0] = Field.range(q);
+        }
+      });
+      return;
+    }
     this.rocks.paint(paintedCrag({ mesh: this.mesh.uniforms, world: this.uniforms, maps: this.maps, quality: q }));
     this.mesh.setMaterials((part) => this.material({ world: this.uniforms, mesh: this.mesh.uniforms, maps: this.maps, quality: this.quality }, part));
   }

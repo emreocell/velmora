@@ -78,6 +78,9 @@ describe('donanım', ROOM, () => {
     expect(play(s, () => flow.scene === null)).toBeLessThan(0.2);
     expect(flow.vitals.weapon).toBe('bow'); expect(flow.vitals.tiers.bow).toBe(2);
     expect(flow.view.award).toMatchObject({ gift: 'bow', shown: true, live: false });
+    // Hemen ardından konuşma başlarsa yazı sözün üstünde beklemez.
+    Object.defineProperty(s.player, 'held', { get: () => true, set: () => undefined });
+    expect(play(s, () => !flow.view.award)).toBeLessThan(0.7);
     s.game.dispose();
   });
 

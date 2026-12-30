@@ -19,7 +19,7 @@ import { Stitch, type Arc } from './stitch';
 /** Kemer sayısı; ilkinin uzaklığı, aralığın büyümesi; ilkinde ve 100 m ötesinde boy ve yarım en, ipliğin kalınlığı, yarığın yarım eni, m */
 interface Seam { arcs: number; first: number; step: number; grow: number; tall: readonly [number, number]; half: readonly [number, number]; width: number; gash: number }
 const SEAM: Record<HeldTier, Seam> = { 1: { arcs: 6, first: 4.5, step: 3, grow: 1.12, tall: [1.5, 6], half: [1.6, 5], width: 0.13, gash: 0.6 }, 2: { arcs: 12, first: 5, step: 3.6, grow: 1.22, tall: [4.8, 20], half: [4.8, 13], width: 0.32, gash: 2.1 } };
-const STRANDS: Record<Quality, number> = { low: 2, mid: 3, high: 4 };
+const STRANDS: Record<Quality, number> = { low: 2, mid: 3, high: 4, ultra: 4 };
 /** Kemerin doğuşu: ilki yavaş, sonrakiler hızlanır; ipliğin gerilişi ve kemerlerin inişi vuruştan sonra, sn */
 const LACE = { slow: 0.17, quick: 0.05, draw: 0.2 } as const;
 const PULL = { starts: 1.4, gap: 0.042 } as const;

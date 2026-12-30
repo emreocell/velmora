@@ -4,7 +4,7 @@ import type { PhasedSystem } from '../core/systems';
 import type { Painter } from '../render';
 import { Rocks } from '../world/vegetation/rocks';
 import { Trees } from '../world/vegetation/trees';
-import { submit } from './warmup';
+import { breath, submit } from './warmup';
 import type { World } from './world';
 
 /** Fırtına dumanının dolgu ışığı: karanlık göğün altında duman kül değil, ılık mor bir hacim olur. */
@@ -37,10 +37,15 @@ export class Stage implements PhasedSystem {
         first.children = ctx.scene.children.filter((root) => !before.has(root));
         submit(ctx, first);
       }
+      if (ctx.quality === 'ultra') {
+        if (part.id === 'terrain' || part.id === 'scatter') await this.painter.waitForPrograms();
+        else await breath();
+      }
       await part.init?.(ctx);
       tick(++done / world.parts.length);
     }
     await homes;
+    if (ctx.quality === 'ultra') await breath();
     first.children = ctx.scene.children.filter((root) => !before.has(root));
     submit(ctx, first);
     for (const m of samples) m.dispose();

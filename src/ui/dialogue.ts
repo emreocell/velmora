@@ -7,6 +7,7 @@ import type { Panel, Shell, Talk, View } from '.';
 import { MARKS, NUMERALS, SIGNS, glyph, type Mark } from './glyphs';
 import { CHALK, SMEARS, Sheet, Written, approach, clamp01, h, pen, smear, smooth } from './ink';
 import { LetterPage } from './letter';
+import { textScale } from './view';
 
 const LINE_CHARS = 52, CHAR_PX = 10.4, WORD_SECONDS = 0.075, WORD_FADE = 0.16, MARK = 40, NEXT = 26;
 /** Bütün seçenekler bundan kısaysa yan yana durur. */
@@ -160,7 +161,7 @@ export class Talking implements Panel {
     this.time = this.lit = this.markDrawn = this.nextDrawn = 0; this.words = [];
     this.body.replaceChildren();
     this.mark.clear(); this.next.clear();
-    for (const row of wrapLines(fill(this.shell.text(text)), Math.min(LINE_CHARS, Math.floor((v.w - 40) / CHAR_PX)))) {
+    for (const row of wrapLines(fill(this.shell.text(text)), Math.min(LINE_CHARS, Math.floor((v.w - 40) / (CHAR_PX * textScale(v.k, this.shell.model.settings.textSize)))))) {
       const el = h('span', 'line', '', this.body);
       for (const word of row.split(' ')) { this.words.push(h('span', '', word, el)); el.append(' '); }
     }

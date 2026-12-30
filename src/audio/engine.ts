@@ -9,7 +9,7 @@ import type { Score } from './music/score';
 import { PLACES } from './sounds/places';
 import { MAX_VOICES, Voices } from './voices';
 
-const VOICES: Record<Quality, number> = { low: 16, mid: 24, high: MAX_VOICES };
+const VOICES: Record<Quality, number> = { low: 16, mid: 24, high: MAX_VOICES, ultra: MAX_VOICES };
 const LOOKAHEAD = 0.35;
 
 export interface Scene {

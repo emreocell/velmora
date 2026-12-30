@@ -35,8 +35,8 @@ export class Cue implements Panel {
 
   update(dt: number): void {
     const { model } = this.shell, free = model.screen === 'play' && !model.quiet && !model.award?.live && !(model.talk && !model.talk.murmur);
-    // Dokunmatikte ders üstte durur, başlığa yer verir.
-    const lesson = model.talk || model.award || (this.touch && this.shell.titling) ? null : model.lesson;
+    // Yürüme dersi iç sesle birlikte durur, öteki dersler sözü bekler. Dokunmatikte ders üstte durur, başlığa yer verir.
+    const lesson = (model.talk && model.lesson !== 'move') || model.award || (this.touch && this.shell.titling) ? null : model.lesson;
     const want = !free ? null : model.scene?.kind ?? model.prompt ?? lesson ?? (model.talk || model.award ? null : model.steed?.hint ?? null);
     if (want !== this.shown && this.box.p === 0) { this.shown = want; if (want) this.compose(want); }
     this.box.shown = want !== null && want === this.shown;

@@ -22,7 +22,9 @@ export const CHOICES: Record<ChoiceId, Choice> = {
 export const LETTERS = ['letter.1', 'letter.4', 'letter.8', 'letter.12'] as const;
 export type LetterId = (typeof LETTERS)[number];
 
-/** `reunion.{letters}` gibi bir kimlikte seçimin yerini doldurur. */
-export const chosen = (s: Choices, id: string): string => id.replace(/\{(letters|answer)\}/, (_, k: ChoiceId) => s[k] ?? UNCHOSEN[k]);
+/** `reunion.{letters}` gibi bir kimlikte seçimin, `{fire}` yerinde Kök Ana'ya ateş tutulup tutulmadığının yerini doldurur. */
+export const chosen = (s: Choices & { flags?: readonly string[] }, id: string): string => id
+  .replace('{fire}', s.flags?.includes('rootlibrary.burned') ? 'burned' : 'kept')
+  .replace(/\{(letters|answer)\}/, (_, k: ChoiceId) => s[k] ?? UNCHOSEN[k]);
 /** Oda'nın eve dönünce ilk sözü. */
 export const homecoming = (s: StoryState): string => chosen(s, 'after.{answer}');

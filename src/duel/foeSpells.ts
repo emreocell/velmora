@@ -1,5 +1,5 @@
 /** Rakibin büyüleri: aynı tanım ve tohumla burada yeniden oynar, hasar vermez. Geç gelen büyü hızlanarak vaktine yetişir. */
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import type { HuntCast } from '../combat/act';
 import { ATTACK_ACTS, CHARGED_ACTS, CHARGING, PLUNGE_ACTS, PLUNGE_FALLS } from '../combat/attacks';
 import { ALL, castReaction, isReaction } from '../combat/book';
@@ -23,15 +23,21 @@ const HURRY = 1.5;
 const SHARED_SHAKE = 0.5;
 const REACH = 9;
 
-const four = RANK - 1;
+/** Uzaktaki büyünün gösterişi: ustalığın çizimi, göğü karartıp karartmadığı ve vuruştan sonra izinin kaç kat hızlı kapandığı. Vuruş anı değişmez. */
+export interface Show { rank: number; quiet: boolean; fade: number }
+const FULL: Show = { rank: RANK, quiet: false, fade: 1 };
 /** Kademe yalnız yüklü vuruşu ve dalışı değiştirir; ötekiler kimliğiyle bulunur. */
-const DEFS = new Map<string, SpellDef>([
+const defsOf = (rank: number): Map<string, SpellDef> => new Map<string, SpellDef>([
   ...ATTACK_ACTS.map((d) => [d.id, d] as const),
-  ...Object.values(CHARGED_ACTS).flat().map((steps) => [steps[four]!.id, steps[four]!] as const),
-  ...Object.values(PLUNGE_ACTS).map((steps) => [steps[four]!.id, steps[four]!] as const),
+  ...Object.values(CHARGED_ACTS).flat().map((steps) => [steps[RANK - 1]!.id, steps[rank - 1]!] as const),
+  ...Object.values(PLUNGE_ACTS).map((steps) => [steps[RANK - 1]!.id, steps[rank - 1]!] as const),
   ...HELD_SPELLS.map((d) => [d.id, d] as const),
-  ...ALL.map((d) => [d.id, d.element ? atRank(d, RANK) : d] as const),
+  ...ALL.map((d) => [d.id, d.element ? atRank(d, rank) : d] as const),
 ]);
+const BOOKS = new Map<number, Map<string, SpellDef>>();
+const bookOf = (rank: number): Map<string, SpellDef> => { let b = BOOKS.get(rank); if (!b) BOOKS.set(rank, b = defsOf(rank)); return b; };
+/** Göğe dokunmayan hava: karartma ve boyama burada kalır, rüzgâr ve saat dünyanınkidir. */
+const hush = (air: GameContext['atmosphere']): GameContext['atmosphere'] => Object.create(air, { darken: { value: 0, writable: true }, tint: { value: new Color(1, 1, 1) }, gather: { value: { x: 0, z: 0, amount: 0 } }, flash: { value: 0, writable: true } }) as GameContext['atmosphere'];
 interface Playing { /** Rakibin atış sırası; yan sahnelerde yok. */ n?: number; spell: SpellInstance; age: number; lag: number; impactAt: number; trail?: number }
 
 export class FoeSpells {
@@ -45,7 +51,7 @@ export class FoeSpells {
   private readonly way = new Vector3();
 
   /** `target`: bu ekranın oyuncusu; rakibin büyüsü ona yönelir ama dokunmaz. */
-  constructor(world: GameContext, private readonly foe: Puppet, private readonly target: Combatant, private readonly own?: Track) {
+  constructor(world: GameContext, private readonly foe: Puppet, private readonly target: Combatant, private readonly own?: Track, private readonly look: Show = FULL) {
     const mirror: Combatant = this.mirror = { id: 'ayna', team: 'enemy', radius: target.radius, height: target.height, position: target.position.clone(), hp: 1, maxHp: 1, get alive() { return target.alive; }, hit() {} };
     Object.assign(mirror, { rooted: true });
     const ghost: Combatant = { id: 'iz', team: 'player', radius: foe.radius, height: foe.height, position: new Vector3(), hp: 1, maxHp: 1, alive: true, hit() {} };
@@ -55,7 +61,7 @@ export class FoeSpells {
       blast() {}, register: () => () => undefined,
     };
     const quiet: CameraFx = { shake: (a, s) => world.cameraFx.shake(a * SHARED_SHAKE, s), punch() {}, slowmo() {}, desaturate() {} }, events = createEvents();
-    this.ctx = Object.create(world, { combat: { value: combat }, cameraFx: { value: quiet }, events: { value: events } }) as GameContext;
+    this.ctx = Object.create(world, { combat: { value: combat }, cameraFx: { value: quiet }, events: { value: events }, ...(look.quiet && { atmosphere: { value: hush(world.atmosphere) } }) }) as GameContext;
     events.on('spell:impact', ({ id, point }) => this.answer(id, point));
   }
 
@@ -68,7 +74,7 @@ export class FoeSpells {
     this.locate(trail);
     if (isReaction(c.id)) spell = castReaction(this.ctx, c.id, point, dir, c.seed, c.pw);
     else {
-      const def = DEFS.get(c.id); if (!def) return 0; this.unload(); this.land();
+      const def = bookOf(this.look.rank).get(c.id); if (!def) return 0; this.unload(); this.land();
       const cast: HuntCast = { origin: new Vector3(...c.o), target: point, dir, seed: c.seed, power: c.pw };
       if (hunt && !c.free) cast.prey = this.mirror;
       spell = def.cast(this.ctx, cast);
@@ -91,7 +97,7 @@ export class FoeSpells {
     if (pose) this.follow(dt, pose);
     for (const p of this.live) {
       this.locate(p.trail === undefined ? undefined : p.trail + p.age);
-      const hurry = Math.min(p.lag, dt * (HURRY - 1)); p.lag -= hurry; p.age += dt + hurry; p.spell.update(dt + hurry);
+      const hurry = Math.min(p.lag, dt * (HURRY - 1)), step = p.age > p.impactAt ? dt * this.look.fade + hurry : dt + hurry; p.lag -= hurry; p.age += step; p.spell.update(step);
     }
     for (let i = this.live.length; i--;) if (this.live[i]!.spell.done) this.live.splice(i, 1);
   }
@@ -102,12 +108,12 @@ export class FoeSpells {
     const { foe } = this, evading = (pose.f & 3) > 0; if (evading && !this.evading && this.weapon !== 'staff') { this.unload(); this.land(); } this.evading = evading;
     const weapon = this.weapon; if (pose.load !== (this.load?.key ?? '')) { this.unload(); if (pose.load) this.gather(weapon, pose.load); }
     if (this.load) { const { cast, spell, marks } = this.load; this.point(cast, weapon === 'bow' || pose.load === 'attack'); fill(cast.load, pose.lt, marks); spell.update(dt); }
-    const falling = pose.act === 'plunge_start' || pose.act === 'plunge_fall'; if (!falling) this.land(); else if (!this.fall) { const cast = this.point(this.blank(), false); this.fall = { cast, spell: PLUNGE_FALLS[weapon][four]!.cast(this.ctx, cast) }; }
+    const falling = pose.act === 'plunge_start' || pose.act === 'plunge_fall'; if (!falling) this.land(); else if (!this.fall) { const cast = this.point(this.blank(), false); this.fall = { cast, spell: PLUNGE_FALLS[weapon][this.look.rank - 1]!.cast(this.ctx, cast) }; }
     if (this.fall) { this.fall.cast.origin.copy(foe.position); this.fall.spell.update(dt); }
   }
   weapon: Weapon = 'staff';
   private gather(weapon: Weapon, key: string): void {
-    const element = key === 'attack' ? null : (key as Element), scene = element ? GATHERING[`${weapon}-${element}`] : CHARGING[weapon][four]!, cast = heldCast(this.point(this.blank(), true)); this.load = { key, cast, marks: element ? HOLD_SPELL : HOLD.tiers[weapon], spell: scene.cast(this.ctx, cast) };
+    const element = key === 'attack' ? null : (key as Element), scene = element ? GATHERING[`${weapon}-${element}`] : CHARGING[weapon][this.look.rank - 1]!, cast = heldCast(this.point(this.blank(), true)); this.load = { key, cast, marks: element ? HOLD_SPELL : HOLD.tiers[weapon], spell: scene.cast(this.ctx, cast) };
   }
   private blank(): SpellCast { return { origin: new Vector3(), target: new Vector3(), dir: new Vector3(), seed: 1, power: 1 }; }
   private point(cast: SpellCast, high: boolean): SpellCast {
@@ -118,7 +124,7 @@ export class FoeSpells {
   private land(): void { if (!this.fall) return; this.fall.spell.cancel(); this.live.push({ spell: this.fall.spell, age: 0, lag: 0, impactAt: 0 }); this.fall = null; }
   /** Ustalığın eki de aynı tohumla açılır. */
   private answer(id: string, point: Vector3): void {
-    const p = this.pledge; if (p?.id !== id) return; this.pledge = null;
+    const p = this.pledge; if (p?.id !== id) return; this.pledge = null; if (this.look.rank < RANK) return;
     this.live.push({ spell: castEcho(this.ctx, p.element, RANK, point.clone(), p.dir, ROWS[id]!.radius, p.seed, mightOf(RANK)), age: 0, lag: 0, impactAt: 0 });
   }
 }

@@ -16,14 +16,14 @@ const FLARE = 5, PAST = 9;
 /** Dizleri üstünde uyuyan kalenin dövüşü: yumruk, sütun, çan, alev ve kendi taşları. */
 export class Sentinel extends SentinelBody {
   protected simulate(dt: number): void {
-    const { player: p, halo, clip } = this;
-    if (this.dormant && this.alive && !this.move) { if (p) this.play(RISE); else this.elapsed = 0; }
+    const { player: p, prey, halo, clip } = this;
+    if (this.dormant && this.alive && !this.move && !this.bond?.lead) { if (p) this.play(RISE); else this.elapsed = 0; }
     this.mood.update(dt);
     this.waves.update(dt, this.time);
     this.cracks.update(dt, this.time);
     this.shards.update(dt);
-    this.pillars.update(dt, this.alive ? p : undefined);
-    this.stones.update(dt, this.alive ? p : undefined);
+    this.pillars.update(dt, this.alive ? p : undefined, this.alive ? prey : undefined);
+    this.stones.update(dt, this.alive ? p : undefined, this.alive ? prey : undefined);
     if (this.held.visible && (clip !== 'throw' || this.since > 0)) this.held.visible = false;
     if (clip !== 'grind' && clip !== 'hail') { halo.rest(); if (clip === 'stagger') Object.assign(halo, LOW_HALO); }
     halo.show = +(this.phase > 0 && this.alive);
@@ -68,14 +68,14 @@ export class Sentinel extends SentinelBody {
   }
   /** Yumruk yeri baştan başa tarar; üstünden zıplanır. */
   private scythe(m: Move, since: number, dt: number): void {
-    const s = this.left ? 1 : -1, i = this.hand, k = clamp((since + 0.12) / SWEEP.time, 0, 1), reach = clamp(this.gap(), SWEEP.near, SWEEP.far) - 0.6, p = this.player;
+    const s = this.left ? 1 : -1, i = this.hand, k = clamp((since + 0.12) / SWEEP.time, 0, 1), reach = clamp(this.gap(), SWEEP.near, SWEEP.far) - 0.6, p = this.prey;
     if (since < -0.12 || since > SWEEP.time + 0.15) return;
     this.ahead(this.aim, reach, s * SWEEP.wide * (1 - 2 * smooth(k, 0, 1)));
     this.aim.y = this.ground(this.aim.x, this.aim.z) + SWEEP.high;
     this.arms.reach(i, this.aim, 1);
     if (k < 0.06 || k === 1) return;
     const hand = this.arms.hands[i]!;
-    if (p && !this.touched && this.gap() < reach + SWEEP.past && Math.abs(wrap(this.bearing() - this.bearing(hand))) < SWEEP.half && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.5, 0.25); }
+    if (p && !this.touched && this.gap(p) < reach + SWEEP.past && Math.abs(wrap(this.bearing(p.position) - this.bearing(hand))) < SWEEP.half && p.position.y - this.ground(p.position.x, p.position.z) < HOP) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.5, 0.25); }
     if (!pulse(this.time, 0.034, dt)) return;
     this.tip.set(hand.x, this.ground(hand.x, hand.z), hand.z);
     this.burst.dust(this.tip, 1.2, 4, 2.8, 3, 2.2);
@@ -97,7 +97,7 @@ export class Sentinel extends SentinelBody {
   private launch(): void {
     const n = this.phase ? 3 : 1, from = this.arms.hands[this.hand]!;
     this.held.visible = false;
-    for (let i = 0; i < n; i++) this.hurl(this.pillars, PILLAR, from, this.target, (i - (n - 1) / 2) * 0.24, i * 0.05);
+    for (let i = 0; i < n; i++) this.hurl(this.pillars, PILLAR, from, i % 2 && this.mate ? this.mate.position : this.target, (i - (n - 1) / 2) * 0.24, i * 0.05);
     this.burst.dust(from, 1.6, 8, 2.4, 3, 1);
     this.ctx.cameraFx.shake(0.35, 0.25);
   }
@@ -119,13 +119,13 @@ export class Sentinel extends SentinelBody {
     if (this.blastHit(at, m.radius, m.damage, m.element)) this.ctx.cameraFx.shake(0.6, 0.3);
   }
   private rush(m: Move, since: number, dt: number): void {
-    const span = clamp((this.gap2(this.target) + CHARGE.past) / CHARGE.speed, CHARGE.least, CHARGE.most), p = this.player;
+    const span = clamp((this.gap2(this.target) + CHARGE.past) / CHARGE.speed, CHARGE.least, CHARGE.most), p = this.prey;
     if (this.at(-0.1)) this.mark.set(span, 0, 0);
     if (since < -0.1) return;
     const on = since < this.mark.x, v = on ? CHARGE.speed : 0;
     this.push(-Math.sin(this.yaw) * v, -Math.cos(this.yaw) * v, dt, on ? 9 : 4);
     if (!on) return;
-    if (p && !this.touched && this.gap() < CHARGE.hit + p.radius && p.position.y < this.position.y + 7) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.8, 0.35); }
+    if (p && !this.touched && this.gap(p) < CHARGE.hit + p.radius && p.position.y < this.position.y + 7) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.8, 0.35); }
     if (pulse(this.time, 0.05, dt)) { this.burst.dust(this.position, 2.4, 4, 3.2, 3, 2.2); this.burst.rubble.burst(this.position, 2, 2, 0.5, 5, 5); }
     if (since + dt >= this.mark.x) this.land(this.ahead(this.aim, 3.5), 4, 14, 0.7);
   }
@@ -141,10 +141,10 @@ export class Sentinel extends SentinelBody {
   }
   /** Göğsünden inen ışın oyuncuyu kovalar, geçtiği yeri eritir. */
   private burn(m: Move, since: number, dt: number): void {
-    const { mark, phase, blaze } = this, p = this.player;
+    const { mark, phase, blaze, prey: p } = this;
     if (since < 0) { this.ahead(mark, RAY.first, this.left ? 0.5 : -0.5).setY(this.ground(mark.x, mark.z)); if (since > -1.2 && pulse(this.time, 0.05, dt)) this.burst.sparks(this.weakPoints[2]!, 2, 3); return; }
     if (since > RAY.time[phase]!) return;
-    const to = p?.position ?? this.target, d = this.dir.subVectors(to, mark).length();
+    const to = this.player?.position ?? this.target, d = this.dir.subVectors(to, mark).length();
     mark.addScaledVector(this.dir, Math.min(1, RAY.speed[phase]! * dt / Math.max(d, 0.01)));
     const air = this.flying;
     if (!air) mark.y = damp(mark.y, this.ground(mark.x, mark.z), 9, dt);
@@ -164,7 +164,7 @@ export class Sentinel extends SentinelBody {
     const { halo } = this, n = HAIL.n[this.phase]!, i = Math.floor(since / HAIL.every);
     halo.height = 11.5; halo.haste = 3; halo.radius = 7.4;
     if (since < 0 || i >= n || Math.floor((since - dt) / HAIL.every) === i || !this.player) return;
-    this.aim.copy(this.player.position).addScaledVector(this.toward, 0.12 * (i % 4));
+    this.aim.copy(this.foe(i)!.position).addScaledVector(this.toward, 0.12 * (i % 4));
     this.aim.x += Math.sin(i * 2.4) * HAIL.spread * (i % 3) / 2; this.aim.z += Math.cos(i * 2.4) * HAIL.spread * (i % 3) / 2;
     const from = halo.take(i * 5 + 3 * +this.left);
     this.burst.sparks(from, 3, 4);
@@ -172,12 +172,12 @@ export class Sentinel extends SentinelBody {
   }
   /** Halka yere iner, açılır, geri kapanır: içinden ve üstünden atlanır. */
   private grind(m: Move, since: number): void {
-    const { halo } = this, p = this.player, out = since < GRIND.time, k = out ? smooth(since, 0, GRIND.time) : 1 - smooth(since, GRIND.time, GRIND.time * 2);
+    const { halo } = this, p = this.prey, out = since < GRIND.time, k = out ? smooth(since, 0, GRIND.time) : 1 - smooth(since, GRIND.time, GRIND.time * 2);
     if (since > GRIND.time * 2.1) { halo.rest(); return; }
     Object.assign(halo, { height: GRIND.height, tilt: 0, haste: since < -0.2 ? 1.6 : 3.4, radius: GRIND.near + (GRIND.far - GRIND.near) * Math.max(0, k) });
     if (since < -0.1) return;
     if (this.at(GRIND.time)) this.touched = false;
-    if (p && !this.touched && Math.abs(this.gap() - halo.reach) < GRIND.thick && p.position.y - this.ground(p.position.x, p.position.z) < GRIND.high) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.5, 0.3); }
+    if (p && !this.touched && Math.abs(this.gap(p) - halo.reach) < GRIND.thick && p.position.y - this.ground(p.position.x, p.position.z) < GRIND.high) { this.touched = true; this.deal(p, m.damage, m.element, this.position); this.ctx.cameraFx.shake(0.5, 0.3); }
     const c = halo.chunks[Math.floor(this.time * 60) % halo.chunks.length]!;
     this.tip.set(c.at.x, this.ground(c.at.x, c.at.z), c.at.z);
     this.burst.dust(this.tip, 0.8, 2, 2.4, 2.4, 1.8);

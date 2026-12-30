@@ -11,7 +11,7 @@ export interface DartSpec {
   /** Eksen çevresinde dönüş, rad/s. */ roll?: number;
   /** Saplı kaldığı süre, sn. */ stay?: number;
 }
-interface Dart { on: boolean; age: number; stuck: number; spec: DartSpec; hitting: boolean; readonly at: T.Vector3; readonly v: T.Vector3; readonly aim: T.Quaternion; size: number }
+interface Dart { on: boolean; age: number; stuck: number; spec: DartSpec; hitting: boolean; /** Kovaladığı; yoksa bakılan. */ chase?: Combatant; readonly at: T.Vector3; readonly v: T.Vector3; readonly aim: T.Quaternion; size: number }
 
 const FORWARD = new T.Vector3(0, 0, 1);
 /** Saplanıp duruş ve kayboluş, sn. */
@@ -40,27 +40,29 @@ export class Darts {
   }
   get flying(): number { return this.live; }
 
-  throw(spec: DartSpec, from: T.Vector3, dir: T.Vector3, delay = 0): void {
+  throw(spec: DartSpec, from: T.Vector3, dir: T.Vector3, delay = 0, chase?: Combatant): void {
     const d = this.pool[this.next]!;
     this.next = (this.next + 1) % this.pool.length;
     d.on = d.hitting = true;
     d.age = -delay;
     d.stuck = -1;
     d.spec = spec;
+    d.chase = chase;
     d.size = spec.size ?? 1;
     d.at.copy(from);
     d.v.copy(dir).normalize().multiplyScalar(spec.speed);
     d.aim.setFromUnitVectors(FORWARD, this.to.copy(d.v).normalize());
     this.object.visible = true;
   }
-  update(dt: number, player: Combatant | undefined): void {
+  /** `foe`ya döner, `prey`e çarpar; tek kişide aynıdır. */
+  update(dt: number, foe: Combatant | undefined, prey = foe): void {
     if (!this.object.visible) return;
     this.live = 0;
     let shown = 0;
     for (const d of this.pool) {
       if (!d.on) continue;
       d.age += dt;
-      if (d.stuck < 0) this.fly(d, dt, player);
+      if (d.stuck < 0) this.fly(d, dt, foe && (d.chase ?? foe), prey);
       if (!d.on) continue;
       if (d.stuck < 0) this.live++;
       const { wait = 0, stay = STUCK.stay } = d.spec, born = T.MathUtils.smoothstep(d.age, 0, Math.max(0.08, wait * 0.6)), gone = d.stuck < 0 ? 0 : T.MathUtils.smoothstep(d.age - d.stuck, stay, stay + (stay ? STUCK.fade : 0.12));
@@ -76,11 +78,11 @@ export class Darts {
   clear(): void { for (const d of this.pool) d.on = false; this.next = this.live = this.object.count = 0; this.object.visible = false; }
   dispose(): void { this.object.removeFromParent(); this.object.geometry.dispose(); (this.object.material as T.Material).dispose(); this.object.dispose(); }
 
-  private fly(d: Dart, dt: number, player: Combatant | undefined): void {
+  private fly(d: Dart, dt: number, foe: Combatant | undefined, prey: Combatant | undefined): void {
     const { spec: s, at, v } = d, wait = s.wait ?? 0;
     if (d.age < 0) return;
-    if (player && (d.age < wait || (s.turn && d.age < wait + (s.steer ?? 0)))) {
-      this.to.copy(player.position); this.to.y += BODY; this.to.sub(at).normalize();
+    if (foe && (d.age < wait || (s.turn && d.age < wait + (s.steer ?? 0)))) {
+      this.to.copy(foe.position); this.to.y += BODY; this.to.sub(at).normalize();
       const speed = v.length(), k = 1 - Math.exp(-(d.age < wait ? WAITING : s.turn!) * dt);
       v.multiplyScalar(1 / speed).lerp(this.to, k).normalize().multiplyScalar(speed);
       d.aim.setFromUnitVectors(FORWARD, this.to.copy(v).normalize());
@@ -89,9 +91,9 @@ export class Darts {
     v.y -= (s.gravity ?? 0) * dt;
     at.addScaledVector(v, dt);
     if (s.gravity) d.aim.setFromUnitVectors(FORWARD, this.to.copy(v).normalize());
-    if (player && d.hitting) {
-      const up = T.MathUtils.clamp(at.y - player.position.y, 0, player.height || BODY);
-      if (Math.hypot(at.x - player.position.x, at.y - player.position.y - up, at.z - player.position.z) < s.reach + player.radius) { d.hitting = false; d.on = false; this.strike(s, at, this.to.copy(v).normalize()); return; }
+    if (prey && d.hitting) {
+      const up = T.MathUtils.clamp(at.y - prey.position.y, 0, prey.height || BODY);
+      if (Math.hypot(at.x - prey.position.x, at.y - prey.position.y - up, at.z - prey.position.z) < s.reach + prey.radius) { d.hitting = false; d.on = false; this.strike(s, at, this.to.copy(v).normalize()); return; }
     }
     if (at.y < this.terrain.heightAt(at.x, at.z) + 0.1) { d.stuck = d.age; this.landed?.(at, s); } else if (d.age > wait + (s.life ?? 4)) d.on = false;
   }

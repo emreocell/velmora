@@ -18,7 +18,7 @@ const ORDERS: LineId[][] = LINES.flatMap((a) => LINES.filter((b) => b !== a).map
 const STEPS = QUESTS.flatMap((q) => q.steps);
 
 /** Kimlikteki seçim yerinin aldığı bütün biçimler. */
-const spoken = (id: string): string[] => [...new Set(Object.values(CHOICES).flatMap((c) => c.options.map((o) => chosen({ [c.id]: o.id }, id))))].filter((x) => x !== chosen({}, id)).concat(chosen({}, id));
+const spoken = (id: string): string[] => [...new Set([...Object.values(CHOICES).flatMap((c) => c.options.map((o) => chosen({ [c.id]: o.id }, id))), chosen({ flags: ['rootlibrary.burned'] }, id), chosen({}, id)])];
 
 const eventFor = (w: Trigger): StoryEvent => {
   if (w.on === 'region') return { on: 'region', region: w.region };
@@ -156,10 +156,16 @@ describe('metin ve veri', () => {
     expect(Object.values(PLACES).filter((p) => !names.includes(p))).toEqual([]);
   });
 
+  it('Kök Ana ateşe göre son söz söyler', () => {
+    expect(chosen({ flags: [] }, 'rootlibrary.fire.{fire}')).toBe('rootlibrary.fire.kept');
+    expect(chosen({ flags: ['rootlibrary.burned'] }, 'rootlibrary.fire.{fire}')).toBe('rootlibrary.fire.burned');
+  });
+
   it('ölü bayrak yok', () => {
     const waited = STEPS.flatMap((s) => (s.when.on === 'flag' ? [s.when.flag] : []));
     const set = STEPS.flatMap((s) => s.sets ?? []);
-    expect([...waited].sort()).toEqual(Object.keys(SIGNALS).sort());
+    // Ateş bayrağını hiçbir adım beklemez; `{fire}` okur.
+    expect([...waited, 'rootlibrary.burned'].sort()).toEqual(Object.keys(SIGNALS).sort());
     expect([...set].sort()).toEqual(Object.keys(UNLOCKS).sort());
   });
 });
