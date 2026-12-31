@@ -9,7 +9,7 @@ export { CODE_LENGTH, LETTERS, NAME_LENGTH, cleanCode, cleanName, isCode, type S
 export type { Refusal } from '../net/hub';
 
 /** İleti biçimi ya da denge değişince artar; eski sekme odaya giremez. */
-export const VERSION = 4;
+export const VERSION = 5;
 /** Rakibin bedeninin görüntüsü en çok bu kadar geriden gelir, sn. */
 export const MAX_LAG = 0.32;
 export const MAX_BYTES = 640;
@@ -55,6 +55,7 @@ export type ServerMsg =
   | ({ k: 'cast' } & Cast)
   | ({ k: 'match'; now: number } & MatchView)
   | { k: 'struck'; seat: Seat; n: number; id: string; damage: number; hp: number; control: Control; seconds: number; dir: [number, number]; now: number }
+  /** Boşluğa düştü; bulut onu geri taşıyor. */ | { k: 'fell'; seat: Seat; damage: number; hp: number }
   /** Vuruş sayılmadı: rakip kaçındı. */ | { k: 'dodged'; n: number; seat: Seat }
   | { k: 'drop'; n: number }
   | { k: 'deny'; n: number; mana: number }
@@ -109,6 +110,7 @@ const validServer = (m: ServerMsg): boolean => {
       && oneOf(m.phase, ['lobby', 'count', 'fight', 'rest', 'pause', 'done']);
     case 'struck': return seat(m.seat) && whole(m.n, 1e9) && typeof m.id === 'string' && Object.hasOwn(ROWS, m.id) && health(m.hp) && health(m.damage)
       && oneOf(m.control, ['none', 'freeze', 'stun', 'chill']) && num(m.seconds, 60) && pair(m.dir, x => num(x, 1.01)) && num(m.now, LONG);
+    case 'fell': return seat(m.seat) && health(m.hp) && health(m.damage);
     case 'pong': return num(m.t, LONG) && num(m.now, LONG);
     case 'deny': return whole(m.n, 1e9) && num(m.mana, LONG);
     case 'drop': return whole(m.n, 1e9);

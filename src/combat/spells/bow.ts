@@ -14,7 +14,7 @@ export interface Shot { from: THREE.Vector3; to: THREE.Vector3; way: THREE.Vecto
 /** Nişan: noktaya en yakın düşmanın gövdesi; yoksa noktanın kendisi. */
 export const aim = (a: Act): Shot => {
   const from = a.origin.clone().addScaledVector(a.dir, 0.5); from.y += CHEST; const to = a.target.clone(); let unit: Combatant | null = null, best = SEEK;
-  for (const team of ['enemy', 'neutral'] as const) for (const u of a.ctx.combat.query(a.target, SEEK + TALLEST, team, [])) { const d = Math.max(0, Math.hypot(u.position.x - to.x, to.y - Math.min(Math.max(to.y, u.position.y), u.position.y + u.height), u.position.z - to.z) - u.radius); if (d < best) { best = d; unit = u; } }
+  for (const team of ['enemy', 'neutral'] as const) for (const u of a.ctx.combat.query(a.target, SEEK + TALLEST, team, [])) { const d = Math.max(0, Math.hypot(u.position.x - to.x, to.y - Math.min(Math.max(to.y, u.position.y), u.position.y + u.height), u.position.z - to.z) - u.radius); if (d < best && a.sees(from, u)) { best = d; unit = u; } }
   if (unit) { const up = to.y - unit.position.y, h = unit.height; to.copy(unit.position); to.y += up < h * 0.15 ? h * 0.6 : Math.min(up, h * 0.92); } else to.y = Math.max(to.y, a.ground(to.x, to.z) + 0.08);
   const way = to.clone().sub(from), length = way.length(); return { from, to, way: way.divideScalar(length), length, unit };
 };

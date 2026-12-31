@@ -1,5 +1,5 @@
-/** DUELLO_DENGE=1. DENGE_MAC ve DENGE_ILK ile kısa ayar serisi, -t 'uçuş açık' ile tek yarı. */
-import { beforeAll, expect, it, vi } from 'vitest';
+/** DUELLO_DENGE=1. DENGE_ARENA hangi sahada; DENGE_MAC ve DENGE_ILK ile kısa ayar serisi, -t 'uçuş açık' ile tek yarı. */
+import { beforeAll, expect, it } from 'vitest';
 import { ELEMENTS, WEAPONS } from '../combat/balance';
 import { Pool } from '../combat/pool';
 import type { Weapon } from '../contracts';
@@ -10,15 +10,8 @@ import { Wake } from '../player/wake';
 import { readGear } from './protocol';
 import { BLOWS, PAIR_BOW, ROWS, SOLO_FLIGHT, SOLO_GROUND, groundMight } from './balance';
 import { MATCH, Match, SEATS, other, type Seat } from './rules';
-import { CHOICES, USUAL, mostRounds, roundSeconds } from './terms';
+import { CHOICES, USUAL, readTerms, mostRounds, roundSeconds } from './terms';
 import { arena } from './testkit';
-
-// İki uç ve bütün maçlar aynı değişmez arazi ve katıları okuyabilir.
-vi.mock('./arena', async importOriginal => {
-  const actual = await importOriginal<typeof import('./arena')>();
-  let plan: InstanceType<typeof actual.ArenaPlan>;
-  return { ...actual, ArenaPlan: class { constructor() { return plan ??= new actual.ArenaPlan(); } } };
-});
 
 // Ayar kümesi 900000'den başlar. Yeni denemede hem ilk tohum hem maç sayısı dışarıdan verilebilir.
 const SAMPLES = {
@@ -29,7 +22,7 @@ const SAMPLES = {
 const SERIES_TIMEOUT = 2 * 60 * 60 * 1000;
 const WEATHER = { delay: 0.05, jitter: 0.012, loss: 0.02 };
 const RULES = CHOICES.arms.flatMap(arms => CHOICES.fly.map(fly => ({
-  label: `${arms} silah, uçuş ${fly ? 'açık' : 'kapalı'}`, terms: { ...USUAL, arms, fly },
+  label: `${arms} silah, uçuş ${fly ? 'açık' : 'kapalı'}`, terms: { ...USUAL, arena: readTerms({ arena: process.env.DENGE_ARENA }).arena, arms, fly },
 })));
 const pairs = WEAPONS.flatMap(a => WEAPONS.filter(b => a !== b).map(b => [a, b] as const));
 const BLOCK = pairs.length * 4; // Her sıralı baş silah çifti için dört yedek birleşimi.
@@ -74,7 +67,7 @@ it.runIf(process.env.DUELLO_DENGE === '1').each(RULES)('$label — baş silahlar
   const first = Number(process.env.DENGE_ILK ?? sample.first), matches = Number(process.env.DENGE_MAC ?? sample.matches);
   expect(Number.isSafeInteger(first) && Number.isSafeInteger(matches) && matches >= pairs.length).toBe(true);
 
-  const won = counts(), met = counts(), spareWins = counts(), damage = counts(), dodges = counts(), casts = counts();
+  const won = counts(), met = counts(), spareWins = counts(), damage = counts(), dodges = counts(), casts = counts(), seats = [0, 0];
   const limit = mostRounds(terms) * (MATCH.count + roundSeconds(terms) + MATCH.rest);
   for (let n = 0; n < matches; n++) {
     const gears = [gearOf(first, n, 0), gearOf(first, n, 1)] as const;
@@ -97,11 +90,11 @@ it.runIf(process.env.DUELLO_DENGE === '1').each(RULES)('$label — baş silahlar
     for (const seat of SEATS) {
       const { weapon, spare } = gears[seat];
       met[weapon]++;
-      if (a0.view.winner === seat) { won[weapon]++; spareWins[spare]++; }
+      if (a0.view.winner === seat) { won[weapon]++; seats[seat]!++; spareWins[spare]++; }
     }
     if ((n + 1) % BLOCK === 0) console.info(terms.arms, terms.fly, n + 1, won, terms.arms === 2 ? spareWins : '');
   }
-  console.info({ first, won, met, damage, dodges, casts });
+  console.info({ first, seats, won, met, damage, dodges, casts });
   for (const w of WEAPONS) {
     expect.soft(won[w] / met[w], w).toBeGreaterThanOrEqual(0.42);
     expect.soft(won[w] / met[w], w).toBeLessThanOrEqual(0.58);

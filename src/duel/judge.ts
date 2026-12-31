@@ -1,6 +1,8 @@
 /** Bir oyuncunun sunucudaki hesabı: mana, bekleme, atışlar, yer geçmişi ve kaçınmalar. Bildirilen her şey buradan geçer. */
 import { CHASE, ELEMENTS, MANA, REACTION_REST, REACTION_WINDOW, airHold, baseOf, carries } from '../combat/balance';
 import type { Element, Weapon } from '../contracts';
+import { FIELDS } from './arena/fields';
+import { BURST, EYE, wallsOf, type Walls } from './arena/walls';
 import { DODGE, HOLD_LEAST, LIMITS, ROWS, SWAP_REST, WIND_HUNT, isPlunge, isReaction, isTop, mostShare } from './balance';
 import { MAX_LAG, MODES, type Cast, type Gear, type Pose, type Triple } from './protocol';
 import { USUAL, kitOf, type Terms } from './terms';
@@ -11,6 +13,8 @@ const SLACK = { time: 0.12, back: 0.45, ahead: 0.08, mana: 6, origin: 4.5, aim: 
 const TAIL = 3.5;
 /** Vurulan için geriye bakılan yer geçmişi: ara değerleme ve iki yolun gecikmesi, sn. */
 const REWIND = 0.6, PLUNGE_HISTORY = 1.6;
+/** Sipere giren bu kadar sonra güvendedir: geç gelen vuruş duvarın ardını bulmaz, sn. */
+const SIGHT = 0.4;
 const KEEP = Math.max(...Object.values(ROWS).filter(r => r.weapon === 'staff' && r.element).map(r => r.duration)) + TAIL + MAX_LAG + SLACK.back;
 /** Yerdeki izden doğan tepkimede ötekinin yaşı, sn. */
 const GROUND_MEMORY = 20;
@@ -25,6 +29,8 @@ const LEAP = { high: 4.5, off: 0.6, seconds: 2.2, plunge: 1.4 } as const;
 /** Peş peşe gelen değişimlerden en çok bu kadarı birden kabul edilir: hat takılınca dürüst olanlar yığılır. */
 const SWAPS = 3;
 const RIDE = MODES.indexOf('ride');
+/** Bulutun yüzünden bu kadar aşağısı düşmektir (m); taşınan yeniden sayılmaz (sn). */
+const FALL = { sunk: 0.4, every: 3.2 } as const;
 /** Yerde kendi elementinden başka kalan izler: yıldırım yakar ve yarar, ateş yarar; silah yarar; tepkime yanık, buz ve cam bırakır. */
 const STAINS: Record<Element, readonly Element[]> = { fire: ['wind'], frost: [], wind: [], storm: ['fire', 'wind'] }, SCARS: readonly Element[] = ['wind'], REMAINS: readonly Element[] = ['fire', 'frost', 'storm'];
 
@@ -55,12 +61,14 @@ export class Judge {
   /** Bedeni taşıyan son büyü ve süren bağ. */ private lastCarry = -Infinity;
   private leash: { from: Triple; t: number; until: number; speed: number } | null = null;
   /** Ayağın yerden kesildiği an. */ private offAt = Infinity;
+  /** Buluta son düşüş. */ private fellAt = -Infinity;
   private readonly terms: Terms;
+  private readonly walls: Walls;
   private readonly kit: readonly Weapon[];
   private began = 0;
   private sealed = false;
   /** Son kabul edilen atışın sırası; eskisi bir daha sayılmaz. */ private topShot = -1;
-  constructor(gear: Gear, terms: Terms = USUAL) { this.gear = gear; this.terms = terms; this.kit = kitOf(gear, terms); this.arms.push({ weapon: gear.weapon, t: -Infinity }); }
+  constructor(gear: Gear, terms: Terms = USUAL) { this.gear = gear; this.terms = terms; this.walls = wallsOf(terms.arena); this.kit = kitOf(gear, terms); this.arms.push({ weapon: gear.weapon, t: -Infinity }); }
 
   get pose(): Pose | null { return this.path.at(-1) ?? null; }
   /** Eldeki silah. */ get weapon(): Weapon { return this.arms.at(-1)!.weapon; }
@@ -84,14 +92,20 @@ export class Judge {
     return true;
   }
 
+  /** Son bildirilen yer bulutun içinde mi: her düşüş bir kez sayılır. */
+  fell(): boolean {
+    const { pose } = this, cloud = FIELDS[this.terms.arena].sky?.cloud; if (cloud === undefined || !pose || pose.mode === RIDE || pose.p[1] > cloud - FALL.sunk || pose.t - this.fellAt < FALL.every) return false;
+    this.fellAt = pose.t; return true;
+  }
+
   /** Bağlıyken kaçamaz; uçuşun kapalı olduğu odada uçamaz ve havada asılı kalamaz. */
   private reachable(p: Pose, t: number): boolean {
     const { leash } = this;
     if (leash && t > leash.until) this.leash = null;
     else if (leash) { const fled = this.dodges.filter((d) => d.t > leash.t - SLACK.time).length; if (flat(p.p, leash.from) > leash.speed * LEASH.fade + LEASH.pace * (t - leash.t) + LEASH.dodge * fled + LEASH.slack) return false; }
     if (this.terms.fly) return true;
-    const off = p.p[1] > LEAP.off; if (!off) this.offAt = Infinity; else if (this.offAt === Infinity) this.offAt = t;
-    return p.mode !== RIDE && p.p[1] <= LEAP.high && t - this.offAt <= LEAP.seconds;
+    const high = p.p[1] - this.walls.floor(p.p[0], p.p[2], p.p[1]), off = high > LEAP.off; if (!off) this.offAt = Infinity; else if (this.offAt === Infinity) this.offAt = t;
+    return p.mode !== RIDE && high <= LEAP.high && t - this.offAt <= LEAP.seconds;
   }
 
   /** Silah değişimi: maça getirilenlerden biri ve insan hızında. */
@@ -126,7 +140,7 @@ export class Judge {
     if (flat(c.o, c.a) > row.range + SLACK.aim + (reaction ? 100 : 0)) return null;
     if (reaction && !this.met(c.id, t, rival)) return null;
     if (isTop(c.id) && (t - this.lastTop < this.topRest(row.element!) - SLACK.time || t - this.lastCast < HOLD_LEAST[2] - 0.62)) return null;
-    if (isPlunge(c.id) && (t - this.lastPlunge < LIMITS.plungeRest - 1 || !this.path.some((p) => p.t >= here.t - PLUNGE_HISTORY && (p.p[1] - here.p[1] > lift || p.p[1] > lift)))) return null;
+    if (isPlunge(c.id) && (t - this.lastPlunge < LIMITS.plungeRest - 1 || !this.path.some((p) => p.t >= here.t - PLUNGE_HISTORY && (p.p[1] - here.p[1] > lift || p.p[1] - this.walls.floor(p.p[0], p.p[2], p.p[1]) > lift)))) return null;
     if (seal) { if (this.sealed || t - this.began < SEAL_FROM - SLACK.time) return null; this.sealed = true; }
     this.mana = Math.max(0, this.mana - row.mana);
     this.topShot = c.n; this.cools.set(key, t + (reaction ? REACTION_REST : row.cooldown));
@@ -161,17 +175,24 @@ export class Judge {
     const { id, o, a } = cast;
     const row = ROWS[id]!, wide = row.radius * (isPlunge(id) ? 1.6 : 1) + SLACK.hit;
     if (row.weapon === 'staff' && row.element) return this.circle(cast, path, t, wide);
-    const mine = this.pose;
-    return path.some(({ p, t: at }) => at > t - REWIND && (flat(p, a) <= wide || offLine(p, o, a) <= Math.min(wide, 6)
+    const mine = this.pose, eyes = this.eyes(cast);
+    return path.some(({ p, t: at }) => at > t - (this.walls.bare ? REWIND : SIGHT) && eyes.some((e) => this.walls.sees(e, p)) && (flat(p, a) <= wide || offLine(p, o, a) <= Math.min(wide, 6)
       || (row.weapon === 'sword' && !!mine && flat(p, mine.p) <= row.range + SLACK.hit)));
   }
 
+  /** Atışın bedeni gördüğü yerler: atıldığı el, kılıçta şimdiki yer ve duvarın berisindeyse patladığı nokta. */
+  private eyes({ id, o, a }: Cast): Triple[] {
+    const hand: Triple = [o[0], o[1] + EYE, o[2]], out = [hand], mine = this.pose; if (this.walls.bare) return out;
+    if (ROWS[id]!.weapon === 'sword' && mine) out.push([mine.p[0], mine.p[1] + EYE, mine.p[2]]);
+    if (this.walls.open(hand, a[0], a[1] + BURST, a[2]) === 1) out.push([a[0], a[1] + BURST, a[2]]); return out;
+  }
   /** Atanın gördüğü yolu yeniden yürütür. İnişten sonra yankılar aynı merkezde kalır. */
   private circle(cast: Cast, path: Pose[], t: number, wide: number): boolean {
     const row = ROWS[cast.id]!, lag = cast.lag ?? 0, start = cast.t - lag, landing = start + row.impactAt;
     let end = landing, x = cast.a[0], z = cast.a[2], at = start, dx = 0, dz = 0, lost = false;
     let i = 0; while (i + 1 < path.length && path[i + 1]!.t <= start) i++;
     const first = path[i]; if (!first) return false;
+    const { walls } = this, hand: Triple = [cast.o[0], cast.o[1] + EYE, cast.o[2]], clear = walls.open(hand, x, cast.a[1] + BURST, z); x = hand[0] + (x - hand[0]) * clear; z = hand[2] + (z - hand[2]) * clear;
     if (cast.free) {
       dx = x - first.p[0]; dz = z - first.p[2];
       lost = Math.hypot(dx, dz) > wide;
@@ -184,13 +205,13 @@ export class Judge {
         const until = Math.max(at, Math.min(sample.t, end));
         if (far > CHASE.lose) lost = true;
         else if (far > 0) {
-          const k = Math.min(1, CHASE.pace * (until - at) / far);
+          const step = Math.min(1, CHASE.pace * (until - at) / far), k = step * walls.glide(x, z, x + u * step, z + v * step);
           x += u * k; z += v * k;
         }
         at = until;
         if (at === landing && row.element === 'wind' && Math.hypot(p[0] - x, p[2] - z) > row.radius) end = start + WIND_HUNT;
       }
-      if (sample.t > t - REWIND && Math.hypot(p[0] - x, p[2] - z) <= wide) return true;
+      if (sample.t > t - (walls.bare ? REWIND : SIGHT) && Math.hypot(p[0] - x, p[2] - z) <= wide && walls.sees([x, walls.ground(x, z) + BURST, z], p)) return true;
     }
     return false;
   }

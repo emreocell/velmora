@@ -1,5 +1,6 @@
 /** Düellonun kendi oyunu: hikâyenin hiçbir yerini kurmaz, yalnız arenayı yükler. `main.ts` bunu `?duello` ile, hikâyenin uygulamasıyla aynı yüzden sürer. */
 import { Booth, readServer, type BoothOptions } from '../app/booth';
+import { Veil } from '../app/veil';
 import { inSlices } from '../app/warmup';
 import { attachDevices } from '../core/devices';
 import { MAX_FRAME } from '../core/loop';
@@ -9,7 +10,7 @@ import type { HeroFigure } from '../player/hero/body';
 import { SalonClient, type Socket } from '../salon/client';
 import type { Screen } from '../ui';
 import { prepareGlyphs } from '../ui/glyphs';
-import type { ArenaStage } from './arena';
+import type { ArenaStage } from './arena/stage';
 import type { Bout } from './bout';
 import { Board } from './board';
 import { Meetup } from './meet';
@@ -30,6 +31,8 @@ export interface DuelOptions extends BoothOptions { wiring?: Partial<Wiring>; /*
 /** Sekme arkadayken hattın nabzı, ms. Rakip beklerken oda düşmesin diye. */
 const HIDDEN_BEAT = 250;
 const PARAM = 'duello', CUP = 'turnuva', TAB = 'salon';
+/** Arena inemediyse yeniden denemeden önce, ms. */
+const RETRY = 2000;
 
 export class DuelApp extends Booth implements Front {
   stage!: ArenaStage;
@@ -44,9 +47,11 @@ export class DuelApp extends Booth implements Front {
   private showcase!: Showcase;
   private mine!: HeroFigure;
   private hidden = 0; /** Kapanışta üzerimde birincinin kılığı var. */ private dressed = false; private gazing = false;
+  /** Arena değişirken yazının ardını örter; yeni arena kurulmadan açılmaz. */ private readonly veil: Veil;
+  /** Oda başka arena seçti, daha kurulmadı. */ moving = false;
 
   private constructor(o: DuelOptions, server: string) {
-    super(o, PARAM); const { kept, model } = this, was = kept.read<Partial<Profile>>('kisi');
+    super(o, PARAM); this.veil = new Veil(o.host, Infinity); const { kept, model } = this, was = kept.read<Partial<Profile>>('kisi');
     this.profile = { name: cleanName(was?.name ?? ''), gear: readGear(was?.gear), terms: readTerms(was?.terms) };
     this.session = new Session({
       server, peers: () => import('../net/way'), dial: url => new SocketLink(url),
@@ -84,10 +89,10 @@ export class DuelApp extends Booth implements Front {
   advance(elapsed: number): void {
     const { game, model, session, ui } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); this.devices?.poll(real); this.meet.step();
     // Robot, menü açıkken bekler; gerçek rakibe karşı zaman durmaz.
-    if (session.practice && !this.bout!.meeting && (model.screen === 'pause' || model.screen === 'settings')) { game.input.endFrame(); this.audio.update(real); ui.update(real); return; }
-    session.step(real); this.frame(); game.advance(real); this.fly(real); this.board.sync(this.bout!); ui.update(real);
+    if (session.practice && !this.bout!.meeting && (model.screen === 'pause' || model.screen === 'settings')) { game.input.endFrame(); this.audio.update(real); this.follow(real); ui.update(real); return; }
+    session.step(real); this.follow(real); this.frame(); game.advance(real); this.fly(real); this.board.sync(this.bout!); ui.update(real);
   }
-  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.meet.salon.close(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.game.dispose(); }
+  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.meet.salon.close(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.game.dispose(); }
 
   // --- ekranların istediği ---
 
@@ -95,7 +100,7 @@ export class DuelApp extends Booth implements Front {
     const { bout, kept, profile, session: { client } } = this; this.meet.salon.rename(this.called()); kept.write('kisi', profile); kept.flush();
     const fresh = client.gear.outfit !== profile.gear.outfit; client.wear(profile.gear, false); if (bout?.meeting) bout.wear(profile.gear, !fresh);
   }
-  rule(terms: Terms): void { const { kept, profile, session } = this; profile.terms = terms; kept.write('kisi', profile); kept.flush(); session.propose(terms); }
+  rule(terms: Terms): void { const { kept, profile, session } = this; profile.terms = terms = readTerms(terms); kept.write('kisi', profile); kept.flush(); session.propose(terms); }
   clear(text: number): void { this.showcase.text = text; }
   sky(on: boolean): void { this.gazing = on; }
   protected get trip(): number { const { client, practice } = this.session; return practice || !client.inRoom ? 0 : client.trip; }
@@ -119,6 +124,18 @@ export class DuelApp extends Booth implements Front {
   override store(): void { super.store(); const { meet } = this; if (!meet.salon.view.cup || meet.salon.view.cup.phase === 'done') return; try { sessionStorage.setItem(TAB, JSON.stringify({ key: meet.salon.key, seat: meet.pack() })); } catch { /* gizli sekme */ } }
   private unpack(): { key: string; seat: Seat | null } | null {
     try { const was = JSON.parse(sessionStorage.getItem(TAB) ?? 'null') as { key?: unknown; seat?: Seat | null } | null; sessionStorage.removeItem(TAB); return typeof was?.key === 'string' ? { key: was.key, seat: was.seat ?? null } : null; } catch { return null; }
+  }
+  /** Sahne odanın arenasına uyar. Yenisi kurulana dek karşıya hazır denmez. */
+  private follow(dt: number): void {
+    const { stage, session: { client }, veil } = this;
+    if (!this.moving && stage.plan?.field.id !== this.bout!.plan.field.id) { this.moving = true; client.building(true); stage.rest(); veil.over(() => void this.raise(), () => !this.moving); }
+    veil.update(dt);
+  }
+  /** Kurulurken oda yine değişebilir. */
+  private async raise(): Promise<void> {
+    const { stage, stop: { signal }, session: { client } } = this, bout = this.bout!;
+    while (!signal.aborted && stage.plan?.field.id !== bout.plan.field.id) await stage.show(bout.plan).catch(() => new Promise((next) => { setTimeout(next, RETRY); }));
+    this.moving = false; client.building(false);
   }
   /** Kadraj ve yüz, maçın evresine uyar. */
   private frame(): void {

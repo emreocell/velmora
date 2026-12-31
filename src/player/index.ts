@@ -23,7 +23,7 @@ type Button = 'jump' | 'dash' | 'descend';
 /** Çekirdeğin sağladığı, sözleşmede olmayan parçalar. Oyuncu bunları içe aktarmaz, yapısını söyler. */
 export interface PlayerHost {
   input: { readonly move: { x: number; y: number }; readonly look: { x: number; y: number }; readonly zoom?: number; down(a: Button): boolean; pressed(a: Button): boolean };
-  solids: { topAt(x: number, z: number, y: number): number; pushOut(p: Vector3, v: Vector3, r: number, h: number): boolean; raycast(o: Vector3, d: Vector3, max: number, r: number): number };
+  solids: { /** Üstünde yüzen ada var. */ readonly roofs?: boolean; topAt(x: number, z: number, y: number): number; pushOut(p: Vector3, v: Vector3, r: number, h: number): boolean; raycast(o: Vector3, d: Vector3, max: number, r: number): number };
   clock: { readonly alpha: number };
   fx: { readonly fov: number; /** Oyuncunun sarsıntı ayarı, 0..1. */ readonly intensity?: number; apply(camera: PerspectiveCamera): void };
   focus: Vector3;

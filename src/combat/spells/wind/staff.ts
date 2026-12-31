@@ -82,7 +82,7 @@ const skyWell: Stage = (a) => {
     a.sound('staff_wind_hit', hub); a.ctx.cameraFx.shake(0.45, 0.5); a.ctx.cameraFx.punch(6, 0.5); a.ctx.atmosphere.impulse(hub.x, hub.z, 22, 2, 0.5); a.impact(hub);
     burst(a, gold, hub, { n: 44, long: [2, 7.5], width: [0.18, 0.75], up: [0.08, 0.92], twist: 0.5, heat: 0.95, fade: 0.5 }); burst(a, coil, hub, { n: 14, long: [4, 7.5], width: [0.5, 1.3], up: [0.02, 0.3], twist: 0.9, tone: 0.1, heat: 0.8, fade: 0.6 });
     MOTE.dust.alpha = 0.5; for (let i = 0; i < a.count(46); i++) { const s = rng.range(0, TAU), v = rng.range(5, 14); MOTE.dust.roll = s; dust.fling(MOTE.dust, hub.x + Math.cos(s), hub.y + 0.35, hub.z + Math.sin(s), Math.cos(s) * v, rng.range(0.4, 2.4), Math.sin(s) * v, rng.range(0.8, 1.7), rng.range(0, 0.12)); }
-    for (const team of ['enemy', 'neutral'] as const) for (const unit of a.ctx.combat.query(hub, a.num.radius, team, [])) if (unit.radius <= HEAVY) { if (a.hunting(unit)) a.hunt(hit); held.push({ unit, angle: Math.atan2(unit.position.z - hub.z, unit.position.x - hub.x), radius: Math.hypot(unit.position.z - hub.z, unit.position.x - hub.x), high: rng.range(0.75, 1.15) }); }
+    for (const unit of a.around(hub)) if (unit.radius <= HEAVY) { if (a.hunting(unit)) a.hunt(hit); held.push({ unit, angle: Math.atan2(unit.position.z - hub.z, unit.position.x - hub.x), radius: Math.hypot(unit.position.z - hub.z, unit.position.x - hub.x), high: rng.range(0.75, 1.15) }); }
   });
   a.at(hit + 0.4, () => a.ctx.atmosphere.impulse(hub.x, hub.z, 19, -1.6, LET_GO - hit - 0.2));
   for (let i = 0; i < TICKS; i++) a.at(hit + 0.05 + i * 0.36, () => { a.blast(hub, a.num.radius, 0.13, 0); burst(a, gold, hub, { n: 14, long: [1.6, 4.4], width: [0.14, 0.5], up: [0.1, 0.8], twist: 0.7, heat: 0.8 }); });

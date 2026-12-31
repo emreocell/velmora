@@ -44,7 +44,7 @@ describe('rakip bul', () => {
 
 describe('açık odalar', () => {
   const listed = async (w: World, password = ''): Promise<[Person, Person]> => {
-    const a = w.add('Ada'), b = w.add('Deniz'); await w.run(0.5); a.meet.open({ arms: 1, fly: false, life: 2, wins: 1 }); await w.run(0.3); expect(b.meet.salon.view.rooms).toEqual([]);
+    const a = w.add('Ada'), b = w.add('Deniz'); await w.run(0.5); a.meet.open({ arena: 'halka', arms: 1, fly: false, life: 2, wins: 1 }); await w.run(0.3); expect(b.meet.salon.view.rooms).toEqual([]);
     a.meet.shelf.show(true, password); await w.run(1.5); b.meet.rooms(); return [a, b];
   };
   it('listeye konan odaya kod yazmadan girilir; dolan oda listeden düşer', async () => {

@@ -1,6 +1,8 @@
 /** Düellonun oyununu kurar: çizen uç bütün arenayla, kör uç yalnız zemin ve katılarla. İkisinde de aynı kahraman ve aynı savaş çalışır. */
 import { Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
 import { inSlices, warmAll } from '../app/warmup';
+import { raiseCover } from '../combat/cover';
+import { STILL, type Nature } from '../core/nature';
 import type { Lang, Quality } from '../contracts';
 import { Game } from '../core/game';
 import { createSave, type Save } from '../core/save';
@@ -8,11 +10,14 @@ import { prepareAtlas } from '../fx/particles/atlas';
 import { Player } from '../player';
 import type { HeroBody } from '../player/figure';
 import { createHeroBody, type HeroFigure } from '../player/hero/body';
-import { ArenaPlan, ArenaStage, HOUR, RING } from './arena';
-import { Bout, fence } from './bout';
+import { windAt, type Sky } from './arena/isles';
+import { planOf, type ArenaPlan } from './arena/plan';
+import { ArenaStage } from './arena/stage';
+import { Bout, fence, type Ground } from './bout';
 import type { DuelClient } from './client';
 import { clearSight } from './visibility';
 import { RANK } from './foeSpells';
+import type { ArenaId } from './terms';
 
 export interface Side {
   client: DuelClient; /** Saniye; iki uç aynı saati paylaşmak zorunda değildir. */ clock: () => number;
@@ -34,26 +39,38 @@ export const DUMB = new Proxy(KNOWN, { get: (t, k) => (k in t ? t[k as string] :
 const HAND = new Vector3(0, 1.2, 0);
 export const bare = (player: Player): HeroBody => ({ object: new Object3D(), update() {}, settle() {}, hold() {}, dispose() {}, tail: (out) => out.copy(player.position), tip: (out) => out.copy(player.position).add(HAND) });
 
-function sit({ renderer, scene, camera }: Pick<Screen, 'renderer' | 'scene' | 'camera'>, { client, clock, seed = 1, lang, quality, save = forgetful() }: Side, plan: ArenaPlan): Table {
-  const game = new Game({ renderer, scene, camera, seed, save, ...(lang && { lang }), ...(quality && { quality }) }); game.provide('terrain', plan.ground); game.air.hour = HOUR;
-  for (const s of plan.solids) game.solids.add(s);
-  const player = new Player(game); return { game, player, bout: new Bout(game, player, client, RING, clock) };
+/** Adaların havası: yükselen sütunlar ve altta bulut denizi. */
+const natureOf = ({ winds, cloud }: Sky): Nature => ({ cloudAt: () => cloud, air: (x, y, z, out) => windAt(winds, x, y, z, out) });
+/** Oyunun bastığı arena: arazi, saat ve katılar birlikte değişir. */
+class Standing implements Ground {
+  plan!: ArenaPlan;
+  constructor(private readonly game: Game, id: ArenaId) { this.move(id); }
+  move(id: ArenaId): void {
+    const { game } = this; for (const s of this.plan?.solids ?? []) game.solids.remove(s); for (const d of this.plan?.field.decks ?? []) game.solids.removeDeck(d);
+    const plan = this.plan = planOf(id); game.provide('terrain', plan.ground); game.air.hour = plan.field.hour; for (const s of plan.solids) game.solids.add(s); for (const d of plan.field.decks ?? []) game.solids.addDeck(d);
+    raiseCover(game.solids, plan.field.solids.length > 0); game.solids.roofs = plan.field.sky !== undefined; game.nature = plan.field.sky ? natureOf(plan.field.sky) : STILL;
+  }
+}
+
+function sit({ renderer, scene, camera }: Pick<Screen, 'renderer' | 'scene' | 'camera'>, { client, clock, seed = 1, lang, quality, save = forgetful() }: Side): Table {
+  const game = new Game({ renderer, scene, camera, seed, save, ...(lang && { lang }), ...(quality && { quality }) });
+  const place = new Standing(game, client.terms.arena), player = new Player(game); return { game, player, bout: new Bout(game, player, client, place, clock) };
 }
 
 /** Robotun ve sınamanın ucu. */
 export async function openBlind(side: Side): Promise<Table> {
-  const table = sit({ renderer: DUMB, scene: new Scene(), camera: new PerspectiveCamera(50, 16 / 9, 0.1, 4000) }, side, new ArenaPlan()), { game, player, bout } = table;
+  const table = sit({ renderer: DUMB, scene: new Scene(), camera: new PerspectiveCamera(50, 16 / 9, 0.1, 4000) }, side), { game, player, bout } = table;
   await game.systems.add(bout); await game.systems.add(player); player.wear(bare(player)); await game.systems.add(fence(bout)); return table;
 }
 
 /** Oyuncunun ucu. Büyülerin ışıkları arena derlenmeden önce sahnededir; ışık sayısı bir daha değişmez. */
 export async function openSeen(screen: Screen, side: Side): Promise<Seen> {
-  const plan = new ArenaPlan(), table = sit(screen, side, plan), { game, player, bout } = table, { systems, ctx } = game, tell = screen.loading ?? ((): void => undefined);
+  const table = sit(screen, side), { game, player, bout } = table, { systems, ctx } = game, tell = screen.loading ?? ((): void => undefined);
   clearSight(ctx.scene, player.position);
-  await screen.begun?.(table); await prepareAtlas(ctx.renderer); const stage = new ArenaStage(ctx, plan, () => game.fx.gray);
+  await screen.begun?.(table); await prepareAtlas(ctx.renderer); const stage = new ArenaStage(ctx, () => game.fx.gray);
   await systems.add(bout); await inSlices(bout.fight.combat.rehearse()); tell(SHARE.fight);
-  await stage.init(); tell(SHARE.stage);
+  await stage.show(bout.plan); tell(SHARE.stage);
   const mine = await createHeroBody(ctx, player.motionView), his = await createHeroBody(ctx, bout.foe.view); await Promise.all(WEAPONS.flatMap((w) => [mine.rank(w, RANK), his.rank(w, RANK)])); tell(SHARE.hero);
-  await systems.add(player); player.wear(mine); bout.foe.wear(his); await systems.add(fence(bout)); systems.adopt(stage); game.draw = () => { stage.painter.render(); };
+  await systems.add(player); player.wear(mine); bout.foe.wear(his); await systems.add(fence(bout)); systems.adopt(stage); game.draw = () => stage.draw();
   screen.framed?.(table); game.advance(0); await warmAll(game, (k) => tell(SHARE.hero + (1 - SHARE.hero) * k)); return { ...table, stage, mine, his };
 }

@@ -34,7 +34,7 @@ export class Shelf {
     if (!mine) { this.on = false; this.password = ''; }
     // Salon ilanı almadıysa anahtar kendi kapanır.
     if (this.on && this.said && salon.view.error?.why === 'busy') this.on = false;
-    const { terms } = client, said = mine && this.on ? `${client.code}|${terms.arms}${terms.fly}${terms.life}${terms.wins}|${this.password}` : '';
+    const { terms } = client, said = mine && this.on ? `${client.code}|${terms.arena}${terms.arms}${terms.fly}${terms.life}${terms.wins}|${this.password}` : '';
     if (said !== this.said) {
       this.said = said; this.taken = 1;
       if (said) salon.announce(client.code, terms, this.password || undefined); else salon.retract();

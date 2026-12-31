@@ -13,6 +13,7 @@ export const MATCH = {
   /** Her zamanki kurallarla. */ wins: USUAL.wins, mostRounds: mostRounds(USUAL),
   count: 3, fight: ROUND_SECONDS, rest: 4,
   /** Kopan oyuncu bu kadar beklenir, sn. */ wait: 15,
+  /** Buluta düşmenin bedeli ve düşenin elinde kalan en az can. */ fallCost: 6, least: 1,
   /** İlk düşüşten sonra yoldaki vuruşların beklendiği süre: ikisi de düşerse berabere. */ lastBreath: 0.25,
 } as const;
 
@@ -74,6 +75,12 @@ export class Match {
     if (f.hp <= 0) { this.fallAt = Math.min(this.fallAt, now); return { seat, damage, hp: 0, control: 'none', seconds: 0 }; }
     const [control, seconds] = this.control(f, blow, share, now);
     return { seat, damage, hp: f.hp, control, seconds };
+  }
+
+  /** Buluta düşen: küçük bir pay gider ama kimse bundan ölmez. */
+  tumble(seat: Seat): { damage: number; hp: number } | null {
+    const f = this.fighters[seat]; if (this.phase !== 'fight' || f.hp <= MATCH.least) return null;
+    const damage = tenth(Math.min(MATCH.fallCost, f.hp - MATCH.least)); f.hp = tenth(f.hp - damage); return { damage, hp: f.hp };
   }
 
   stunned(seat: Seat, now: number): boolean { return now < this.fighters[seat].stunUntil; }

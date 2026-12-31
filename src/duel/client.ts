@@ -3,14 +3,14 @@ import type { Weapon } from '../contracts';
 import { Speaker, type RoomMsg } from '../net/speaker';
 import { DEFAULT_GEAR, VERSION, parseServer, readGear, type Cast, type ClientMsg, type Gear, type MatchView, type Pose, type Refusal, type ServerMsg } from './protocol';
 import { other, type Seat } from './rules';
-import { USUAL, fullHealth, sameTerms, type Terms } from './terms';
+import { USUAL, fullHealth, readTerms, sameTerms, type Terms } from './terms';
 import { Track } from './track';
 
 export interface Rival { name: string; gear: Gear; ready: boolean; present: boolean }
 type Of<K extends ServerMsg['k']> = Extract<ServerMsg, { k: K }>;
 export interface DuelEvents {
   room?(): void; peer?(r: Rival): void; match?(view: MatchView, was: MatchView): void;
-  cast?(c: Cast): void; drop?(n: number): void; struck?(m: Of<'struck'>): void; dodged?(m: Of<'dodged'>): void; deny?(n: number, mana: number): void;
+  cast?(c: Cast): void; drop?(n: number): void; struck?(m: Of<'struck'>): void; dodged?(m: Of<'dodged'>): void; fell?(m: Of<'fell'>): void; deny?(n: number, mana: number): void;
   /** Koltuğun elindeki silahı sunucu söyledi. */ swap?(seat: Seat, weapon: Weapon): void; terms?(terms: Terms): void;
   no?(why: Refusal): void; /** Hat koptu; aynı anahtarla dönülebilir. */ lost?(): void;
 }
@@ -32,6 +32,7 @@ export class DuelClient extends Speaker<ClientMsg, ServerMsg> {
   events: DuelEvents = {};
   private rev = 0;
   private greeted = false;
+  /** Arena daha kurulmadı: hazırım sözü kurulunca gider. */ private busy = false;
 
   get hp(): number { return this.view.hp[this.seat]; }
   get armed(): Weapon { return this.arms[this.seat]; }
@@ -50,8 +51,10 @@ export class DuelClient extends Speaker<ClientMsg, ServerMsg> {
   protected dropped(): void { this.events.lost?.(); }
   protected forget(): void { this.ready = this.amended = false; this.owner = true; this.rival = null; this.view = lobby(fullHealth(this.terms)); this.until = Infinity; this.track.clear(); }
 
-  wear(gear: Gear, ready: boolean): void { gear = this.gear = readGear(gear); this.ready = ready; if (ready) this.amended = false; if (this.idle) this.arms[this.seat] = gear.weapon; this.send({ k: 'gear', gear, ready, rev: this.rev }); }
-  again(): void { this.ready = true; this.amended = false; this.send({ k: 'again', rev: this.rev }); }
+  wear(gear: Gear, ready: boolean): void { gear = this.gear = readGear(gear); this.ready = ready; if (ready) this.amended = false; if (this.idle) this.arms[this.seat] = gear.weapon; this.send({ k: 'gear', gear, ready: ready && !this.busy, rev: this.rev }); }
+  again(): void { this.ready = true; this.amended = false; if (!this.busy) this.send({ k: 'again', rev: this.rev }); }
+  /** Sahne kurulurken karşıya hazır denmez; dövüş iki uç da kurmadan başlamaz. */
+  building(on: boolean): void { if (on === this.busy) return; this.busy = on; if (this.inRoom && this.idle && this.ready) this.wear(this.gear, true); }
   /** Odadayken sunucudan geçer, oda yokken açılacak odaya saklanır. */
   propose(terms: Terms): void { if (this.inRoom) this.send({ k: 'terms', terms }); else this.terms = terms; }
   swap(weapon: Weapon): void { this.arms[this.seat] = weapon; this.send({ k: 'swap', weapon, t: this.server }); }
@@ -71,8 +74,8 @@ export class DuelClient extends Speaker<ClientMsg, ServerMsg> {
     switch (m.k) {
       case 'peer': this.rival = { name: m.name, gear: m.gear, ready: m.ready, present: m.present }; if (this.idle) this.arms[other(this.seat)] = m.gear.weapon; this.events.peer?.(this.rival); return;
       case 'terms': {
-        const changed = !sameTerms(m.terms, this.terms); this.terms = m.terms; this.owner = m.owner === this.seat; if (m.rev !== this.rev && this.rev > 0) { this.ready = false; this.amended = changed && (m.reset || !this.owner); } this.rev = m.rev; if (!this.greeted) { this.greeted = true; this.wear(this.gear, this.ready); }
-        if (this.view.phase === 'lobby') this.view = lobby(fullHealth(m.terms)); this.events.terms?.(m.terms); return;
+        const terms = readTerms(m.terms), changed = !sameTerms(terms, this.terms); this.terms = terms; this.owner = m.owner === this.seat; if (m.rev !== this.rev && this.rev > 0) { this.ready = false; this.amended = changed && (m.reset || !this.owner); } this.rev = m.rev; if (!this.greeted) { this.greeted = true; this.wear(this.gear, this.ready); }
+        if (this.view.phase === 'lobby') this.view = lobby(fullHealth(terms)); this.events.terms?.(terms); return;
       }
       case 'swap': this.arms[m.seat] = m.weapon; this.events.swap?.(m.seat, m.weapon); return;
       case 'pose': this.track.push(m, this.server); return;
@@ -83,6 +86,7 @@ export class DuelClient extends Speaker<ClientMsg, ServerMsg> {
         this.events.match?.(this.view, was); return;
       }
       case 'struck': this.view.hp[m.seat] = m.hp; this.events.struck?.(m); return;
+      case 'fell': this.view.hp[m.seat] = m.hp; this.events.fell?.(m); return;
       case 'dodged': this.events.dodged?.(m); return;
       case 'drop': this.events.drop?.(m.n); return;
       case 'deny': this.events.deny?.(m.n, m.mana); return;

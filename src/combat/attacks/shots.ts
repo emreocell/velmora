@@ -1,14 +1,17 @@
 /** Uzaktan temel saldırılar: asanın tebeşir burgusu ve yayın düz oku. Element yok; mühür ışığı, tahta, saman. */
 import * as THREE from 'three';
 import { strokeSpec } from '../../fx/strokes';
-import { spell, type Stage } from '../act';
+import { spell, type Act, type Stage } from '../act';
 import { ATTACKS } from '../balance';
 import { MOTE, TAU, arrow, motes, part, strokes } from '../kit';
-import { across, aim } from '../spells/bow';
+import { across, aim, type Shot } from '../spells/bow';
 import { flare, gilt, ink } from './strike';
 
 const p = new THREE.Vector3();
 const q = new THREE.Vector3();
+
+/** Hedef uçuş sürerken siperin arkasına girdi: atış önündeki duvara gider. */
+const wall = (a: Act, shot: Shot, at: THREE.Vector3, end: THREE.Vector3): void => { shot.way.subVectors(end, at).normalize(); end.copy(at).addScaledVector(shot.way, a.reach(at, shot.way, shot.length)); shot.unit = null; };
 
 // --- Asa: havaya çizilip fırlatılan burgu; vurduğu yerde yarım kalmış küçük bir işaret açar ---
 
@@ -34,7 +37,7 @@ const twist: Stage = (a) => {
   });
   return (t) => {
     const k = part(t, num.impactAt, lands), age = t - lands; glow.intensity = t < num.impactAt ? 0 : age < 0 ? 9 : 34 * Math.exp(-age * 16); if (age >= 0) { glow.position.copy(goal); return; }
-    if (shot.unit) goal.copy(shot.unit.position).setY(shot.unit.position.y + shot.unit.height * 0.6); const far = k * flies * TWIST_SPEED;
+    if (shot.unit) { if (a.sees(at, shot.unit)) goal.copy(shot.unit.position).setY(shot.unit.position.y + shot.unit.height * 0.6); else wall(a, shot, at, goal); } const far = k * flies * TWIST_SPEED;
     for (; count * PITCH < far; count++) { // yol, zamandan değil uzaklıktan ölçülür
       const s = (count * PITCH) / (flies * TWIST_SPEED); at.lerpVectors(shot.from, goal, s).addScaledVector(side, Math.sin(s * Math.PI) * bow * 3).addScaledVector(top, Math.sin(s * Math.PI) * 0.35);
       COIL.center.copy(at); COIL.x.copy(side); COIL.y.copy(top); brush.add(Object.assign(COIL, { r0: 0.2, r1: 0.05, from: count * 1.9, sweep: 4.4, rise: -PITCH * 1.6, width: 0.075 }));
@@ -66,7 +69,7 @@ const loose: Stage = (a) => {
     for (let i = 0; i < (shot.unit ? 5 : 2); i++) { const s = (i / 5) * TAU + rng.range(-0.3, 0.3); q.copy(side).multiplyScalar(Math.cos(s)).addScaledVector(top, Math.sin(s)).addScaledVector(shot.way, -0.8).normalize(); SPLINTER.center.copy(end).addScaledVector(q, 0.12); SPLINTER.x.copy(q); SPLINTER.y.copy(top); brush.add(Object.assign(SPLINTER, { r0: rng.range(0.4, 0.95) * cast.power, r1: 0.03, width: 0.045 })); }
     for (let i = 0; i < a.count(14); i++) { const v = rng.range(1, 5); MOTE.straw.roll = i; MOTE.straw.size = rng.range(0.12, 0.3); dust.fling(MOTE.straw, end.x, end.y, end.z, -shot.way.x * v + rng.range(-1.5, 1.5), rng.range(0, 3), -shot.way.z * v + rng.range(-1.5, 1.5), rng.range(0.4, 0.9)); } MOTE.straw.size = 0.4;
   });
-  return (t) => { const age = t - lands; if (age < 0 && shot.unit) { q.copy(shot.unit.position).add(lead); end.copy(q); shot.way.subVectors(end, shot.from).normalize(); } if (age < 0) p.lerpVectors(shot.from, end, part(t, num.impactAt, lands)); else if (shot.unit) p.addVectors(shot.unit.position, hold); else p.copy(end); p.addScaledVector(shot.way, 0.12); shaft.aim(p, shot.way); shaft.heat = age < 0 ? 0.25 : 0.2 * Math.exp(-age * 8); };
+  return (t) => { const age = t - lands; if (age < 0 && shot.unit && !a.sees(p.lerpVectors(shot.from, end, part(t, num.impactAt, lands)), shot.unit)) wall(a, shot, p, end); if (age < 0 && shot.unit) { q.copy(shot.unit.position).add(lead); end.copy(q); shot.way.subVectors(end, shot.from).normalize(); } if (age < 0) p.lerpVectors(shot.from, end, part(t, num.impactAt, lands)); else if (shot.unit) p.addVectors(shot.unit.position, hold); else p.copy(end); p.addScaledVector(shot.way, 0.12); shaft.aim(p, shot.way); shaft.heat = age < 0 ? 0.25 : 0.2 * Math.exp(-age * 8); };
 };
 
 export const STAFF_SHOT = spell('staff-shot', ATTACKS['staff-shot'], { tr: 'Asa', en: 'Staff' }, twist);

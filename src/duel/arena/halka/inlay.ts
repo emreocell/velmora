@@ -1,7 +1,7 @@
 /** Levhaların arasına dökülmüş pirinç kakma: üç halka ve sekiz ışın. Taşla aynı düzlemdedir, yer yer yeşermiştir. */
 import { BufferAttribute, BufferGeometry, Color, Mesh, Vector2 } from 'three';
-import { fbm2, noise2 } from '../../core/noise';
-import { paintMaterial } from '../../render';
+import { fbm2, noise2 } from '../../../core/noise';
+import { paintMaterial } from '../../../render';
 
 interface Band { r: number; wide: number }
 /** Halkaların orta yarıçapı ve eni, ışının eni, m. Döşeme bu yerleri boş bırakır. */

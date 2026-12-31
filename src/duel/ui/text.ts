@@ -2,7 +2,7 @@
 import type { Localized } from '../../contracts';
 import { t } from '../../story/types';
 import type { Trouble } from '../session';
-import { CHOICES, type Terms } from '../terms';
+import { CHOICES, type ArenaId, type Terms } from '../terms';
 
 export const WORDS = {
   duel: t('Düello', 'Duel'),
@@ -32,6 +32,7 @@ export const WORDS = {
   element: t('Baş element', 'Main element'),
   outfit: t('Kıyafet', 'Clothes'),
   equal: t('Herkes eşit güçte. Kıyafet yalnız görünüştür.', 'Everyone is equally strong. Clothes are only for looks.'),
+  raising: t('Arena kuruluyor…', 'Setting up the arena…'),
   rules: t('Kurallar', 'Rules'),
   amend: t('Değiştir', 'Change'),
   look: t('Hepsini gör', 'See them all'),
@@ -89,8 +90,17 @@ export const tookRound = (name: string): Localized => ({ tr: `Raundu ${name} ald
 export const swift = ({ tr, en }: Localized): Localized => ({ tr: `${tr}: üst yeteneğin öbürlerinden önce toparlanır.`, en: `${en}: its high spell recovers sooner than the others.` });
 
 type Said = readonly [option: Localized, short: Localized];
+const named = (tr: string, en: string): Said => [t(tr, en), t(tr, en)];
+/** Seçilen arenanın dövüşe ne kattığı. */
+export const ARENA_SAID: Record<ArenaId, Localized> = {
+  halka: t('Açık bir taş halka. Saklanacak yer yok.', 'An open ring of stone. There is nowhere to hide.'),
+  gok: t('Uçuş burada hep açıktır. Rüzgâr sütunları soluğunu tazeler, düşeni bulut geri taşır.', 'Flight is always on here. Wind columns refill your breath, and the clouds carry you back if you fall.'),
+  avlu: t('Sütunlar ve duvarlar büyüyü de oku da durdurur.', 'Columns and walls stop both spells and arrows.'),
+  ova: t('Geniş bir buğday ovası. Rakibin uzakta başlar.', 'A wide plain of wheat. Your rival starts far away.'),
+};
 /** Kural satırları: seçeneğin adı ve özetteki kısa hâli, `CHOICES` sırasıyla. */
 export const RULES: { [K in keyof Terms]: { label: Localized; said: readonly Said[] } } = {
+  arena: { label: t('Arena', 'Arena'), said: [named('Halka Tepesi', 'Ring Hill'), named('Gök Adaları', 'Sky Isles'), named('Yıkık Avlu', 'Ruined Court'), named('Başak Ovası', 'Wheat Plain')] },
   arms: { label: t('Silahlar', 'Weapons'), said: [[t('Üçü de', 'All three'), t('Üç silah', 'Three weapons')], [t('İki silah', 'Two'), t('İki silah', 'Two weapons')], [t('Tek silah', 'One'), t('Tek silah', 'One weapon')]] },
   fly: { label: t('Uçuş', 'Flight'), said: [[t('Açık', 'On'), t('uçuş açık', 'flight on')], [t('Kapalı', 'Off'), t('uçuş kapalı', 'flight off')]] },
   life: { label: t('Can', 'Health'), said: [[t('Normal', 'Normal'), t('normal can', 'normal health')], [t('Bir buçuk kat', 'One and a half'), t('bir buçuk kat can', '1.5× health')], [t('İki kat', 'Double'), t('iki kat can', 'double health')]] },

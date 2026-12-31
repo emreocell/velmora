@@ -1,10 +1,13 @@
-import type { Vector3 } from 'three';
 import type { Solid, SolidField } from '../contracts';
 import { Grid } from './grid';
 
+/** Yalnız koordinat: hakem de vektörsüz çağırır. */
+type Point = { x: number; y: number; z: number };
 const CELL = 12;
 /** Bu kadar yükseğe basamak gibi çıkılır. */
 const STEP_UP = 0.45;
+/** Başın tavana bu kadar girmesi çarpmadır, m. */
+const ROOF = 1;
 
 /** Eğimli ya da sarkan yürünür yüzey: köprü, rampa. Taşır ama itmez. */
 export interface Deck { x: number; z: number; /** Kapladığı yarıçap. */ reach: number; /** Yüzeyin yüksekliği; dışında -Infinity. */ surface(x: number, z: number): number }
@@ -13,6 +16,8 @@ export interface Deck { x: number; z: number; /** Kapladığı yarıçap. */ rea
 export class Solids implements SolidField {
   private readonly grid = new Grid<Solid>(CELL);
   private readonly decks = new Grid<Deck>(CELL);
+
+  /** Alttan değen beden yana değil aşağı itilir: üstünde yüzen büyük katıların altına kafa vurulur. */ roofs = false;
 
   addDeck(d: Deck): void { this.decks.insert(d, d.x, d.z, d.reach); }
   removeDeck(d: Deck): void { this.decks.remove(d, d.x, d.z, d.reach); }
@@ -33,10 +38,11 @@ export class Solids implements SolidField {
   }
 
   /** Kapsülü katıların dışına iter, içeri doğru olan hızı siler. */
-  pushOut(pos: Vector3, vel: Vector3, radius: number, height: number): boolean {
+  pushOut(pos: Point, vel: Point, radius: number, height: number): boolean {
     let touched = false;
     this.grid.each(pos.x, pos.z, radius, (s) => {
       if (pos.y + STEP_UP >= s.top || pos.y + height <= s.bottom || !inside(s, pos.x, pos.z, radius)) return;
+      if (this.roofs && pos.y < s.bottom && pos.y + height - s.bottom < ROOF) { pos.y = s.bottom - height; vel.y = Math.min(0, vel.y); return; }
       touched = true;
       separate(s, pos, radius);
       const into = vel.x * normal.x + vel.z * normal.z;
@@ -46,7 +52,7 @@ export class Solids implements SolidField {
   }
 
   /** Işının ilk çarptığı uzaklık; yoksa `maxDist`. Kamera kolu için. */
-  raycast(o: Vector3, d: Vector3, maxDist: number, radius: number): number {
+  raycast(o: Readonly<Point>, d: Readonly<Point>, maxDist: number, radius: number): number {
     let hit = maxDist;
     this.grid.each(o.x + d.x * maxDist * 0.5, o.z + d.z * maxDist * 0.5, maxDist * 0.5, (s) => { hit = Math.min(hit, castAt(s, o, d, hit, radius)); });
     return hit;
@@ -65,7 +71,7 @@ const inside = (s: Solid, x: number, z: number, grow: number): boolean => {
   toLocal(s, x, z);
   return Math.abs(local.x) < s.halfX! + grow && Math.abs(local.z) < s.halfZ! + grow;
 };
-const separate = (s: Solid, pos: Vector3, grow: number): void => {
+const separate = (s: Solid, pos: Point, grow: number): void => {
   if (s.radius !== undefined) {
     const dx = pos.x - s.x, dz = pos.z - s.z, d = Math.hypot(dx, dz) || 1e-4;
     normal.x = dx / d; normal.z = dz / d;
@@ -81,7 +87,7 @@ const separate = (s: Solid, pos: Vector3, grow: number): void => {
   pos.x += normal.x * depth;
   pos.z += normal.z * depth;
 };
-const castAt = (s: Solid, o: Vector3, d: Vector3, max: number, grow: number): number => {
+const castAt = (s: Solid, o: Readonly<Point>, d: Readonly<Point>, max: number, grow: number): number => {
   let near = 0, far = max;
   const slab = (p: number, v: number, lo: number, hi: number): void => {
     if (Math.abs(v) < 1e-6) { if (p < lo || p > hi) far = -1; return; }

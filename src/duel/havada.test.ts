@@ -4,6 +4,7 @@ import { ELEMENTS, MANA, SPELLS, WEAPONS, airHold, baseOf } from '../combat/bala
 import type { Action } from '../core/actions';
 import { FLY } from '../player/tuning';
 import { ROWS } from './balance';
+import type { Ground } from './bout';
 import { readGear } from './protocol';
 import { MATCH } from './rules';
 import { arena } from './testkit';
@@ -18,7 +19,7 @@ const measure = async (weapon: (typeof WEAPONS)[number]): Promise<{ free: Trial;
   const a = await arena(5, { delay: 0.02, jitter: 0, loss: 0 }, [readGear({ weapon }), readGear({})]), [{ game, player, bout }] = a.tables, { motion: m, rig } = player, set = (k: Action, on: boolean): void => game.input.set('script', k, on);
   for (const c of a.clients) c.wear(c.gear, true);
   // Büyüler tazelenirken sunucunun hesabı izlenmez; halka da yolu kesmez.
-  a.clients[0].events.deny = () => undefined; const open = bout as unknown as { ring: { radius: number }; air: number }; open.ring = Object.assign(Object.create(open.ring) as object, { radius: 400 });
+  a.clients[0].events.deny = () => undefined; const open = bout as unknown as { place: Ground; air: number }, { plan } = open.place; open.place = { plan: Object.assign(Object.create(plan) as typeof plan, { field: { ...plan.field, radius: 400 } }), move: () => undefined };
   const step = (): void => { a.room.step(STEP); for (const t of a.tables) t.game.advance(STEP); }, run = (s: number): void => { for (let i = 0; i < Math.round(s / STEP); i++) step(); };
   run(MATCH.count + 1);
   const trial = (press: Action | null, hold: number, air: boolean): Trial => {

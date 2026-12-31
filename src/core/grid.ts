@@ -4,7 +4,8 @@ const keyOf = (cx: number, cz: number): number => (cx + BIAS) * 65536 + (cz + BI
 /** Bölünmüş ızgara. Boşalan hücre dizileri saklanır; her karede yeniden dolum çöp üretmez. */
 export class Grid<T> {
   private readonly cells = new Map<number, T[]>();
-  constructor(readonly cellSize: number) {}
+  readonly cellSize: number;
+  constructor(cellSize: number) { this.cellSize = cellSize; }
 
   clear(): void { for (const c of this.cells.values()) c.length = 0; }
 

@@ -6,6 +6,7 @@ import { restoreTemplates, type Part } from '../fx/lanes';
 import { warm } from '../fx/warm';
 import { paintUniforms } from '../render/uniforms';
 import { CHASE, SEALS, type ArmedRow, type Row } from './balance';
+import { BURST, halt, seen } from './cover';
 import { feelOf } from './feel';
 import { poolOf, type Pool } from './pool';
 import { chest, lightHero, veiled, veilOf } from './spells/veil';
@@ -22,6 +23,8 @@ const EDGE_LOSS = 0.6;
 /** Buzun dondurma süresi: temel süre, sersemletmeyle uzar, sn. */
 const FREEZE = 1.1;
 const PUSH_SECONDS = 0.28;
+/** Kılıcın savrulduğu yükseklik, m. */
+const CHEST = 1.35;
 /** Vuruş durmasında dünya bu hıza iner; iki durma arasında en az bu kadar süre geçer (sn). */
 const STOP_SCALE = 0.05;
 const STOP_REST = 0.15;
@@ -42,6 +45,8 @@ const struck: Combatant[] = [];
 const near = new THREE.Vector3();
 const way = new THREE.Vector3();
 const middle = new THREE.Vector3();
+const eye = new THREE.Vector3();
+const ahead = new THREE.Vector3();
 const WHITE = new THREE.Color(1, 1, 1);
 
 /** Nişanın bulduğu düşman; asa büyüsü inene dek onu kovalar. */
@@ -117,11 +122,11 @@ export class Act implements SpellInstance {
   /** Çember avının peşindedir: `until` anına dek `target` onunla yürür. İşaret boşluğu gösterdiyse alandaki en yakın düşmana, arasını koruyarak bağlanır. */
   hunt(until: number = this.num.impactAt): void { this.hunts = until; if (!this.prey && (this.prey = this.nearest())) this.lead.subVectors(this.target, this.prey.position).setY(0); }
   hunting(unit: Combatant): boolean { return unit === this.prey; }
-  private nearest(): Combatant | null { let best: Combatant | null = null, least = Infinity; for (const u of this.ctx.combat.query(this.target, this.num.radius, 'enemy', struck)) { const d = u.position.distanceToSquared(this.target); if (u.alive && d < least) { least = d; best = u; } } return best; }
+  private nearest(): Combatant | null { let best: Combatant | null = null, least = Infinity; for (const u of this.ctx.combat.query(this.target, this.num.radius, 'enemy', struck)) { const d = u.position.distanceToSquared(this.target); if (u.alive && d < least && this.sees(this.target, u, BURST)) { least = d; best = u; } } return best; }
   private follow(dt: number): void {
     if (this.prey && !this.prey.alive) { this.prey = this.nearest(); this.lead.set(0, 0, 0); } if (!this.prey) return;
     const { target } = this, far = way.subVectors(this.prey.position, target).add(this.lead).setY(0).length(); if (far > CHASE.lose) { this.prey = null; return; }
-    if (far > SNAP) target.addScaledVector(way, Math.min(1, (CHASE.pace * dt) / far)); target.y = this.ground(target.x, target.z);
+    if (far > SNAP) { ahead.copy(target).addScaledVector(way, Math.min(1, (CHASE.pace * dt) / far)).y += BURST; halt(this.ctx, eye.copy(target).setY(target.y + BURST), ahead); target.x = ahead.x; target.z = ahead.z; } target.y = this.ground(target.x, target.z);
   }
 
   // --- dünya ---
@@ -165,8 +170,12 @@ export class Act implements SpellInstance {
     if (num.stop > 0 && this.t >= this.stopAt) { ctx.cameraFx.slowmo(STOP_SCALE, Math.max(LEAST_STOP, num.stop * Math.min(1, this.cast.power))); this.stopAt = this.t + STOP_REST; }
     this.touched?.(unit);
   }
-  private each(center: THREE.Vector3, radius: number, f: (u: Combatant) => void): number {
-    let n = 0; for (const team of TEAMS) { const list = this.ctx.combat.query(center, radius, team, struck).slice(); for (const u of list) f(u); n += list.length; } return n;
+  /** `from`un `rise` üstünden bakınca siperin arkasında kalmıyor mu. */
+  sees(from: THREE.Vector3, unit: Combatant, rise = 0): boolean { return seen(this.ctx, eye.copy(from).setY(from.y + rise), unit); }
+  /** Alanda açıkta duran herkes. */
+  around(center: THREE.Vector3, radius = this.num.radius, rise = BURST): Combatant[] { return TEAMS.flatMap((team) => this.ctx.combat.query(center, radius, team, struck).filter((u) => this.sees(center, u, rise))); }
+  private each(center: THREE.Vector3, radius: number, f: (u: Combatant) => void, from = center, rise = BURST): number {
+    let n = 0; for (const team of TEAMS) { const list = this.ctx.combat.query(center, radius, team, struck).filter((u) => this.sees(from, u, rise)); for (const u of list) f(u); n += list.length; } return n;
   }
   /** Küre; kenara doğru azalır. Vurulan sayısını verir. `push` eksiyse içeri çeker, ortayı aşırmaz. */
   blast(center: THREE.Vector3, radius = this.num.radius, share = 1, push = this.num.push): number {
@@ -175,7 +184,7 @@ export class Act implements SpellInstance {
   /** Bakış yönünde dilim; `reach` yarım açının kosinüsü. `touch` her vurulan için bir kez. */
   sweep(reach: number, share = 1, radius = this.num.radius, touch?: (u: Combatant) => void): number {
     let hits = 0;
-    this.each(this.origin, radius, (u) => { way.subVectors(u.position, this.origin).setY(0); const d = way.length(); if (d < u.radius + 0.6 || way.dot(this.dir) / d > reach) { hits++; touch?.(u); this.hurt(u, share, way.x + this.dir.x, way.z + this.dir.z); } });
+    this.each(this.origin, radius, (u) => { way.subVectors(u.position, this.origin).setY(0); const d = way.length(); if (d < u.radius + 0.6 || way.dot(this.dir) / d > reach) { hits++; touch?.(u); this.hurt(u, share, way.x + this.dir.x, way.z + this.dir.z); } }, this.origin, CHEST);
     return hits;
   }
   /** İki nokta arasındaki çizgiye değen herkes, uzaklık sırasıyla. */
@@ -184,7 +193,7 @@ export class Act implements SpellInstance {
     this.each(middle, len / 2 + radius, (u) => {
       near.copy(u.position); const s = THREE.MathUtils.clamp((near.x - from.x) * ux + (near.y + u.height * 0.5 - from.y) * uy + (near.z - from.z) * uz, 0, len), y = from.y + uy * s;
       const flat = Math.hypot(near.x - from.x - ux * s, near.z - from.z - uz * s); if (flat <= radius + u.radius && y > near.y - radius && y < near.y + u.height + radius) found.push([s, u]);
-    });
+    }, from, 0);
     found.sort((p, q) => p[0] - q[0]); for (const [s, u] of found) f(u, s);
   }
   /** Oyuncuyu kaydırır; katıya gelince durur. Varınca (`share` 1) bırakır: büyü sürse de oyuncu yürür. */

@@ -6,11 +6,11 @@ export class Veil {
   private shade = 0;
   private work: (() => void) | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, /** En çok bu kadar kapalı kalır, sn. */ private readonly patience = PATIENCE) {
     this.el.style.cssText = `position:absolute;inset:0;background:${COLOR};opacity:0;pointer-events:none`;
     parent.append(this.el);
   }
-  /** `ready` verilirse perde o doğru olana, en çok `PATIENCE` saniye kapalı kalır. */
+  /** `ready` verilirse perde o doğru olana, en çok `patience` saniye kapalı kalır. */
   over(work: () => void, ready: () => boolean = () => true): void { this.work = work; this.ready = ready; }
   /** Perde birden iner ve hemen açılmaya başlar: herkes yer değiştirirken. */
   dip(): void { this.shade = 1; this.wait = 0; }
@@ -25,7 +25,7 @@ export class Veil {
     if (this.shade < 1 || !this.work) return;
     this.work();
     this.work = null;
-    this.wait = PATIENCE;
+    this.wait = this.patience;
   }
   dispose(): void { this.el.remove(); }
 }

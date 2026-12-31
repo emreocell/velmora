@@ -1,9 +1,11 @@
 /** Düellonun gerçek uygulaması, betikle. `&ekran=giris|yok|oda|hazirlik|robot|sayim|dovus|tur|sonuc|kayip|menu|ayar|kopuk|yeniden|degis`; `&dil=en`. Sunucu yoktur: hat bellektedir, rakip robottur.
  *  `dalis` rakip yükselip dalar (yaklaşık 1–2 sn), `&silah=sword|staff|bow` onunkidir.
  *  `giris` sunucusu olan, `yok` olmayan giriş; `oda` rakip beklerken, `hazirlik` ikisi de odadayken. `&kural={"arms":2,"fly":false}` odanın kuralları, `&konuk=1` odayı öteki kurar, `&ac=1` kurallar açık.
+ *  `&gez=gok,avlu` odadayken arenaları sırayla gezer, her birinden sonra kartta duranları yazar.
  *  `&giysi=cirak` ikisine de aynı kıyafeti giydirir. `&dur=1` çekim başlayana dek zamanı tutar. */
 import type { PerspectiveCamera } from 'three';
 import type { Lab } from '../contracts';
+import { breath } from '../app/warmup';
 import { STEP } from '../core/loop';
 import { DuelApp } from '../duel/app';
 import { Bot, GENTLE } from '../duel/bot';
@@ -32,18 +34,22 @@ const lab: Lab = {
     const watch = (at: number): void => { const { position: p, rig } = app.player, { position: q } = app.bout!.foe; app.game.input.set('script', 'forward', at >= 0 && at < 0.6); rig.yaw = Math.atan2(p.x - q.x, p.z - q.z) + 0.3; rig.pitch = Math.min(0.5, Math.max(0, q.y - p.y - 1) / Math.max(6, Math.hypot(q.x - p.x, q.z - p.z))); };
     const frame = (dt: number): void => { room.step(dt); if (plays && app.bout!.fighting) self.step(dt); if (dive === null) other.step(dt); else { const at = dive += dt; for (const [key] of DIVE) table.game.input.set('script', key, DIVE.some(([k, from, to]) => k === key && at >= from && at < to)); watch(at); } app.advance(dt); table.game.advance(dt); };
     const run = (n: number): void => { for (let i = 0; i < n; i++) frame(STEP); }, until = (done: () => boolean): void => { for (let i = 0; i < LIMIT && !done(); i++) frame(STEP); };
-    const { client } = session, enter = (): void => { if (guest) { foe.propose(terms); room.join(foe, '', 'Deniz'); until(() => foe.inRoom); session.enter(foe.code, 'Ada'); } else { session.open('Ada', terms); until(() => client.inRoom); room.join(foe, client.code, 'Deniz'); } until(() => client.rival !== null); run(SETTLE); }, begin = (): void => { enter(); foe.wear(FOE, true); session.wear(ME, true); until(() => client.view.phase === 'count'); }, fight = (): void => { begin(); until(() => client.view.phase === 'fight'); };
-    if (want === 'oda') { session.open('Ada', terms); until(() => client.inRoom); run(SETTLE); }
-    if (want === 'hazirlik') { enter(); foe.wear(FOE, true); run(SETTLE); }
-    if (want === 'robot') { await session.spar('Ada', terms); until(() => client.rival !== null); run(SETTLE); }
-    if (want === 'sayim') begin();
-    if (want === 'dovus') { fight(); until(() => client.hp < 80 || client.foeHp < 80); }
-    if (want === 'dalis') { begin(); plays = false; dive = -Infinity; until(() => client.view.phase === 'fight'); dive = 0; }
-    if (want === 'tur') { fight(); until(() => client.view.phase === 'rest'); }
-    if (want === 'sonuc' || want === 'kayip') { begin(); until(() => client.view.phase === 'done'); run(60 * 3); }
-    if (want === 'yeniden' || want === 'degis') { await session.spar('Ada', terms); until(() => client.rival !== null); session.wear(ME, true); until(() => client.view.phase === 'done'); run(60 * 3); if (want === 'degis') app.bout!.gather(); else { session.again(); until(() => client.view.phase === 'fight'); } run(SETTLE); }
-    if (want === 'menu' || want === 'ayar') { fight(); run(SETTLE); app.ui.go('pause'); if (want === 'ayar') app.ui.go('settings'); plays = false; }
-    if (want === 'kopuk') { fight(); run(SETTLE); room.wires[0]!.b.close(); }
+    const { client } = session, built = async (): Promise<void> => { frame(STEP); while (app.moving) { frame(STEP); await breath(); } }, enter = async (): Promise<void> => { if (guest) { foe.propose(terms); room.join(foe, '', 'Deniz'); until(() => foe.inRoom); session.enter(foe.code, 'Ada'); } else { session.open('Ada', terms); until(() => client.inRoom); room.join(foe, client.code, 'Deniz'); } until(() => client.rival !== null); await built(); run(SETTLE); }, begin = async (): Promise<void> => { await enter(); foe.wear(FOE, true); session.wear(ME, true); until(() => client.view.phase === 'count'); }, fight = async (): Promise<void> => { await begin(); until(() => client.view.phase === 'fight'); };
+    if (want === 'oda') { session.open('Ada', terms); until(() => client.inRoom); await built(); run(SETTLE); }
+    if (want === 'hazirlik') { await enter(); foe.wear(FOE, true); run(SETTLE); }
+    if (want === 'robot') { await session.spar('Ada', terms); until(() => client.rival !== null); await built(); run(SETTLE); }
+    if (want === 'sayim') await begin();
+    if (want === 'dovus') { await fight(); until(() => client.hp < 80 || client.foeHp < 80); }
+    if (want === 'dalis') { await begin(); plays = false; dive = -Infinity; until(() => client.view.phase === 'fight'); dive = 0; }
+    if (want === 'tur') { await fight(); until(() => client.view.phase === 'rest'); }
+    if (want === 'sonuc' || want === 'kayip') { await begin(); until(() => client.view.phase === 'done'); run(60 * 3); }
+    if (want === 'yeniden' || want === 'degis') { await session.spar('Ada', terms); until(() => client.rival !== null); await built(); session.wear(ME, true); until(() => client.view.phase === 'done'); run(60 * 3); if (want === 'degis') app.bout!.gather(); else { session.again(); until(() => client.view.phase === 'fight'); } run(SETTLE); }
+    if (want === 'menu' || want === 'ayar') { await fight(); run(SETTLE); app.ui.go('pause'); if (want === 'ayar') app.ui.go('settings'); plays = false; }
+    if (want === 'kopuk') { await fight(); run(SETTLE); room.wires[0]!.b.close(); }
+    for (const arena of query.get('gez')?.split(',') ?? []) {
+      const from = performance.now(); session.propose(readTerms({ ...terms, arena })); until(() => client.terms.arena === arena); await built(); run(30); app.render(); const { geometries, textures } = ctx.renderer.info.memory;
+      console.warn('arena', arena, 'ağ', geometries, 'doku', textures, 'program', ctx.renderer.info.programs?.length, 'sn', ((performance.now() - from) / 1000).toFixed(1));
+    }
     if (query.has('ac')) document.querySelector<HTMLElement>('[data-key="rules"]')?.click(); run(1);
     // Çekim zamanı tam adımla yürütür, sayfanın kendi döngüsü yürütmez.
     const still = query.has('dur'); let done = 0;

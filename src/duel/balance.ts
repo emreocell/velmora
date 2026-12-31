@@ -26,8 +26,6 @@ export const PAIR_BOW = 1.06;
 /** Tek silahta yay yakın dövüşe geçemez. Uçuşla kılıç arayı daha kolay kapatır. */
 export const SOLO_FLIGHT: Record<Weapon, number> = { sword: 0.9, staff: 1, bow: 1.09 };
 export const SOLO_GROUND: Record<Weapon, number> = { sword: 0.94, staff: 0.98, bow: 1 };
-/** Uçuş: raunt başına soluk (sn) ve arenanın tavanı (m). */
-export const FLIGHT = { seconds: 7, ceiling: 13 } as const;
 
 const SPELL_BLOWS: Record<SpellId, Blow> = {
   'sword-fire': { damage: 8.3, poise: 34, freeze: 0 },

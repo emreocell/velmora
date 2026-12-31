@@ -14,6 +14,7 @@ export interface Front {
   readonly session: Session;
   /** Rakip bul, açık odalar, turnuva. */ readonly meet: Meetup;
   /** Oyun kurulana dek boş. */ readonly bout: Bout | null;
+  /** Yeni arena kuruluyor. */ readonly moving: boolean;
   readonly profile: Profile;
   /** Arkadaşın bağlantısıyla gelen kod. */ readonly invited: string; /** Bağlantıyla çağrılan turnuvanın kodu. */ readonly summoned: string;
   /** Odanın ve turnuvanın bağlantısı. */ link(code: string): string; cupLink(code: string): string;

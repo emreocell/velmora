@@ -44,7 +44,7 @@ export class Hunt {
     if (this.state === 'wait') { this.state = 'called'; this.foe = find.foe; this.goAt = this.now + (session.practice ? NOTICE : 0); this.desk.ring(); }
     if (this.state === 'called' && this.now >= this.goAt) {
       this.state = 'going'; this.hosted = this.settling = false;
-      if (find.side === 'host') session.open(this.desk.name(), USUAL); else session.enter(find.code, this.desk.name());
+      if (find.side === 'host') session.roam(this.desk.name()); else session.enter(find.code, this.desk.name());
     }
     if (this.state !== 'going') return false;
     const { client, trouble } = session; if (trouble) { salon.cancel(); this.fail(trouble); return false; }

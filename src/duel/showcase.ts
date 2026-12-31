@@ -1,7 +1,6 @@
 /** Düellonun sinema kamerası: hazırlıkta iki kahramanı yan yana, sonuçta kazananı gösterir; dövüş başlarken omza süzülür. Sol yan hep yazılara kalır. */
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { lerp } from '../player/maths';
-import { RING } from './arena';
 import type { Bout } from './bout';
 import { other } from './rules';
 
@@ -19,8 +18,8 @@ const END = { far: 4.2, up: 1.15, pitch: 0.02, fov: 38, from: 0.55, arc: 0.55, a
 const REST = { hold: 0.7, pitch: 0.09, far: 1.4 };
 /** Kazananın ardından geliş, sn. */
 const FOLLOW = 0.25;
-/** Kamera halkanın taşından dışarı taşmaz, m. */
-const INSIDE = 17.2;
+/** Kamera halkanın kenarına bundan çok yaklaşmaz, m. */
+const MARGIN = 0.8;
 /** Omza dönüş ve sinemaya geçiş, sn. */
 const GLIDE = { out: 1.5, into: 1.1, calm: 0.6, lift: 0.5 };
 const smoother = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
@@ -67,7 +66,7 @@ export class Showcase {
   private meet(aspect: number, dt: number): void {
     this.left = lerp(this.text, this.left, this.age > RESET ? Math.exp(-dt / RESET) : 0);
     this.rise = lerp(this.sky ? 1 : 0, this.rise, Math.exp(-dt / SKY.seconds)); const { left } = this, room = 1 - MEET.edge - left, half = Math.tan((MEET.fov / 360) * Math.PI) * aspect, far = Math.min(MEET.far, Math.max(MEET.near, MEET.span / (2 * half * room)));
-    const x = (1 - 2 * left - room) * half * far, z = RING.meet(0).z + far, sway = Math.sin((this.age / MEET.swaySeconds) * Math.PI * 2) * MEET.sway * (1 - this.calm);
+    const x = (1 - 2 * left - room) * half * far, z = this.bout.plan.field.meet(0).z + far, sway = Math.sin((this.age / MEET.swaySeconds) * Math.PI * 2) * MEET.sway * (1 - this.calm);
     this.at.set(x + sway, this.ground(x, z) + MEET.up, z); this.turn.setFromEuler(euler.set(lerp(MEET.pitch, SKY.pitch, this.rise), sway * -0.05, 0)); this.fov = MEET.fov;
   }
   /** Kazananın yüzünün baktığı yan bir kez alınır; düşen rakip kadrajın içinde kalabilir. */
@@ -80,7 +79,7 @@ export class Showcase {
   private end(aspect: number, rest: boolean): void {
     const { focus, at } = this, far = END.far * (rest ? REST.far : 1), a = this.facing + Math.PI + END.from + Math.sin((this.age / END.arcSeconds) * Math.PI * 2) * END.arc * (1 - this.calm);
     at.set(focus.x + Math.sin(a) * far, 0, focus.z + Math.cos(a) * far);
-    const out = Math.hypot(at.x, at.z); if (out > INSIDE) { at.x *= INSIDE / out; at.z *= INSIDE / out; }
+    const out = Math.hypot(at.x, at.z), inside = this.bout.plan.field.radius - MARGIN; if (out > inside) { at.x *= inside / out; at.z *= inside / out; }
     at.y = this.ground(at.x, at.z) + END.up;
     // Maçı alan sağ üçte birde dursun diye bakış sola kaçırılır.
     const yaw = Math.atan2(at.x - focus.x, at.z - focus.z), aside = rest ? 0 : Math.atan(Math.tan((END.fov / 360) * Math.PI) * aspect * END.aside);
@@ -90,4 +89,4 @@ export class Showcase {
 }
 
 /** Rakip daha gelmediyse duracağı yer. */
-export const rivalSpot = (bout: Bout): { x: number; z: number } => RING.meet(other(bout.client.seat));
+export const rivalSpot = (bout: Bout): { x: number; z: number } => bout.plan.field.meet(other(bout.client.seat));

@@ -38,7 +38,7 @@ export const glassLightning: Stage = (a) => {
   };
   const clear = (): number => first + (stops.length - 1) * HOP_GAP + FROZEN_SECONDS;
   a.at(0, () => { // sıra, vuruş başlamadan bellidir: hep en yakındaki
-    a.sound('react_frost_storm', start); lake.place(a.ctx.terrain, a.target.x, a.target.z, a.cast.seed); const left = (['enemy', 'neutral'] as const).flatMap((team) => a.ctx.combat.query(a.target, num.radius, team, []).slice()); let at = start;
+    a.sound('react_frost_storm', start); lake.place(a.ctx.terrain, a.target.x, a.target.z, a.cast.seed); const left = a.around(a.target); let at = start;
     while (stops.length < HOPS && left.length) { let k = 0; left.forEach((c, i) => { if (c.position.distanceToSquared(at) < left[k]!.position.distanceToSquared(at)) k = i; }); const c = left.splice(k, 1)[0]!; units.push(c); stops.push(at = c.position.clone().setY(c.position.y + c.height * 0.6)); }
     for (let i = stops.length; i < 3; i++) { const s = i * 2.1 + rng.range(-0.4, 0.4), r = rng.range(3, 5.5), x = a.target.x + Math.cos(s) * r, z = a.target.z + Math.sin(s) * r; units.push(null); stops.push(new THREE.Vector3(x, a.ground(x, z) + 0.1, z)); }
   });

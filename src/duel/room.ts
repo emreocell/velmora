@@ -1,4 +1,5 @@
 /** Tek oda: iki koltuk, maç ve hakemler. Yetki buradadır; istemciler yalnız bildirir. Ad dışında kişisel bilgi tutmaz. */
+import { mightIn } from './arena/fields';
 import { BLOWS, ROWS, groundMight } from './balance';
 import { Judge } from './judge';
 import { DEFAULT_GEAR, type ClientMsg, type Gear, type Refusal, type ServerMsg } from './protocol';
@@ -70,7 +71,10 @@ export class Room {
       case 'again': if (this.match.phase === 'done') this.dress(seat, chair.gear, m.rev === this.rev); return;
       case 'terms': if (seat === this.owner) this.amend(m.terms); return;
       case 'swap': if (judge.swap(m.weapon, m.t, now)) foe?.post?.({ k: 'swap', seat, weapon: m.weapon }); else chair.post?.({ k: 'swap', seat, weapon: judge.weapon }); return;
-      case 'pose': if (judge.place(m, now)) foe?.post?.({ ...m, t: judge.pose!.t }); return;
+      case 'pose': {
+        if (!judge.place(m, now)) return; foe?.post?.({ ...m, t: judge.pose!.t });
+        const fall = live && judge.fell() ? this.match.tumble(seat) : null; if (fall) this.tell({ k: 'fell', seat, ...fall }); return;
+      }
       case 'dodge': judge.dodge(m.t, m.roll, now); return;
       case 'drop': if (judge.drop(m.n, m.t, now)) foe?.post?.({ k: 'drop', n: m.n }); return;
       case 'seen': { const shot = foe?.judge.shots.get(m.n); if (shot) shot.late = Math.min(MOST_LATE, m.late); return; }
@@ -104,7 +108,8 @@ export class Room {
       if (now < b.earliest || ((victim.judge.pose?.t ?? -Infinity) < b.screen && now < b.by)) continue;
       this.blows.splice(i--, 1);
       if (victim.judge.dodged(b.screen)) { this.tell({ k: 'dodged', n: b.n, seat }); continue; }
-      const s = this.match.strike(seat, BLOWS[b.id]!, b.share, now, terms.fly || terms.arms === 1 ? 1 : groundMight(b.id));
+      const blow = BLOWS[b.id]!, might = (terms.fly || terms.arms === 1 ? 1 : groundMight(b.id)) * mightIn(terms, blow.weapon);
+      const s = this.match.strike(seat, blow, b.share, now, might);
       if (s) this.tell({ k: 'struck', seat, n: b.n, id: b.id, damage: s.damage, hp: s.hp, control: s.control, seconds: s.seconds, dir: b.dir, now });
     }
   }

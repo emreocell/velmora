@@ -45,6 +45,20 @@
 .duel-ui .picks.read button { cursor: var(--imlec); opacity: 0.38; }
 .duel-ui .picks.read [aria-checked='true'] { opacity: 1; }
 
+/* Arena resimleri */
+.duel-room .rules .here { width: 62px; height: 35px; margin-right: -1em; object-fit: cover; border-radius: 5px 3px 6px 4px; }
+.duel-ui .duel-form .arenas { align-items: flex-start; flex-wrap: nowrap; min-height: 0; margin-top: 0.55em; }
+.duel-form .arenas .shelf { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.duel-ui .duel-form .arena { display: grid; gap: 1px; width: 124px; padding: 0; opacity: 1; text-align: left; }
+.arena .view { position: relative; display: block; aspect-ratio: 124 / 74; }
+.arena .view img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; filter: saturate(0.7) brightness(0.72); transition: filter 0.2s; }
+.arena .view .edge { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.duel-ui .duel-form .arena .star { position: absolute; left: auto; right: 8px; top: 8px; }
+.arena:is(:hover, :focus-visible):not(:disabled) img, .arena[aria-checked='true'] img { filter: none; }
+.arena .name { font-size: 0.88em; opacity: 0.78; white-space: nowrap; }
+.arena[aria-checked='true'] .name { opacity: 1; }
+.duel-form .said { min-height: 1.5em; max-width: none; margin: 0.15em 0 0.3em; opacity: 0.9; }
+
 /* Sonuç */
 .duel-end h1 { font-size: calc(128px * var(--k)); padding-bottom: 0.2em; }
 .duel-end .lead { margin-top: -0.3em; }
@@ -117,6 +131,17 @@
   .narrow .duel-room .head h1 { font-size: min(46px, 10cqw); }
   .duel-room .copy { font-size: 1em; }
 }
+/* Turnuva sütunu dar: dört resim tek sırada küçülür */
+.duel-cups .arenas .shelf { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; min-width: 0; }
+.duel-ui .duel-cups .arena { width: auto; }
+/* Dört resim yan yana sığar */
+@container (max-width: 559px) {
+  .duel-ui .duel-form .arenas { flex-wrap: wrap; }
+  .duel-form .arenas .shelf { display: grid; flex: 0 0 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; width: 100%; }
+  .duel-ui .duel-form .arena { width: auto; }
+  .duel-form .arena .name { font-size: 0.7em; }
+  .duel-ui .duel-form .arena .star { right: 2px; top: 2px; }
+}
 /* Kısa dar telefon: kod ve bağlantı tek satırda */
 @container (max-width: 559px) and (max-height: 760px) {
   .narrow .duel-room .pane .picks { min-height: 52px; }
@@ -144,7 +169,9 @@
 /* Yan tutulan telefon: tek ekrana sığsın diye işaretler ve açıklamalar çekilir */
 @container (max-height: 470px) and (min-width: 560px) {
   .duel-room .column { left: 28px; font-size: 0.9em; }
-  .duel-ui:not(.narrow) .duel-room .over, .duel-room .line { display: none; }
+  .duel-ui:not(.narrow) .duel-room .over, .duel-room .line:not(.said) { display: none; }
+  .duel-ui .duel-form .arena { width: 100px; }
+  .duel-ui .duel-form .arenas { margin-top: 0.3em; }
   .duel-room h1 { font-size: 46px; padding-bottom: 0.1em; }
   .duel-room .rules, .duel-room .pane .picks, .duel-room .pane .picks.short { min-height: 38px; gap: 0 1.45em; }
   .duel-room .rules button, .duel-room .pick { min-height: 38px; }

@@ -12,7 +12,7 @@ import type { Gear } from '../duel/protocol';
 import { USUAL, type Terms } from '../duel/terms';
 
 const ME: Gear = { weapon: 'staff', spare: 'bow', element: 'storm', outfit: 'gokcizer' };
-const NAMES = ['Deniz', 'Kuzey Yılmaz', 'Mavi'], HARD: Terms = { arms: 1, fly: false, life: 2, wins: 1 }, LONG: Terms = { arms: 2, fly: true, life: 1.5, wins: 3 };
+const NAMES = ['Deniz', 'Kuzey Yılmaz', 'Mavi'], HARD: Terms = { arena: 'avlu', arms: 1, fly: false, life: 2, wins: 1 }, LONG: Terms = { arena: 'gok', arms: 2, fly: true, life: 1.5, wins: 3 };
 const LIMIT = 60 * 60;
 
 const lab: Lab = {

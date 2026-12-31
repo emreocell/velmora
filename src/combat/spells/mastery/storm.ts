@@ -47,7 +47,7 @@ export const leaping = (last: boolean): Stage => (a) => {
     for (let i = 0; i < (last ? 5 : 2); i++) { const r = rng.range(0.9, 1.7); HOOP.center.copy(foot).setY(foot.y + rng.range(0.4, 1.8)); HOOP.x.set(1, rng.range(-0.3, 0.3), 0).normalize(); HOOP.y.set(0, rng.range(-0.3, 0.3), 1).normalize(); (i % 2 ? gold : sky).add(Object.assign(HOOP, { r0: r * 0.6, r1: r, from: rng.range(0, TAU), sweep: rng.range(3, 5), rise: rng.range(-0.1, 0.4), width: i % 2 ? 0.08 : rng.range(0.14, 0.26), spin: 2.4, delay: i * 0.05, tone: i % 2 ? 0.4 : -0.2, heat: 0.8, seed: rng.range(0, 9) })); }
     if (u) { met.add(u); p.subVectors(point, from); a.hurt(u, last ? BITE.last : BITE.usual, p.x, p.z, 1.5); }
   };
-  const next = (): Combatant | null => { const from = stops.at(-1)?.point ?? start; let best: Combatant | null = null, near = Infinity; for (const u of a.ctx.combat.query(from, LEAP, 'enemy', found)) { const d = u.position.distanceTo(from); if (u.alive && !met.has(u) && d < near) { best = u; near = d; } } return best; };
+  const next = (): Combatant | null => { const from = stops.at(-1)?.point ?? start; let best: Combatant | null = null, near = Infinity; for (const u of a.ctx.combat.query(from, LEAP, 'enemy', found)) { const d = u.position.distanceTo(from); if (u.alive && !met.has(u) && d < near && a.sees(from, u)) { best = u; near = d; } } return best; };
   for (let i = 0; i < (last ? HOPS.last : HOPS.usual); i++) a.at(FROM + i * HOP, () => { const u = next(); if (u || i < 2) land(FROM + i * HOP, u); }); // komşu yoksa toprağa iner
   const draw = (t: number): void => {
     arc.begin(); let from = start;

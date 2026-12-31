@@ -11,7 +11,7 @@ const NAMES = ['Ada', 'Deniz', 'Kuzey', 'Mavi'];
 /** Dört kişi koda girer, hazır olur, kura çekilir. */
 async function seated(): Promise<{ w: World; at(name: string): Person }> {
   const w = new World(); worlds.push(w); for (const n of NAMES) w.add(n); await w.run(0.5); const [first, ...others] = w.people as [Person, ...Person[]];
-  first.meet.setUp({ arms: 3, fly: true, life: 1, wins: 1 }, 'open', ''); await w.run(0.3); const { code } = first.meet.salon.view.cup!; expect([...code].every((c) => LETTERS.includes(c))).toBe(true);
+  first.meet.setUp({ arena: 'halka', arms: 3, fly: true, life: 1, wins: 1 }, 'open', ''); await w.run(0.3); const { code } = first.meet.salon.view.cup!; expect([...code].every((c) => LETTERS.includes(c))).toBe(true);
   for (const p of others) p.meet.join({ code }); await w.run(0.3); expect(first.meet.salon.view.cup!.players.map((p) => p.name)).toEqual(NAMES); for (const p of w.people) { expect(p.meet.page).toBe('cup'); p.meet.salon.ready(true); }
   await w.run(0.3); expect(first.meet.salon.view.cup!.phase).toBe('semi'); return { w, at: (name) => w.people.find((p) => p.name === name)! };
 }
@@ -27,7 +27,7 @@ const fight = async (w: World, a: Person, b: Person): Promise<Person> => {
 };
 /** Maç oynanır, `loser`in canı biter; `null` ise ikisi birden düşer. */
 async function play(w: World, a: Person, b: Person, loser: Person | null): Promise<void> {
-  const host = await fight(w, a, b), { fighters } = book(host); if (loser === null) book(host).round = mostRounds({ arms: 3, fly: true, life: 1, wins: 1 }); for (const p of [a, b]) if (loser === null || p === loser) fighters[p.session.client.seat as Seat].hp = 0; (book(host) as unknown as { fallAt: number }).fallAt = 0; await w.until(() => a.session.client.view.phase === 'done' && b.session.client.view.phase === 'done');
+  const host = await fight(w, a, b), { fighters } = book(host); if (loser === null) book(host).round = mostRounds({ arena: 'halka', arms: 3, fly: true, life: 1, wins: 1 }); for (const p of [a, b]) if (loser === null || p === loser) fighters[p.session.client.seat as Seat].hp = 0; (book(host) as unknown as { fallAt: number }).fallAt = 0; await w.until(() => a.session.client.view.phase === 'done' && b.session.client.view.phase === 'done');
 }
 
 describe('turnuva', () => {

@@ -237,5 +237,6 @@ export class Kit {
     return { solid, cloth };
   }
 
-  dispose(): void { this.probe.dispose(); for (const list of this.pieces.values()) for (const p of list) if (p.lite !== p.geometry) p.lite.dispose(); for (const { solid, cloth } of this.looks.values()) { solid.dispose(); cloth.dispose(); } }
+  /** Resimler bellekte durur ama kartta yer tutmaz; yeniden gerekince iner. */
+  dispose(): void { this.probe.dispose(); for (const list of this.pieces.values()) for (const p of list) if (p.lite !== p.geometry) p.lite.dispose(); for (const { solid, cloth } of this.looks.values()) for (const m of [solid, cloth]) { for (const t of [m.map, m.normalMap, m.emissiveMap]) t?.dispose(); m.dispose(); } }
 }

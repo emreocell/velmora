@@ -55,7 +55,7 @@ export const stormEye: Stage = (a) => {
   });
   a.at(close, () => { a.impact(hub); a.ctx.audio.duck(0.6, 0.25); a.ctx.cameraFx.shake(0.25, 0.4); });
   for (let k = 0; k < SPURS; k++) { const beat = close + 0.18 + k * ((gone - close - 0.5) / SPURS) + (k % 2) * 0.09; a.at(beat, () => { // taçtan içeri; hedef varsa onu bulur
-    const near = (['enemy', 'neutral'] as const).flatMap((team) => a.ctx.combat.query(hub, num.radius, team, []).slice()), unit = near.length ? near[k % near.length]! : null, s = unit ? Math.atan2(unit.position.z - hub.z, unit.position.x - hub.x) + rng.range(-0.5, 0.5) : k * 2.39996, r = rng.range(EYE + 0.8, FOOT);
+    const near = a.around(hub), unit = near.length ? near[k % near.length]! : null, s = unit ? Math.atan2(unit.position.z - hub.z, unit.position.x - hub.x) + rng.range(-0.5, 0.5) : k * 2.39996, r = rng.range(EYE + 0.8, FOOT);
     p.set(hub.x + Math.cos(s) * r, hub.y + crownAt(r) + 0.3, hub.z + Math.sin(s) * r); if (unit) q.copy(unit.position); else { q.set(hub.x + Math.cos(s + 0.6) * 2.4, 0, hub.z + Math.sin(s + 0.6) * 2.4); q.y = a.ground(q.x, q.z); }
     line.strike(p, q, SPUR, rng); lit = beat; cloud.flash.set(p.x, p.y - 0.4, p.z, 0); glow.position.copy(q).lerp(p, 0.35); a.ctx.atmosphere.flash = Math.max(a.ctx.atmosphere.flash, 0.25); a.ctx.cameraFx.shake(0.24, 0.14); a.sound('sword_storm_hit', q, 0.55);
     if (unit) a.hurt(unit, 1 / 4, hub.x - unit.position.x, hub.z - unit.position.z); a.mark({ kind: 'glass', x: q.x, z: q.z, radius: 0.8, strength: 0.75 });

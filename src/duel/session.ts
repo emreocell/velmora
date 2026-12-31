@@ -9,7 +9,7 @@ import { DuelClient, type DuelEvents } from './client';
 import { LocalRoom } from './local';
 import type { Table } from './open';
 import type { ClientMsg, Gear, ServerMsg } from './protocol';
-import { USUAL, type Terms } from './terms';
+import { ARENAS, USUAL, type Terms } from './terms';
 
 export type { Trouble } from '../net/line';
 export interface Wiring extends Wire {
@@ -45,6 +45,7 @@ export class Session extends Line<ClientMsg, ServerMsg> {
   protected get met(): boolean { return this.client.rival !== null; }
 
   open(name: string, terms: Terms = USUAL): void { this.leave(); this.client.propose(terms); this.ask('', name); }
+  /** Rakip bulununca: her zamanki kurallar, rastgele bir arena. */ roam(name: string): void { this.open(name, { ...USUAL, arena: ARENAS[Math.floor(this.w.rng.next() * ARENAS.length)]! }); }
   enter(code: string, name: string): void { this.leave(); this.ask(code, name); }
   /** Yenilenen sayfa, sakladığı anahtarla maçtaki koltuğuna döner. */
   resume(code: string, key: string, name: string): void { this.leave(); Object.assign(this.client, { code, key }); this.ask(code, name); }

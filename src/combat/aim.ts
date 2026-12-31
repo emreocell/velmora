@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Combatant, GameContext, SpellCast } from '../contracts';
 import type { HuntCast } from './act';
 import { PLUNGE, type Row } from './balance';
+import { BURST, halt, seen } from './cover';
 
 /** Kılıçta fazladan menzil (m) ve kilit açısı (kosinüs) */
 const LUNGE = 1.4;
@@ -40,20 +41,20 @@ const LOCK = { steady: 0.09, hip: 0.24, near: 0.0006 };
 export const aimAt = (ctx: GameContext, num: Row, hero: Combatant, cast: SpellCast, steady = false, prey: Combatant | null = null): SpellCast => {
   const { origin, target } = cast, sword = num.weapon === 'sword', flies = num.weapon === 'bow' || (num.weapon === 'staff' && num.mana === 0); origin.copy(hero.position); origin.y += (hero as Raised).raised ?? 0; ctx.camera.getWorldPosition(eye); ctx.camera.getWorldDirection(look);
   chest.copy(origin).setY(origin.y + CHEST); if (!sword) eye.addScaledVector(look, Math.max(0, way.subVectors(chest, eye).dot(look))); // kamerayla kahraman arasında kalan şey hedef değildir
-  const reach = sword ? num.range + LUNGE : num.range, far = reach + eye.distanceTo(origin); let best = sword ? -SWORD_LOCK : steady ? LOCK.steady : LOCK.hip, unit: Combatant | null = prey?.alive && prey.position.distanceTo(origin) - prey.radius < reach ? prey : null; if (unit) point.copy(unit.position).setY(unit.position.y + unit.height * 0.55);
+  const reach = sword ? num.range + LUNGE : num.range, far = reach + eye.distanceTo(origin); let best = sword ? -SWORD_LOCK : steady ? LOCK.steady : LOCK.hip, unit: Combatant | null = prey?.alive && prey.position.distanceTo(origin) - prey.radius < reach && seen(ctx, chest, prey) ? prey : null; if (unit) point.copy(unit.position).setY(unit.position.y + unit.height * 0.55);
   if (!unit) for (const team of TEAMS) for (const u of ctx.combat.query(origin, reach, team, found)) {
     let k: number; if (sword) { way.copy(u.position).sub(origin).setY(0); spot.copy(look).setY(0).normalize(); k = -way.normalize().dot(spot); } else { const gap = gapTo(u, eye, way); k = gap + LOCK.near * way.distanceTo(eye); if (gap > (steady ? LOCK.steady : LOCK.hip)) continue; }
-    if (k < best) { best = k; unit = u; if (!sword) point.copy(way); }
+    if (k < best) { if (!sword) spot.copy(way); if (!seen(ctx, chest, u)) continue; best = k; unit = u; if (!sword) point.copy(spot); }
   }
   (cast as HuntCast).prey = unit; if (unit) target.copy(flies ? point : unit.position); else {
     const land = ctx.terrain.raycast(eye, look, far, spot), free = Math.min(land ? land.distanceTo(eye) : far, ctx.solids.raycast(eye, look, far, 0.1)); target.copy(eye).addScaledVector(look, free);
   }
   if (flies) {
-    way.subVectors(target, chest); if (way.length() < LEAST_GAP) way.copy(look).setLength(LEAST_GAP); target.copy(chest).add(way.clampLength(0, num.range));
+    way.subVectors(target, chest); if (way.length() < LEAST_GAP) way.copy(look).setLength(LEAST_GAP); target.copy(chest).add(way.clampLength(0, num.range)); halt(ctx, chest, target);
     if (way.setY(0).lengthSq() < 1e-4) way.copy(look).setY(0); cast.dir.copy(way).normalize(); return cast;
   }
   way.subVectors(target, origin).setY(0); if (way.dot(look) < 0 || way.length() < LEAST_GAP) way.copy(look).setY(0).setLength(Math.max(LEAST_GAP, way.length())); // çok yakına bakınca ileriyi al
-  const gap = Math.min(num.range, way.length()); way.setLength(gap); target.set(origin.x + way.x, target.y, origin.z + way.z); if (!unit || !sword) target.y = ctx.terrain.heightAt(target.x, target.z);
+  const gap = Math.min(num.range, way.length()); way.setLength(gap); target.set(origin.x + way.x, target.y, origin.z + way.z); spot.copy(target).setY((sword ? origin.y : target.y) + BURST); if (halt(ctx, chest, spot)) { target.x = spot.x; target.z = spot.z; } if (!unit || !sword) target.y = ctx.terrain.heightAt(target.x, target.z);
   cast.dir.copy(way).normalize(); return cast;
 };
 

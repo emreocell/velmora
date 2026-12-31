@@ -12,7 +12,7 @@ import { toneOf } from './palette';
 import { ribbonSpec, ribbons } from './ribbon';
 import { UP, nick, paint } from './strike';
 
-const p = new THREE.Vector3(), q = new THREE.Vector3(), way = new THREE.Vector3(), riders: Combatant[] = [], foes: Combatant[] = [];
+const p = new THREE.Vector3(), q = new THREE.Vector3(), way = new THREE.Vector3(), riders: Combatant[] = [];
 
 /** Sahneyi dörtnaldaki binicinin yanında tutar: yeri, yönü ve hızı. `ahead` kadar ileriye yazılır, çünkü boya yerinde kalır, at koşar. */
 const follow = (a: Act, ahead: number): { speed: number; update(dt: number): void } => {
@@ -47,7 +47,7 @@ export const reap: Stage = (a) => {
       for (let k = 0; k < a.count(4); k++) { MOTE.straw.roll = i + k; MOTE.straw.size = rng.range(0.16, 0.36); dust.fling(MOTE.straw, p.x, p.y - 0.8, p.z, a.right.x * Math.sign(off) * rng.range(2, 6) + a.dir.x * ride.speed * 0.4, rng.range(1.5, 4.5), a.right.z * Math.sign(off) * rng.range(2, 6) + a.dir.z * ride.speed * 0.4, rng.range(0.5, 1.1)); }
     }
     MOTE.straw.size = 0.4; a.ctx.atmosphere.impulse(a.origin.x, a.origin.z, num.radius + 1.2, 1.8, 0.7);
-    for (const team of ['enemy', 'neutral'] as const) for (const u of a.ctx.combat.query(a.origin, num.radius, team, foes).slice()) { if (met.has(u)) continue; met.add(u); hits++; nick(a, paints, u, edge, 1.5); q.subVectors(u.position, a.origin); a.hurt(u, 1, q.x + a.dir.x * 2, q.z + a.dir.z * 2); }
+    for (const u of a.around(a.origin)) { if (met.has(u)) continue; met.add(u); hits++; nick(a, paints, u, edge, 1.5); q.subVectors(u.position, a.origin); a.hurt(u, 1, q.x + a.dir.x * 2, q.z + a.dir.z * 2); }
     if (hits) { a.sound('sword_hit', a.origin, 1, 0, 0.75); a.kick(edge, 0.018, 0.28); a.ctx.cameraFx.shake(0.18, 0.18); }
     a.spot(1.5, 0, p); if (swung === 1) a.impact(p, { kind: 'cut', x: p.x, z: p.z, radius: 1.6, strength: 0.4, angle: Math.atan2(a.right.z, a.right.x) });
   };
@@ -87,7 +87,7 @@ export const crest: Stage = (a) => {
     if (age < 1) {
       front.copy(p).addScaledVector(ahead, run * gone); front.y = a.ground(front.x, front.z);
       while (laid * CREST.gap < run * gone) { laid++; arch(swell); }
-      if (front.distanceToSquared(was) > 0.04) { q.copy(front).setY(front.y + 1); was.y += 1; a.along(was.clone(), q.clone(), CREST.wide * swell, (u) => { if (met.has(u)) return; met.add(u); a.hurt(u, 1, ahead.x, ahead.z); a.sound('sword_wind_hit', u.position, 0.8, 0, 0.9); embers(a, dust, tone, u.position, 16, 7); if (met.size === 1) a.ctx.cameraFx.shake(0.2, 0.2); }); was.copy(front); }
+      if (front.distanceToSquared(was) > 0.04) { q.copy(front).setY(front.y + 1); was.y += 1; a.along(was.clone(), q.clone(), CREST.wide * swell, (u) => { if (met.has(u) || !a.sees(a.cast.origin, u, 1)) return; met.add(u); a.hurt(u, 1, ahead.x, ahead.z); a.sound('sword_wind_hit', u.position, 0.8, 0, 0.9); embers(a, dust, tone, u.position, 16, 7); if (met.size === 1) a.ctx.cameraFx.shake(0.2, 0.2); }); was.copy(front); }
     }
     const lit = 1 - age; glow.position.copy(front).setY(front.y + 1.6); glow.intensity = 40 * lit; if (lit > 0) spark.show(q.copy(front).setY(front.y + CREST.wide * swell * 0.86), 1.6 * lit, lit, { spin: t * 4, pull: 0.4 });
   };

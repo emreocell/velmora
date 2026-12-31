@@ -3,9 +3,11 @@ import type { Rng, Weapon } from '../contracts';
 import type { Action } from '../core/actions';
 import { ELEMENTS } from '../game/spellbook';
 import { clamp, wrap } from '../player/maths';
+import { Guide } from './arena/guide';
+import { Wings } from './arena/wings';
 import { ROWS, isTop } from './balance';
 import type { Table } from './open';
-import type { Cast } from './protocol';
+import type { Cast, Triple } from './protocol';
 
 /** Silahın rahat aralığı, m; saldırı tuşunun ritmi ve basılı kalışı, sn. Yay tam gerilince bırakılır. */
 const APART: Record<Weapon, number> = { sword: 2, staff: 9.5, bow: 12 }, BEAT = { sword: 0.3, staff: 0.75 }, PRESS = 0.24;
@@ -24,7 +26,9 @@ const EARLY = 0.14;
 /** Geç inen büyüyü gören daha çok kaçar: inişe kalan her saniyenin payı ve en çoğu. */
 const WARNED = 0.35, SURE = 0.9;
 /** Kenara bu kadar yaklaşan ortaya döner, m. */
-const INNER = 14;
+const RIM = 4;
+/** Yana kayarken önüne bakılan yol, m; siper arkasında dolu büyünün en çok bekletilişi, sn. */
+const ASIDE = 1.4, PATIENCE = 2.8;
 const KEYS: readonly Action[] = ['forward', 'back', 'left', 'right', 'jump', 'dash', 'descend', 'attack', ...ELEMENTS, 'seal', 'swap'];
 
 export interface Temper { /** Gelen büyüyü görüp kaçma payı, 0..1. */ reflex: number; /** Büyüler arası bekleme katı. */ ease: number; /** Yayla hedefin önüne nişan alma payı, 0..1. */ lead: number }
@@ -47,8 +51,13 @@ export class Bot {
   private wishedAt = -Infinity;
   private planAt = 0;
   private lungeAt = 0;
+  private guide: Guide | null = null;
+  private readonly wings: Wings;
+  /** Rakip açıkta. */ private clear = true;
+  private readonly here: Triple = [0, 0, 0];
+  private readonly there: Triple = [0, 0, 0];
 
-  constructor(private readonly table: Table, private readonly rng: Rng, private readonly temper: Temper = SHARP) { this.flyAt = rng.range(4, FLY.least); }
+  constructor(private readonly table: Table, private readonly rng: Rng, private readonly temper: Temper = SHARP) { this.flyAt = rng.range(4, FLY.least); this.wings = new Wings(table, rng.fork('kanat')); }
 
   /** Rakibin gönderdiği büyü; ancak ekranda görünen sezilir. */
   sees(c: Cast): void { const row = ROWS[c.id]; if (row?.element && this.rng.next() < Math.min(SURE, this.temper.reflex * (1 + WARNED * row.impactAt))) this.dodgeAt = this.time + Math.max(0, row.impactAt - (this.table.bout.client.server - c.t) - EARLY); }
@@ -62,17 +71,30 @@ export class Bot {
 
   private fight(dt: number): void {
     const { player, foe, vitals, fight } = this.table.bout, { position: p, motion } = player, d = Math.hypot(p.x - foe.position.x, p.z - foe.position.z), { weapon } = vitals, { weapon: own } = this.table.bout.client.gear, riding = motion.mode === 'ride';
-    this.face(Math.atan2(foe.position.y - p.y, Math.max(2, d)) * (riding ? 0.4 : 0.8), dt);
+    if (!this.wings.busy) this.face(Math.atan2(foe.position.y - p.y, Math.max(2, d)) * (riding ? 0.4 : 0.8), dt);
     if (this.time > this.sideAt) { this.side = this.rng.next() < 0.5 ? -1 : 1; this.sideAt = this.time + this.rng.range(SIDE.least, SIDE.most); }
-    if (Math.hypot(p.x, p.z) > INNER) { const { yaw } = player.rig, right = Math.cos(yaw) * p.x - Math.sin(yaw) * p.z; this.side = right > 0 ? -1 : 1; }
-    this.held.add(this.side > 0 ? 'right' : 'left');
+    if (Math.hypot(p.x, p.z) > this.table.bout.plan.field.radius - RIM) { const { yaw } = player.rig, right = Math.cos(yaw) * p.x - Math.sin(yaw) * p.z; this.side = right > 0 ? -1 : 1; }
+    const round = this.scout(); if (this.wings.step(dt, this.clear, this.holding === 0, this.held)) { this.holding = this.aloft = 0; return; } if (round === null) this.held.add(this.side > 0 ? 'right' : 'left');
     if (this.trade(d, weapon)) return;
-    const want = own === 'sword' && this.table.bout.arms.length > 1 ? Math.min(APART[weapon], TRADE.far) : APART[weapon]; if (d > (weapon === 'sword' ? want : want + LOOSE)) this.held.add('forward'); else if (weapon !== 'sword' && d < want - LOOSE * 2) this.held.add('back');
-    if (weapon === 'sword' && this.time > this.lungeAt && d > LUNGE.from && d < LUNGE.to && !riding) { this.lungeAt = this.time + this.rng.range(LUNGE.least, LUNGE.most) * this.temper.ease; this.held.add('dash'); }
+    const want = own === 'sword' && this.table.bout.arms.length > 1 ? Math.min(APART[weapon], TRADE.far) : APART[weapon]; if (round !== null && (!this.clear || d > want)) this.head(round); else if (d > (weapon === 'sword' ? want : want + LOOSE)) this.held.add('forward'); else if (weapon !== 'sword' && d < want - LOOSE * 2) this.held.add('back');
+    if (weapon === 'sword' && this.time > this.lungeAt && d > LUNGE.from && d < LUNGE.to && !riding && round === null) { this.lungeAt = this.time + this.rng.range(LUNGE.least, LUNGE.most) * this.temper.ease; this.held.add('dash'); }
     if (this.time >= this.dodgeAt) { this.held.add('dash'); if (this.time > this.dodgeAt + SPELL.tap) this.dodgeAt = Infinity; }
     if (riding || this.aloft > 0) this.soar(dt, riding); else if (this.time > this.flyAt && motion.canFly && this.holding === 0) { this.flyAt = this.time + this.rng.range(FLY.least, FLY.most); if (this.rng.next() < FLY.oneIn) this.aloft = FLY.seconds; }
     else if (this.time > this.hopAt) { this.hopAt = this.time + this.rng.range(HOP.least, HOP.most); this.held.add('jump'); }
-    if (!this.cast(dt, d, riding) && d < (weapon === 'sword' ? BLADE : want + LOOSE * 3) && (weapon === 'bow' ? fight.combat.draw < 1 : this.time % BEAT[weapon] < PRESS)) this.held.add('attack');
+    if (!this.cast(dt, d, riding) && this.clear && d < (weapon === 'sword' ? BLADE : want + LOOSE * 3) && (weapon === 'bow' ? fight.combat.draw < 1 : this.time % BEAT[weapon] < PRESS)) this.held.add('attack');
+    this.wings.careful(this.held, this.guide);
+  }
+  /** Sipere bakar: rakip görünüyor mu, yürüyecek yol açık mı. Dolaşılacak yön; yol açıksa null. */
+  private scout(): number | null {
+    const { player: { position: p, rig: { yaw } }, foe: { position: q }, plan: { field } } = this.table.bout; if (field.solids.length === 0) { this.clear = true; return null; }
+    if (this.guide?.field !== field) this.guide = new Guide(field); const { guide, here, there } = this; here[0] = p.x; here[1] = p.y; here[2] = p.z; there[0] = q.x; there[1] = q.y; there[2] = q.z;
+    this.clear = guide.sees(here, there); const round = guide.toward(here, there, this.time);
+    if (round === null && !guide.free(here, Math.atan2(-Math.sin(yaw) * this.side, Math.cos(yaw) * this.side), ASIDE)) { this.side = -this.side; this.sideAt = this.time + SIDE.least; } return round;
+  }
+  /** Yüzü rakipteyken verilen yöne yürür. */
+  private head(way: number): void {
+    const { yaw } = this.table.bout.player.rig, x = Math.cos(way), z = Math.sin(way), ahead = -Math.sin(yaw) * x - Math.cos(yaw) * z, right = Math.cos(yaw) * x - Math.sin(yaw) * z;
+    if (ahead > 0.38) this.held.add('forward'); else if (ahead < -0.38) this.held.add('back'); if (right > 0.38) this.held.add('right'); else if (right < -0.38) this.held.add('left');
   }
   /** Aralığa uyan silahı ister: dipte kılıç, uzakta asa ya da yay; arada niyetini yeniler. Değiştirirken vurmaz. */
   private trade(d: number, held: Weapon): boolean {
@@ -87,14 +109,14 @@ export class Bot {
   }
   /** Havaya çıkar, tepeden rakibe dönüp dalar. */
   private soar(dt: number, riding: boolean): void {
-    this.aloft -= dt; if (this.aloft > FLY.seconds * 0.35) { if (!riding && Math.sin(this.time * 25) > 0) this.held.add('jump'); if (riding) this.held.add('jump'); return; }
+    this.aloft -= dt; if (riding && this.aloft <= FLY.seconds * 0.35 && !this.wings.over(this.table.bout.foe.position)) { this.wings.land(); return; } if (this.aloft > FLY.seconds * 0.35) { if (!riding && Math.sin(this.time * 25) > 0) this.held.add('jump'); if (riding) this.held.add('jump'); return; }
     if (riding) { this.held.add('descend'); this.held.add('attack'); }
   }
   /** Dolu mührü açar, yoksa rakibe yetişen hazır büyülerden birini basar ya da doldurur. */
   private cast(dt: number, d: number, riding: boolean): boolean {
     const { vitals, topLeft, fight } = this.table.bout, { input } = this.table.game;
-    if (this.holding > 0) { this.holding += dt; if (this.holding < this.hold) this.held.add(ELEMENTS[this.slot]!); else { this.holding = 0; this.spellAt = this.time + this.rng.range(SPELL.least, SPELL.most) * this.temper.ease; } return true; }
-    if (vitals.grand >= 1 && !riding) { this.held.add('seal'); return true; }
+    if (this.holding > 0) { this.holding += dt; if (this.holding < this.hold || (!this.clear && this.hold > SPELL.tap && this.holding < PATIENCE)) this.held.add(ELEMENTS[this.slot]!); else { this.holding = 0; this.spellAt = this.time + this.rng.range(SPELL.least, SPELL.most) * this.temper.ease; } return true; }
+    if (!this.clear) return false; if (vitals.grand >= 1 && !riding) { this.held.add('seal'); return true; }
     if (this.time < this.spellAt || (fight.combat.draw > 0 && fight.combat.draw < 1)) return false;
     const open = ELEMENTS.flatMap((e, i) => (vitals.cooldowns[i] === 0 && vitals.mana > ROWS[`${vitals.weapon}-${e}`]!.mana && d < ROWS[`${vitals.weapon}-${e}`]!.range ? [i] : [])); if (!open.length || input.down('attack')) return open.length > 0;
     this.slot = open[Math.floor(this.rng.next() * open.length)]!; const top = topLeft[ELEMENTS[this.slot]!] === 0 && isTop(`${vitals.weapon}-${ELEMENTS[this.slot]}-2`) && this.rng.next() < SPELL.topIn;

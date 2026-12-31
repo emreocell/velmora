@@ -43,7 +43,7 @@ export const flight = (a: Act, { belts, dust, tone, star }: Light, size: number,
     for (let i = 0; i < TWISTS.count; i++) { TWIST.center.copy(from); TWIST.x.copy(side); TWIST.y.copy(top); belts.add(Object.assign(TWIST, { r0: size * 0.2, r1: size * rng.range(0.4, 0.75), from: (i / TWISTS.count) * TAU, sweep: (i % 2 ? -1 : 1) * TWISTS.pitch * length, rise: -length, width: size * rng.range(0.1, 0.24), heat: rng.range(0.4, 1.1), draw: (lands - num.impactAt) * rng.range(1.02, 1.2) })); }
   });
   return { shot, from, goal, at, lands, fly: (t) => {
-    if (t >= lands) return void at.copy(goal); if (shot.unit) goal.copy(shot.unit.position).setY(shot.unit.position.y + shot.unit.height * 0.6); const k = part(t, num.impactAt, lands); at.lerpVectors(from, goal, k); star.show(at, size * (1 + 0.1 * Math.sin(t * 60)), 1, { phase, spin: t * 9, pull: 0.4 });
+    if (t >= lands) return void at.copy(goal); if (shot.unit && a.sees(at, shot.unit)) goal.copy(shot.unit.position).setY(shot.unit.position.y + shot.unit.height * 0.6); else if (shot.unit) { shot.way.subVectors(goal, at).normalize(); goal.copy(at).addScaledVector(shot.way, a.reach(at, shot.way, length)); shot.unit = null; } const k = part(t, num.impactAt, lands); at.lerpVectors(from, goal, k); star.show(at, size * (1 + 0.1 * Math.sin(t * 60)), 1, { phase, spin: t * 9, pull: 0.4 });
     for (; shed < k * length; shed += EMBER_GAP) { q.lerpVectors(from, goal, shed / length); embers(a, dust, tone, q, 2, 1.6, 0.6, size * 0.3); }
   } };
 };

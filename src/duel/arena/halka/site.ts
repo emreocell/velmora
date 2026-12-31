@@ -1,6 +1,6 @@
 /** Halka Tepesi'nin yerleşimi: döşeli düello halkası, alçak korkuluk, yıkık kemer dizisi ve uzak işaretler. */
-import type { Place, SiteData } from '../../world/settlements/types';
-import { ring } from '../../world/settlements/data/ring';
+import type { Place, SiteData } from '../../../world/settlements/types';
+import { ring } from '../../../world/settlements/data/ring';
 import { FLOOR, MOUNDS } from './ground';
 
 const HUB = [0, 0] as const, WARM = '#efe2cb';
@@ -18,7 +18,7 @@ const rail = (): Place[] => Array.from({ length: RAIL.n }, (_, i): Place[] => {
   return broken ? ring('koy/duvar-yikik', HUB, RAIL.r + 0.2, [degrees(i)], { s: [wide / 3, 0.62, 0.8], tint: WARM }) : ring('bolge/mirrorcove/korkuluk', HUB, RAIL.r, [degrees(i)], { s: [wide / 3.8, 1.12, 1.15], tint: AGED[(i * 5) % AGED.length]! });
 }).flat();
 
-export const ARENA: SiteData = {
+export const HALKA_SITE: SiteData = {
   id: 'halka-tepesi', region: 'observatory', set: 'bolge/observatory', centre: HUB, radius: 42, wear: 0.35, trample: 0.1,
   open: [[0, 0, FLOOR.stone, 1]],
   paths: [[2.6, [0, 20], [2, 32], [-3, 48]], [2.6, [0, -20], [-3, -32], [2, -48]]],

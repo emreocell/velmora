@@ -67,7 +67,7 @@ const devour: Stage = (a) => {
   a.at(hit, () => {
     a.sound('staff_wind_hit', hub, 1, 0, 0.8); a.ctx.cameraFx.shake(0.4, 0.5); a.ctx.cameraFx.punch(6, 0.6); a.impact(hub); a.kick(a.dir, 0.014, 0.4); a.ctx.atmosphere.impulse(hub.x, hub.z, 24, -2.4, LET_GO - hit);
     burst(a, gold, hub, { n: 22, long: [2, 5.5], width: [0.14, 0.5], up: [0.3, 0.95], twist: 0.5, heat: 0.9, fade: 0.5 }); dustRing(a, hub, 26, 7, -7);
-    for (const team of ['enemy', 'neutral'] as const) for (const unit of a.ctx.combat.query(hub, a.num.radius, team, [])) if (unit.radius <= HEAVY) { if (a.hunting(unit)) a.hunt(hit); const dx = unit.position.x - hub.x, dz = unit.position.z - hub.z; held.push({ unit, angle: Math.atan2(dz, dx), radius: Math.hypot(dz, dx), high: rng.range(0.75, 1.15) }); }
+    for (const unit of a.around(hub)) if (unit.radius <= HEAVY) { if (a.hunting(unit)) a.hunt(hit); const dx = unit.position.x - hub.x, dz = unit.position.z - hub.z; held.push({ unit, angle: Math.atan2(dz, dx), radius: Math.hypot(dz, dx), high: rng.range(0.75, 1.15) }); }
   });
   for (let i = 0; i < TICKS; i++) a.at(hit + 0.05 + i * 0.36, () => { a.blast(hub, a.num.radius, 0.13, 0); sucked(64, 0.36); burst(a, red, hub, { n: 9, long: [1.6, 4], width: [0.12, 0.4], up: [0.3, 0.9], twist: 0.8, heat: 0.7 }); });
   a.at(LET_GO, () => rocks.release((q, vx, vz, size) => fallen.throw(a.ctx.terrain, q.x, q.y, q.z, vx, 1, vz, size, EARTH[1], rng)));

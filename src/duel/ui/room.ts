@@ -16,6 +16,7 @@ import type { Gear } from '../protocol';
 import { rivalSpot } from '../showcase';
 import { PASSWORD_LENGTH } from '../../salon/protocol';
 import { CHOICES, type Terms } from '../terms';
+import { ArenaPicker, settles } from './arenas';
 import { DUEL, GOLD, edgeOf, field, picks, type Front } from './front';
 import { SALON, readyIn } from './salonText';
 import { RULES, WORDS, opening, sumOf, swift } from './text';
@@ -50,13 +51,13 @@ export class RoomScreen extends Page {
   private readonly column: HTMLElement; private readonly mine: Tag; private readonly his: Tag; /** Dar ekranda rakip. */ private readonly across: Tag; private readonly title: HTMLElement; private readonly code: HTMLElement; private readonly copy: HTMLButtonElement; private readonly line: HTMLElement; private readonly note: HTMLElement; private readonly ready: HTMLButtonElement;
   /** Donanım ve kurallar aynı yeri paylaşır. */ private readonly kit: HTMLElement; private readonly rules: HTMLElement; private readonly sum: HTMLElement; private readonly fold: HTMLButtonElement; private readonly weapons: HTMLElement; private readonly elements: HTMLElement;
   /** Listede göster; yalnız arkadaş odasını açanda. */ private readonly share: Row; private readonly secret: HTMLInputElement; private typed = 0;
-  private readonly rows: Partial<Record<'weapon' | 'element' | 'outfit', Row>> = {}; private readonly terms: Row[] = [];
+  private readonly rows: Partial<Record<'weapon' | 'element' | 'outfit', Row>> = {}; private readonly terms: Row[] = []; private readonly arenas: ArenaPicker;
   private open = false; private settled = '';
   /** Yazının sağ kenarı, px; içeriği ya da ekran değişince yeniden ölçülür. */ private right = 0; private measured = false;
   private copied = 0; private stamp = ''; private offered = false; private readonly another: HTMLButtonElement; private readonly leaving: HTMLButtonElement; /** Turnuva maçını bırakmak iki kez sorulur. */ private sure = false;
 
   constructor(shell: Shell, private readonly front: Front) {
-    super(shell, DUEL.room); const { text } = shell, column = this.column = h('div', 'column', '', this.el), { profile } = front;
+    super(shell, DUEL.room); this.el.classList.add('duel-form'); const { text } = shell, column = this.column = h('div', 'column', '', this.el), { profile } = front;
     this.mine = new Tag(this.el); this.his = new Tag(this.el); this.across = new Tag(column, 'across');
     this.title = this.write(h('p', 'over', '', column), 0.03); const head = this.write(h('div', 'row head', '', column), 0.05); this.code = h('h1', 'display chalky', '', head);
     this.copy = h('button', 'copy', '', head); this.copy.dataset.key = 'copy'; this.copy.onclick = () => this.send();
@@ -65,7 +66,8 @@ export class RoomScreen extends Page {
     const { meet } = front, { shelf } = meet; this.share = picks(column, 'share', text(SALON.share), [{ id: 'off', name: text(SALON.off) }, { id: 'on', name: text(SALON.on) }], () => (shelf.on ? 'on' : 'off'), (id) => { if (id === 'off') shelf.show(false); else if (!shelf.on) meet.sure(() => shelf.show(true, this.secret.value)); });
     this.share.el.classList.add('share'); this.secret = field(this.share.el, 'secret', text(SALON.password), text(SALON.passwordHint), PASS_W, 'secret'); this.secret.maxLength = PASSWORD_LENGTH; this.secret.oninput = () => { this.typed = SETTLE; }; this.secret.onchange = () => this.lock(); this.secret.onkeydown = (e) => { if (e.key === 'Enter') { this.lock(); this.ready.focus(); } }; this.write(this.share.el, 0.12);
     this.rules = h('div', 'pane', '', column); this.kit = h('div', 'pane', '', column);
-    for (const key of Object.keys(CHOICES) as (keyof Terms)[]) this.terms.push(this.choice(key));
+    this.arenas = new ArenaPicker(this.rules, shell, 'rule-arena', (arena) => front.rule({ ...front.session.client.terms, arena }), summary);
+    for (const key of Object.keys(CHOICES) as (keyof Terms)[]) if (key !== 'arena') this.terms.push(this.choice(key));
     h('p', 'line', text(WORDS.hostRules), this.rules);
     this.weapons = this.write(h('div', '', '', this.kit), 0.14); this.elements = this.write(h('div', '', '', this.kit), 0.18);
     this.rows.outfit = picks(this.kit, 'outfit', text(WORDS.outfit), OUTFITS.map((id, i) => ({ id, name: text(wordsOf('cape', (i + 1) as GearTier).name), sign: drawingOf('cape', i + 1) })), () => profile.gear.outfit, (id) => this.put({ outfit: id }, text(wordsOf('cape', (OUTFITS.indexOf(id) + 1) as GearTier).line))); this.write(this.rows.outfit.el, 0.24);
@@ -79,19 +81,19 @@ export class RoomScreen extends Page {
   private get full(): boolean { return this.front.session.client.rival?.present === true; }
 
   protected compose(v: View): void { this.measured = false; this.mine.wide = this.his.wide = 0; if (this.back.fit(v.w, v.h)) sideWash(this.back, v, WASH); }
-  protected override opened(): void { this.copied = 0; this.sure = false; this.secret.value = this.front.meet.shelf.password; this.stamp = this.settled = ''; this.turn(false); }
+  protected override opened(): void { this.copied = 0; this.sure = false; this.secret.value = this.front.meet.shelf.password; this.stamp = this.settled = ''; this.arenas.load(); this.turn(false); }
   protected override tick(dt: number, v: View): void {
     if (!this.front.bout?.meeting) return; // Sayfa silinirken sözleri değişmez.
     const { front: { session, bout, meet }, shell: { text } } = this, { client } = session, { rival, ready } = client, here = this.full, cup = meet.kind === 'cup', found = meet.kind === 'found', { tour } = meet, soon = cup && !ready ? Math.ceil(tour.readyLeft) : 0; this.copied = Math.max(0, this.copied - dt);
     if (this.typed && (this.typed = Math.max(0, this.typed - dt)) === 0) this.lock();
     const { shelf, salon: { view: { listed, error } } } = meet, own = meet.kind === 'friend' && client.owner && !session.practice && !here && !meet.shut, crowded = !shelf.on && error?.why === 'busy';
-    this.agree(); const stamp = `${soon}${own}${shelf.on}${shelf.password !== ''}${listed}${crowded}${meet.kind}${client.amended}${client.code}${session.practice}${here}${ready}${rival !== null}${this.copied > 0}${session.broken}${session.restored}`;
+    this.agree(); const stamp = `${soon}${own}${shelf.on}${shelf.password !== ''}${listed}${crowded}${meet.kind}${client.amended}${client.code}${session.practice}${here}${ready}${rival !== null}${this.copied > 0}${session.broken}${session.restored}${this.front.moving}`;
     if (stamp !== this.stamp) {
       this.stamp = stamp; this.measured = false; const plain = session.practice || found || cup; this.leaving.textContent = text(cup ? (this.sure ? SALON.leaveSure : WORDS.giveUp) : WORDS.leave); this.title.textContent = text(session.practice ? WORDS.practice : cup ? SALON.game[tour.duty!.match.game] : found ? here ? SALON.foundOne : WORDS.rivalGone : WORDS.room); this.code.textContent = session.practice ? text(WORDS.duel) : cup ? tour.duty!.match.foe : found ? rival?.name || text(WORDS.someone) : client.code; this.code.classList.toggle('letters', !plain);
       this.copy.hidden = plain; const alone = found && !here; this.ready.hidden = alone; this.another.hidden = !alone; this.copy.textContent = text(this.copied > 0 ? WORDS.copied : WORDS.copy);
       this.ready.textContent = text(ready ? WORDS.unready : WORDS.ready); this.ready.disabled = !here;
       this.share.el.hidden = !own; this.share.show(); (this.secret.parentElement as HTMLElement).hidden = !shelf.on;
-      this.note.classList.toggle('warn', client.amended || (own && crowded)); this.note.textContent = text(session.broken ? WORDS.broken : client.amended ? WORDS.amended : session.restored ? WORDS.restored : ready ? WORDS.starting : soon && here ? readyIn(soon) : here ? WORDS.toss : alone ? SALON.goneNext : rival ? WORDS.rivalGone : session.practice ? WORDS.sparring : cup ? SALON.ownerShort : own && crowded ? SALON.listFull : own && shelf.on ? !listed ? SALON.listing : shelf.password ? SALON.listedLocked : SALON.listed : WORDS.share);
+      this.note.classList.toggle('warn', client.amended || (own && crowded)); this.note.textContent = text(session.broken ? WORDS.broken : this.front.moving ? WORDS.raising : client.amended ? WORDS.amended : session.restored ? WORDS.restored : ready ? WORDS.starting : soon && here ? readyIn(soon) : here ? WORDS.toss : alone ? SALON.goneNext : rival ? WORDS.rivalGone : session.practice ? WORDS.sparring : cup ? SALON.ownerShort : own && crowded ? SALON.listFull : own && shelf.on ? !listed ? SALON.listing : shelf.password ? SALON.listedLocked : SALON.listed : WORDS.share);
     }
     // Arkadaş gelince sıra bir kez "Hazırım"a geçer; seçim yapanın imleci yerinden oynamaz.
     if (!here) this.offered = false; else if (!this.offered && this.el.contains(document.activeElement)) { const at = document.activeElement; if (at === this.copy || (at === this.fold && meet.kind !== 'friend')) this.ready.focus({ preventScroll: true }); this.offered = document.activeElement === this.ready || (at !== this.copy && at !== this.fold); }
@@ -112,13 +114,13 @@ export class RoomScreen extends Page {
   private put(change: Partial<Gear>, line: string): void { const { front } = this, { profile } = front; profile.gear = { ...profile.gear, ...change }; this.line.textContent = line; this.measured = false; front.session.client.ready = false; front.keep(); }
   private choice(key: keyof Terms): Row {
     const { shell: { text }, front } = this, { client } = front.session, { label, said } = RULES[key], values: readonly Terms[keyof Terms][] = CHOICES[key];
-    return picks(this.rules, `rule-${key}`, text(label), said.map(([name], i) => ({ id: String(i), name: text(name) })), () => String(values.indexOf(client.terms[key])), (i) => front.rule({ ...client.terms, [key]: values[Number(i)] }), () => client.owner && front.meet.kind === 'friend');
+    return picks(this.rules, `rule-${key}`, text(label), said.map(([name], i) => ({ id: String(i), name: text(name) })), () => String(values.indexOf(client.terms[key])), (i) => front.rule({ ...client.terms, [key]: values[Number(i)] }), () => client.owner && front.meet.kind === 'friend' && settles(key, client.terms));
   }
   /** Kurallar sunucudan gelir; satırlar ve özet ona uyar. Silah satırı kaç silah seçildiğine göre kurulur. */
   private agree(): void {
-    const { front: { session: { client } }, shell: { text, model } } = this, { terms } = client, owner = client.owner && this.front.meet.kind === 'friend', now = `${terms.arms}${terms.fly}${terms.life}${terms.wins}${owner}${keysVersion()}`; if (now === this.settled) return; this.settled = now; this.measured = false;
+    const { front: { session: { client } }, shell: { text, model } } = this, { terms } = client, owner = client.owner && this.front.meet.kind === 'friend', now = `${terms.arena}${terms.arms}${terms.fly}${terms.life}${terms.wins}${owner}${keysVersion()}`; if (now === this.settled) return; this.settled = now; this.measured = false;
     this.sum.textContent = text(sumOf(terms));
-    for (const r of this.terms) r.show(); (this.rules.lastElementChild as HTMLElement).hidden = owner; this.turn(this.open); this.key = keyName('swap', model.settings.lang); this.arms(); this.signs(); this.rows.outfit?.show();
+    this.arenas.show(terms, owner); for (const r of this.terms) r.show(); (this.rules.lastElementChild as HTMLElement).hidden = owner; this.turn(this.open); this.key = keyName('swap', model.settings.lang); this.arms(); this.signs(); this.rows.outfit?.show();
   }
   private key = '';
   private turn(open: boolean): void { const { shell: { text }, front } = this; this.open = open; this.measured = false; this.rules.hidden = !open; this.kit.hidden = open; this.fold.textContent = text(open ? WORDS.agreed : front.session.client.owner && front.meet.kind === 'friend' ? WORDS.amend : WORDS.look); this.fold.setAttribute('aria-expanded', String(open)); }

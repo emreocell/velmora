@@ -62,7 +62,7 @@ const redNeedle: Stage = (a) => {
     for (let j = 0; j < FUSE_PIECES; j++) for (const off of [0, 0.35]) skate(a, brush, onFuse(j / FUSE_PIECES, off, p), onFuse((j + 1.15) / FUSE_PIECES, off, q), 0.1, rng.range(-0.3, 0.3), { width: off ? 0.2 : 0.45, delay: (j / FUSE_PIECES) * 0.6, draw: 0.14, hold: 0.7, fade: 0.8 });
   });
   a.at(hit, () => {
-    if (shot.unit) { hold.subVectors(stuck, shot.unit.position); a.hurt(shot.unit, 0.2, shot.way.x, shot.way.z, 1); } a.sound('bow_fire_hit', shot.to); a.ctx.cameraFx.shake(0.12, 0.12); a.impact(shot.to);
+    if (shot.unit && !a.sees(shot.from, shot.unit)) shot.unit = null; if (shot.unit) { hold.subVectors(stuck, shot.unit.position); a.hurt(shot.unit, 0.2, shot.way.x, shot.way.z, 1); } a.sound('bow_fire_hit', shot.to); a.ctx.cameraFx.shake(0.12, 0.12); a.impact(shot.to);
     for (let i = 0; i < a.count(22); i++) dust.fling(MOTE.ember, stuck.x, stuck.y, stuck.z, -shot.way.x * rng.range(1, 6) + rng.range(-2, 2), rng.range(0, 3), -shot.way.z * rng.range(1, 6) + rng.range(-2, 2), rng.range(0.4, 1));
     for (let i = 0; i < a.count(10); i++) orbitStroke(brush, base, rng.range(0, TAU), rng.range(-0.15, 0.15), rng.range(2.4, 3.6), rng.range(0.7, 1.6), 0, rng.range(1.6, 2.8), rng.range(0.4, 2), { width: rng.range(0.12, 0.34), delay: 0.1 + i * 0.08, draw: 0.24, hold: 0.04, fade: 0.25 }); // saplanan iğne ışığı çevresine toplar
   });

@@ -48,7 +48,10 @@ export const surroundings = (host: PlayerHost, world: () => GameContext, motion:
     sight: {
       walls: (centre, reach) => host.walls?.(centre, reach) ?? null,
       line: new Sightline((centre, reach) => host.scan?.(centre, reach) ?? null),
-      heightAt: (x, z) => { const { terrain } = world(); return Math.max(terrain.heightAt(x, z), terrain.waterAt(x, z), host.nature.cloudAt(x, z)); },
+      heightAt: (x, z) => {
+        const { terrain } = world(), open = Math.max(terrain.heightAt(x, z), terrain.waterAt(x, z), host.nature.cloudAt(x, z));
+        return solids.roofs ? Math.max(open, solids.topAt(x, z, motion().pos.y)) : open; // Yüzen adanın üstü de yerdir.
+      },
       sweep: (from, dir, max, radius) => {
         // Işın duvara yarıçaptan yakın başlarsa büyütülmüş katı onu içeride sayar; duvarın kendisi yine durdurur.
         const wall = solids.raycast(from, dir, max, 0), solid = Math.min(solids.raycast(from, dir, max, radius), wall < max ? Math.max(0, wall - radius) : max);
