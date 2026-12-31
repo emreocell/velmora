@@ -9,7 +9,7 @@
 .duel-ui .note.warn { color: #ffd45c; opacity: 1; }
 
 /* Kapı: solda kartlar, sağda sahne */
-.duel-ui .door .column { --d: max(0.8, var(--k)); width: calc(660px * var(--d)); max-width: calc(100% - 56px); left: max(28px, 6%); max-height: 100%; padding: 6px 4px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
+.duel-ui .door .column { --d: max(0.8, var(--k)); width: calc(660px * var(--d)); max-width: calc(100% - 56px); left: max(28px, 6%); max-height: 100%; padding: 6px 4px; overflow: hidden auto; pointer-events: auto; }
 .door .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .duel-ui .door h1 { font-size: calc(92px * var(--k)); padding-bottom: 0.16em; }
 .door .named { display: grid; justify-items: start; padding-bottom: calc(14px * var(--k)); }
@@ -155,7 +155,7 @@
 /* Dar ve kısa pencerede klavye açıldığında da son düğmeye ulaşılabilsin. */
 .duel-ui .duel-room .column {
   max-width: min(41em, 100% - max(28px, 9%) - 24px); max-height: calc(100% - 24px);
-  overflow-y: auto; scrollbar-width: thin;
+  overflow-y: auto;
   padding-inline: 22px; margin-inline: -22px; box-sizing: content-box;
 }
 @container (max-height: 700px) {
@@ -209,6 +209,15 @@
   .duel-room .rules .sum { order: 1; width: 100%; }
 }
 
+/* Fareyle oynanan kısa pencere: kurallar açıkken de her satır kaydırmadan sığar */
+@container (min-width: 860px) and (min-height: 471px) and (max-height: 760px) {
+  .duel-ui:not(.touch) .duel-room :is(.rules, .picks), .duel-ui:not(.touch) .duel-room .pane .picks.short { min-height: 35px; }
+  .duel-ui:not(.touch) .duel-room :is(.rules button, .pick, .copy) { min-height: 35px; }
+  .duel-ui:not(.touch) .duel-form .arena { width: 108px; }
+  .duel-ui:not(.touch) .duel-form .arenas { margin-top: 0.3em; }
+  .duel-ui:not(.touch) .duel-form .said { margin: 0; }
+}
+
 /* Yan tutulan telefon: tek ekrana sığsın diye işaretler ve açıklamalar çekilir */
 @container (max-height: 470px) and (min-width: 560px) {
   .duel-room .column { left: 28px; font-size: 0.9em; }
@@ -230,7 +239,7 @@
 .chat { position: absolute; right: calc(34px * var(--k)); bottom: calc(24px * var(--k)); width: 366px; max-width: calc(100% - 32px); display: flex; flex-direction: column; font-size: 16px; }
 .chat.full { padding: 10px 18px 6px; border-radius: 14px 9px 16px 8px; background: rgb(33 39 80 / 0.62); pointer-events: auto; }
 .chat .chat-log { display: flex; flex-direction: column; gap: 2px; max-height: 128px; overflow: hidden; }
-.chat.full .chat-log { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 243 201 / 0.4) transparent; user-select: text; -webkit-user-select: text; }
+.chat.full .chat-log { overflow-y: auto; user-select: text; -webkit-user-select: text; }
 .chat .chat-log p { flex: none; margin: 0; line-height: 1.32; text-wrap: wrap; overflow-wrap: anywhere; }
 .chat .chat-log b { margin-right: 0.5em; color: #ffd45c; }
 .chat .chat-log .mine b { color: inherit; opacity: 0.72; }

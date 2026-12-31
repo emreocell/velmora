@@ -5,7 +5,7 @@ import type { Combatant, GameContext, Quality } from '../contracts';
 import { Pass } from './fullscreen';
 import { paintUniforms } from './uniforms';
 
-const RES: Record<Quality, number> = { low: 384, mid: 384, high: 384, ultra: 1024 };
+const RES: Record<Quality, number> = { low: 192, mid: 384, high: 384, ultra: 1024 };
 const SIZE = 192, MAX_IMPULSES = 8, MAX_WALKERS = 12, WALKER_RANGE = 60;
 const TEAMS = ['player', 'enemy', 'neutral'] as const;
 

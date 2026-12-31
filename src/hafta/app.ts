@@ -141,6 +141,7 @@ export class WeeklyApp extends Booth {
   }
   override render(): void { if (this.model.screen !== DOOR) super.render(); }
   protected get trip(): number { return 0; }
+  protected readonly room = null;
   protected enter(to: Screen): void { this.audio.setTitle(!this.client.playing); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
   protected calm(k: number): void { this.shot.calm = k; }
   protected quit(): void { this.stop.abort(); }

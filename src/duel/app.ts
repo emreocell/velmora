@@ -1,5 +1,7 @@
 /** Düellonun kendi oyunu: hikâyenin hiçbir yerini kurmaz, yalnız arenayı yükler. `main.ts` bunu `?duello` ile, hikâyenin uygulamasıyla aynı yüzden sürer. */
+import { afar } from '../app/afar';
 import { Booth, readServer, type BoothOptions } from '../app/booth';
+import type { Room } from '../net/nudge';
 import { Veil } from '../app/veil';
 import { frame, inSlices } from '../app/warmup';
 import { attachDevices } from '../core/devices';
@@ -22,7 +24,6 @@ import { Showcase } from './showcase';
 import { readTerms, type Terms } from './terms';
 import { DuelUi } from './ui';
 import { DUEL, type Front, type Profile } from './ui/front';
-import { SALON } from './ui/salonText';
 import { WORDS } from './ui/text';
 
 /** Labın değiştirdikleri: sahte hat, betikli saat, kayıt. */
@@ -48,7 +49,7 @@ export class DuelApp extends Booth implements Front {
   private readonly board: Board;
   private showcase!: Showcase;
   private mine!: HeroFigure;
-  private hidden = 0; /** Kapanışta üzerimde birincinin kılığı var. */ private dressed = false; private gazing = false;
+  private hidden: (() => void) | null = null; /** Kapanışta üzerimde birincinin kılığı var. */ private dressed = false; private gazing = false;
   /** Arena değişirken yazının ardını örter; yeni arena kurulmadan açılmaz. */ private readonly veil: Veil;
   /** İlk kurulum veya arena değişimi sürüyor. */ moving = true;
 
@@ -113,9 +114,9 @@ export class DuelApp extends Booth implements Front {
     // Robot, menü açıkken bekler; gerçek rakibe karşı zaman durmaz.
     if (session.practice && !this.bout!.meeting && (model.screen === 'pause' || model.screen === 'settings')) { game.input.endFrame(); this.audio.update(real); this.follow(real); ui.update(real); return; }
     // Oda haberi oyun adımında da gelebilir. Yeni kamerayla eski sahayı çizme.
-    session.step(real); this.frame(); game.advance(real); this.follow(elapsed); this.fly(real); this.board.sync(this.bout!); ui.update(real);
+    session.step(real); this.frame(); game.advance(real); this.follow(elapsed); this.fly(real); this.board.sync(this.bout!); ui.update(real); this.heed();
   }
-  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.meet.salon.close(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.game.dispose(); }
+  dispose(): void { this.hidden?.(); this.stop.abort(); this.meet.salon.close(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.game.dispose(); }
 
   // --- ekranların istediği ---
 
@@ -128,17 +129,17 @@ export class DuelApp extends Booth implements Front {
   sky(on: boolean): void { this.gazing = on; }
   protected get trip(): number { const { client, practice } = this.session; return practice || !client.inRoom ? 0 : client.trip; }
   cupLink(code: string): string { return `${location.origin}${location.pathname}?${PARAM}&${CUP}=${code}`; }
+  protected get room(): Room | null { const { client, practice } = this.session, { rival, view: { phase }, talk } = client, playing = phase !== 'lobby' && phase !== 'done', here = rival?.present === true; return practice || !client.inRoom ? null : { playing, mates: here && this.meet.kind === 'friend' ? 1 : 0, waiting: here && rival.ready && !client.ready && !playing, talk }; }
   protected quit(): void { this.session.leave(); }
   protected calm(k: number): void { this.showcase.calm = k; }
   protected enter(to: Screen): void { this.audio.setTitle(to === DUEL.entry); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
   /** Ad boşsa herkese verilen ad. */
   private called(): string { return this.profile.name || this.ui?.text(WORDS.someone) || WORDS.someone[this.model.settings.lang]; }
-  private readonly title = document.title;
   private gather(o: DuelOptions): Meetup {
     const { kept, session } = this, tab = this.unpack(), clock = o.wiring?.clock ?? ((): number => performance.now() / 1000);
     const meet = new Meetup({
       salon: new SalonClient({ name: this.called(), ...(tab && { key: tab.key }), ...(o.hall && { dial: o.hall, url: '' }) }), session, clock, name: () => this.called(),
-      ring: () => { this.audio.play('ui_quest'); if (document.hidden) document.title = `● ${SALON.foundOne[this.model.settings.lang]}`; },
+      ring: () => { this.audio.play('ui_quest'); this.tell('found'); },
       vowed: () => kept.read<boolean>('yabanci') === true, vow: () => { kept.write('yabanci', true); kept.flush(); },
     });
     meet.tour.seat = tab?.seat ?? null; return meet;
@@ -178,7 +179,7 @@ export class DuelApp extends Booth implements Front {
   }
   /** Kare döngüsü arkada durur; çevrimiçi oda yavaş bir nabızla açık kalır. */
   private hide(hidden: boolean): void {
-    clearInterval(this.hidden); if (!hidden) { document.title = this.title; this.unpack(); return; } const { session } = this;
-    this.hidden = window.setInterval(() => { this.meet.step(); if (session.practice || !session.client.code) return; session.step(0); session.client.update(session.now(), HIDDEN_BEAT / 1000); }, HIDDEN_BEAT);
+    this.hidden?.(); this.hidden = null; if (!hidden) { this.back(); this.unpack(); return; } const { session } = this;
+    this.hidden = afar((dt) => { this.meet.step(); if (!session.practice && session.client.code) { session.step(0); session.client.update(session.now(), Math.min(1, dt)); } this.heed(); }, HIDDEN_BEAT);
   }
 }

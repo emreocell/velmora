@@ -40,3 +40,10 @@ it('ot alanı yalnız canlı itme ve yerdeki yürüyenleri sırayla gezer', () =
   expect(seen).toEqual([[2, 1, 4, 8], [1, 0, 8], [0, 0]]);
   field.dispose();
 });
+
+it('otun yatış dokusu telefonda yarı boydadır, düzey değişince yeniden boyutlanır', () => {
+  const sizes: number[] = [], renderer = { setRenderTarget: (t: { width: number } | null) => { if (t) sizes.push(t.width); }, clear() {}, render() {} } as unknown as WebGLRenderer;
+  const field = new BendField({ quality: 'low', renderer, atmosphere: { impulse() {} } } as unknown as GameContext);
+  for (const q of ['mid', 'high', 'low'] as const) field.setQuality(q);
+  expect(sizes).toEqual([192, 192, 384, 384, 192, 192]); field.dispose();
+});

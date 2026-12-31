@@ -1,5 +1,7 @@
 /** Takım oyununun uygulaması: hikâyenin hiçbir yerini kurmaz, yalnız arenayı yükler. `main.ts` bunu `?takim` ile, öteki uygulamalarla aynı yüzden sürer. */
+import { afar } from '../app/afar';
 import { Booth, type BoothOptions } from '../app/booth';
+import type { Room } from '../net/nudge';
 import { touchActs } from '../app/touch';
 import { Veil } from '../app/veil';
 import { frame, inSlices } from '../app/warmup';
@@ -48,7 +50,7 @@ export class TeamApp extends Booth implements Front {
   private showcase!: Showcase;
   private mine!: HeroFigure;
   private seal!: SealView;
-  private hidden = 0;
+  private hidden: (() => void) | null = null;
   /** Arena kuruluyor ya da değişiyor. */ private raising = true;
 
   private constructor(protected override readonly o: TeamOptions, server: string) {
@@ -86,9 +88,9 @@ export class TeamApp extends Booth implements Front {
     const { game, model, session, ui, bout } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); this.devices?.poll(real);
     // Robotlar menü açıkken bekler; gerçek oyunculara karşı zaman durmaz.
     if (session.practice && !bout!.meeting && (model.screen === 'pause' || model.screen === 'settings')) { game.input.endFrame(); this.audio.update(real); this.follow(real); ui.update(real); return; }
-    session.step(real); this.frame(); game.advance(real); this.follow(real); this.paint(real); this.fly(real); this.board.sync(bout!); ui.update(real);
+    session.step(real); this.frame(); game.advance(real); this.follow(real); this.paint(real); this.fly(real); this.board.sync(bout!); ui.update(real); this.heed();
   }
-  dispose(): void { clearInterval(this.hidden); this.stop.abort(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.game.dispose(); }
+  dispose(): void { this.hidden?.(); this.stop.abort(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.game.dispose(); }
 
   // --- ekranların istediği ---
 
@@ -99,6 +101,7 @@ export class TeamApp extends Booth implements Front {
   arrange(plan: Plan): void { const { kept, profile, session: { client } } = this; profile.plan = readPlan(plan); kept.write('kisi', profile); kept.flush(); client.propose({ ...profile.plan }); }
   clear(text: number): void { this.showcase.text = text; }
   protected get trip(): number { const { client, practice } = this.session; return practice || !client.inRoom ? 0 : client.trip; }
+  protected get room(): Room | null { const { client, practice } = this.session, { playing, talk, ready } = client, mates = client.crew.filter((m, s) => m && !m.bot && s !== client.seat); return practice || !client.inRoom ? null : { playing, mates: mates.length, waiting: mates.length > 0 && !ready && !playing && mates.every((m) => m!.ready), talk }; }
   protected quit(): void { this.session.leave(); }
   protected calm(k: number): void { this.showcase.calm = k; }
   protected enter(to: Screen): void { this.audio.setTitle(to === TEAM.entry); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
@@ -123,7 +126,7 @@ export class TeamApp extends Booth implements Front {
   }
   /** Kare döngüsü arkada durur; sunucudaki oda yavaş bir nabızla açık kalır. */
   private hide(hidden: boolean): void {
-    clearInterval(this.hidden); if (!hidden) return; const { session } = this;
-    this.hidden = window.setInterval(() => { if (session.practice || !session.client.code) return; session.step(0); session.client.update(session.now(), HIDDEN_BEAT / 1000); }, HIDDEN_BEAT);
+    this.hidden?.(); this.hidden = null; if (!hidden) { this.back(); return; } const { session } = this;
+    this.hidden = afar((dt) => { if (!session.practice && session.client.code) { session.step(0); session.client.update(session.now(), Math.min(1, dt)); } this.heed(); }, HIDDEN_BEAT);
   }
 }

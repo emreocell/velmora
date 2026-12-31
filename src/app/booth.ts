@@ -5,9 +5,11 @@ import type { Devices } from '../core/devices';
 import type { Game } from '../core/game';
 import { keyNames } from '../core/keyNames';
 import { browserStorage, createSave, type Save } from '../core/save';
+import { Nudges, type Nudge, type Room } from '../net/nudge';
 import { matchLog } from '../olcum/match';
 import type { Player } from '../player';
 import type { Painter } from '../render';
+import { t } from '../story/types';
 import { createModel, NO_BAG, type UiActions, type Screen, type Settings, type UiModel } from '../ui';
 import type { AppOptions } from '.';
 
@@ -16,6 +18,13 @@ export interface BoothOptions extends AppOptions { kept?: Save }
 /** Fare ayarı 0..1; ortası 1 kat. Hikâyeyle aynı. */
 const mouseSpeed = (k: number): number => 0.3 + 1.4 * k;
 const CALM_SHAKE = 0.25;
+/** Sekme arkadayken başlıkta yazan. */
+const NEWS = {
+  found: t('Rakip bulundu', 'Rival found'), start: t('Maç başlıyor', 'The match is starting'), came: t('Odana biri geldi', 'Someone joined your room'),
+  ready: t('Seni bekliyorlar', 'They are waiting for you'), say: t('Yeni mesaj', 'New message'),
+} as const;
+/** Oyuncu ekrana bakarken haber daha kısıktır; acele olan arkada iki kez çalar, sn. */
+const NEAR = 0.45, AGAIN = 0.55;
 const ADDRESS = `${import.meta.env.BASE_URL}duello.json`;
 
 /** Sunucunun adresi ayar dosyasından gelir; boşsa arkadaşlar doğrudan bağlanır. */
@@ -32,6 +41,7 @@ export abstract class Booth {
   protected readonly stop = new AbortController();
   protected devices: Devices | null = null;
   private lastYaw = 0;
+  private readonly nudges = new Nudges(); private title: string | null = null;
   protected readonly log: ReturnType<typeof matchLog>;
 
   /** `param` hem kaydın hem adresin adıdır. */
@@ -48,6 +58,7 @@ export abstract class Booth {
 
   /** Hattın gidiş dönüşü, sn; hat yoksa 0. */ protected abstract readonly trip: number;
   protected abstract enter(to: Screen): void;
+  /** Odanın hâli; oda yoksa ya da karşıda robot varsa `null`. */ protected abstract readonly room: Room | null;
   /** Odadan çıkar. */ protected abstract quit(): void;
   /** Hareket azaltma sinema kamerasına da işler, 0..1. */ protected abstract calm(k: number): void;
 
@@ -56,6 +67,18 @@ export abstract class Booth {
   /** İleri gidiyor: W basılı. */ get running(): boolean { return this.game.input.down('forward'); }
   home(): void { this.quit(); this.store(); location.search = ''; }
   render(): void { this.game.render(); }
+
+  /** Odada olanı duyurur; her karede ve arkadaki nabızda bakılır. */
+  protected heed(): void { const news = this.nudges.step(this.room); if (news) this.tell(news); }
+  /** Ekrandayken maçın başlaması ve gelen söz zaten görülür ve duyulur. */
+  protected tell(news: Nudge | 'found'): void {
+    const { audio } = this, id = news === 'say' ? 'ui_say' : 'ui_call';
+    if (!document.hidden) { if (news === 'came' || news === 'ready') audio.call(id, { gain: NEAR }); return; }
+    audio.call(id); if (news === 'found' || news === 'start') audio.call(id, { delay: AGAIN });
+    this.title ??= document.title; document.title = `● ${NEWS[news][this.model.settings.lang]}`;
+  }
+  /** Oyuncu döndü: başlık eski hâline gelir. */
+  protected back(): void { if (this.title !== null) { document.title = this.title; this.title = null; } }
 
   protected fly(real: number): void {
     const { motion } = this.player, turn = real > 0 ? (motion.yaw - this.lastYaw) / real : 0; this.lastYaw = motion.yaw;

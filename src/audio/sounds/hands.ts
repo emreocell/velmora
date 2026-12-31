@@ -55,6 +55,8 @@ export const HANDS: Book = {
   ui_quest: ui(-25, (s) => { chalk(s, 0, 0.3, 0.25); [57, 64, 69].forEach((m, i) => s.string(m, { at: 0.2 + i * 0.13, d: 1.5, g: 0.45, lp: 3000, pan: (i - 1) * 0.35 })); }),
   ui_done: ui(-23, (s) => { [57, 62, 64, 69, 74].forEach((m, i) => s.string(m, { at: i * 0.1, d: 1.9, g: 0.42, lp: 3400, pan: (i - 2) * 0.22 })); seal(s, 0.42, 293.7, 1.5, 0.13); }),
   ui_collect: ui(-26, (s) => { s.string(74, { d: 0.7, g: 0.4 }); s.string(81, { at: 0.07, d: 0.9, g: 0.4 }); s.noise({ hp: 4500, a: 0.02, d: 0.16, g: 0.07 }); }),
+  /** Haber: başka sekmeden de çağırır. */ ui_call: ui(-21, (s) => { [69, 76].forEach((m, i) => s.string(m, { at: i * 0.16, d: 1.1, g: 0.5, lp: 4200, pan: (i - 0.5) * 0.3 })); s.modes({ f: 880, r: WOOD, d: 0.05, g: 0.16 }); }),
+  /** Biri yazdı: kısık tık. */ ui_say: ui(-30, (s) => { s.modes({ f: 760, r: WOOD, d: 0.05, g: 0.4 }); s.modes({ at: 0.075, f: 1010, r: WOOD, d: 0.05, g: 0.3 }); }),
   ui_photo: ui(-27, (s) => { s.modes({ f: 900, r: WOOD, d: 0.03, g: 0.4 }); s.modes({ at: 0.07, f: 620, r: WOOD, d: 0.045, g: 0.4 }); chalk(s, 0.1, 0.12, 0.2); }),
   ice_step_crack: blade(-23, (s) => crackle(s, 0, 7, 0.35, 760, 0.35)),
 };

@@ -1,6 +1,6 @@
 /**
  * music, ambience, fx ─→ world (duck) → boğma ─┐
- * hero, ui, voice ─────────────────────┼→ volume → 22 Hz süzgeç → sıkıştırıcı → yumuşak tavan → çıkış
+ * hero, voice ─────→ öne çıkan (arkada susar) + ui ─┼→ volume → 22 Hz süzgeç → sıkıştırıcı → yumuşak tavan → çıkış
  * send → yankı → world ────────────────┘
  */
 import type { Bank, Space } from './bank';
@@ -35,6 +35,7 @@ export class Mixer {
   /** Yankı girişi. */ readonly send: GainNode;
   readonly volume: GainNode;
   private readonly world: GainNode;
+  /** Arayüz dışındaki her ses; sekme arkadayken susar. */ private readonly scene: GainNode;
   private readonly cloth: BiquadFilterNode;
   private muffled = 0;
   private readonly wet: Record<Channel, GainNode>;
@@ -51,9 +52,9 @@ export class Mixer {
     const comp = ctx.createDynamicsCompressor(); for (const k of ['threshold', 'knee', 'ratio', 'attack', 'release'] as const) comp[k].value = COMP[k];
     const top = ctx.createWaveShaper(); top.curve = ceilingCurve(); top.oversample = '4x';
     this.volume.connect(low).connect(comp).connect(gain(MAKEUP_UNDO / HEAD)).connect(top).connect(out);
-    this.cloth = ctx.createBiquadFilter(); this.cloth.type = 'lowpass'; this.cloth.frequency.value = MUFFLE.open; this.cloth.connect(this.volume);
+    this.cloth = ctx.createBiquadFilter(); this.cloth.type = 'lowpass'; this.cloth.frequency.value = MUFFLE.open; this.scene = gain(1, this.volume); this.cloth.connect(this.scene);
     this.world = gain(1, this.cloth); this.send = gain(1);
-    this.buses = { music: gain(LEVEL.music, this.world), ambience: gain(LEVEL.ambience, this.world), fx: gain(LEVEL.fx, this.world), hero: gain(LEVEL.fx, this.volume), voice: gain(LEVEL.fx, this.volume), ui: gain(LEVEL.fx, this.volume) };
+    this.buses = { music: gain(LEVEL.music, this.world), ambience: gain(LEVEL.ambience, this.world), fx: gain(LEVEL.fx, this.world), hero: gain(LEVEL.fx, this.scene), voice: gain(LEVEL.fx, this.scene), ui: gain(LEVEL.fx, this.volume) };
     this.wet = { music: gain(0.2, this.send), ambience: gain(0.2, this.send), fx: gain(1) };
     this.buses.music.connect(this.wet.music); this.buses.ambience.connect(this.wet.ambience);
   }
@@ -64,6 +65,8 @@ export class Mixer {
     this.buses[channel].gain.setTargetAtTime(LEVEL[channel] * k, now, 0.05);
     if (channel === 'fx') for (const b of ['hero', 'ui', 'voice'] as const) this.buses[b].gain.setTargetAtTime(k, now, 0.05);
   }
+  /** Sekme arkada: yalnız haber sesleri kalır. */
+  hush(on: boolean): void { this.scene.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.05); }
   duck(level: number, seconds: number): void {
     const now = this.ctx.currentTime; const g = this.world.gain; g.cancelScheduledValues(now);
     g.setTargetAtTime(clamp(level), now, DUCK_IN); g.setTargetAtTime(1, now + Math.max(seconds, DUCK_IN * 3), DUCK_OUT);

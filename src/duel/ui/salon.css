@@ -1,5 +1,5 @@
 /* Rakip bulma, açık odalar ve turnuva; ortak dil duel.css'tedir. */
-.duel-ui .page.hall .column { width: max-content; max-width: min(36em, 100cqw - 56px); max-height: calc(100% - 24px); overflow: hidden auto; scrollbar-width: thin; padding: 8px 22px; margin-inline: -22px; box-sizing: border-box; }
+.duel-ui .page.hall .column { width: max-content; max-width: min(36em, 100cqw - 56px); max-height: calc(100% - 24px); overflow: hidden auto; padding: 8px 22px; margin-inline: -22px; box-sizing: border-box; }
 .duel-ui .page.hall h1 { font-size: calc(74px * max(0.8, var(--k))); padding-bottom: 0.2em; }
 .hall .say { max-width: 29em; margin-bottom: 0.7em; font-size: 1.08em; text-wrap: pretty; }
 .duel-ui .hall .warn { color: #ffd45c; }
@@ -20,7 +20,7 @@
 }
 
 /* Liste: odalar ve turnuvalar */
-.duel-ui .entries { max-height: min(46cqh, 430px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgb(255 243 201 / 0.4) transparent; pointer-events: auto; padding: 4px 4px 0 4px; margin-left: -4px; box-sizing: content-box; }
+.duel-ui .entries { max-height: min(46cqh, 430px); overflow: hidden auto; pointer-events: auto; padding: 4px 4px 0 4px; margin-left: -4px; box-sizing: content-box; }
 .entries.writing { mask-image: none; opacity: var(--p); }
 .duel-ui .entry { display: grid; grid-template-columns: 40px minmax(0, max-content) auto 1fr; align-items: center; column-gap: 14px; width: 100%; min-height: 60px; padding: 4px 0 2px; }
 .entry .icon { grid-row: 1 / 3; }

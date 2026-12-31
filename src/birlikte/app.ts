@@ -1,6 +1,8 @@
 /** Birlikte'nin kendi uygulaması: hikâyenin dünyasını kurar, hikâyenin kendisini kurmaz. `main.ts` bunu `?birlikte` ile, öteki uygulamalarla aynı yüzden sürer. */
 import { Mesh, type Group } from 'three';
+import { afar } from '../app/afar';
 import { Booth, type BoothOptions } from '../app/booth';
+import type { Room } from '../net/nudge';
 import { Loading } from '../app/loading';
 import { PaintedSentinel } from '../app/sentinel';
 import { Stage } from '../app/stage';
@@ -70,8 +72,7 @@ export class CoopApp extends Booth implements Front {
   private mine!: HeroFigure;
   private readonly veil: Veil;
   /** Yeni yerin yapıları yerleşince çağrılır. */ private settled: (() => void) | null = null;
-  private pulse: Worker | null = null;
-  private slept = 0;
+  private pulse: (() => void) | null = null;
   private gone = false;
 
   private constructor(protected override readonly o: CoopOptions, server: string) {
@@ -114,6 +115,8 @@ export class CoopApp extends Booth implements Front {
       }
     }(o.host, model, ctx, this);
     this.listen(bout);
+    // Oda dünya kurulurken de açılır: sekme o sırada da değişebilir.
+    if (o.devices) { document.addEventListener('visibilitychange', () => this.hide(document.hidden), { signal }); if (document.hidden) this.hide(true); }
     const menu = this.ui.init().then(() => {
       mark?.('kapı'); loading(this);
       if (session.direct && !o.wire?.peers) void import('../net/way').then((way) => { if (!signal.aborted) way.warm(); }, () => {});
@@ -125,7 +128,7 @@ export class CoopApp extends Booth implements Front {
     await bar.stage(SHARE.warm, (tick) => Promise.all([warmAll(game, tick, true, mark), buffers])); bar.finish();
     bout.moving = (go) => new Promise((done) => this.veil.over(() => { go(); world.snap(); ctx.events.emit('region:enter', { region: REGION[lair.kind!] }); this.settled = done; }, () => this.settled === null && !bout.loading));
     ctx.events.emit('region:enter', { region: REGION[lair.kind!] });
-    if (o.devices) { this.devices = attachDevices(game.input, renderer.domElement, { mode: 'off', lost: () => { if (model.screen === 'play') this.ui.go('pause'); } }); document.addEventListener('visibilitychange', () => this.hide(document.hidden), { signal }); }
+    if (o.devices) { this.devices = attachDevices(game.input, renderer.domElement, { mode: 'off', lost: () => { if (model.screen === 'play') this.ui.go('pause'); } }); }
     this.obey(settings); this.enter(model.screen);
     void bout.arrange(profile.kind);
     bout.beginScene(); model.loading = 1; mark?.('sahne');
@@ -174,16 +177,16 @@ export class CoopApp extends Booth implements Front {
   // --- kare ---
 
   advance(elapsed: number): void {
-    const { model, session, ui, audio, veil } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); if (session.client.busy) { ui.update(real); return; }
+    const { model, session, ui, audio, veil } = this, real = Math.min(MAX_FRAME, Math.max(0, elapsed)); if (session.client.busy) { ui.update(real); this.heed(); return; }
     this.devices?.poll(real); if (this.settled && this.world.homes.settled) { this.settled(); this.settled = null; }
     // Robot, menü açıkken bekler; arkadaşlarla zaman durmaz.
     if (session.practice && session.client.playing && (model.screen === 'pause' || model.screen === 'settings')) { this.game.input.endFrame(); audio.update(real); ui.update(real); return; }
-    this.live(real); this.board.sync(); ui.update(real); veil.update(real);
+    this.live(real); this.board.sync(); ui.update(real); veil.update(real); this.heed();
   }
   /** Oyunun bir adımı; sekme arkadayken de yürür. */
   private live(real: number): void { this.session.step(real); this.frame(); this.game.advance(real); this.fly(real); this.marks.update(real); }
   override render(): void { if (!this.session.client.busy) super.render(); }
-  dispose(): void { this.gone = true; this.pulse?.terminate(); this.stop.abort(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.board.dispose(); this.marks?.dispose(); this.game.dispose(); }
+  dispose(): void { this.gone = true; this.pulse?.(); this.stop.abort(); this.session.leave(); this.devices?.dispose(); this.ui.dispose(); this.veil.dispose(); this.board.dispose(); this.marks?.dispose(); this.game.dispose(); }
 
   // --- ekranların istediği ---
 
@@ -194,6 +197,7 @@ export class CoopApp extends Booth implements Front {
   choose(kind: Kind): void { const { kept, profile, session: { client } } = this; profile.kind = kind; kept.write('kisi', profile); kept.flush(); client.choose(kind); }
   clear(text: number): void { this.showcase.text = text; }
   protected get trip(): number { const { client, practice, hosting } = this.session; return practice || hosting || !client.inRoom ? 0 : client.trip; }
+  protected get room(): Room | null { const { client, practice } = this.session, { playing, talk, ready, company } = client; return practice || !client.inRoom ? null : { playing, mates: company, waiting: company > 0 && !ready && !playing && client.crew.every((m, s) => !m || s === client.seat || m.ready), talk }; }
   protected quit(): void { this.session.leave(); }
   protected calm(k: number): void { this.showcase.calm = k; }
   protected enter(to: Screen): void { this.audio.setTitle(to === COOP.entry); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
@@ -214,8 +218,10 @@ export class CoopApp extends Booth implements Front {
   }
   /** Kare döngüsü arkada durur; koruyucu bu oyunda yaşıyor olabilir, yürümese de hat susmasın: oyun nabızla yürür. */
   private hide(hidden: boolean): void {
-    this.pulse?.terminate(); this.pulse = null; if (!hidden) return; this.slept = performance.now();
-    this.pulse = new Worker(new URL('./pulse.ts', import.meta.url), { type: 'module' });
-    this.pulse.onmessage = () => { const now = performance.now(), { session } = this; let left = Math.min(CATCH_UP, (now - this.slept) / 1000); this.slept = now; if (session.practice || !session.client.code) return; for (; left > 0; left -= MAX_FRAME) this.live(Math.min(MAX_FRAME, left)); this.board.sync(); this.ui.update(MAX_FRAME); };
+    this.pulse?.(); this.pulse = null; if (!hidden) { this.back(); return; }
+    this.pulse = afar((dt) => { const { session } = this; let left = Math.min(CATCH_UP, dt); this.heed(); if (session.practice || !session.client.code) return;
+      if (session.client.busy) { session.step(left); session.client.update(session.now(), left); return; }
+      for (; left > 0; left -= MAX_FRAME) this.live(Math.min(MAX_FRAME, left)); this.board.sync(); this.ui.update(MAX_FRAME);
+    });
   }
 }

@@ -1,6 +1,19 @@
 /* Yerleşim. Kök kabın boyu .narrow ve .touch sınıflarıyla gelir; hareketi betik sürer, burada geçiş yoktur. */
 .ui { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; pointer-events: none; container-type: size; }
 .ui *, .ui *::before { box-sizing: border-box; }
+/* Oyunda kaydırma çubuğu görünmez. Taşan yerin devamı kenarda solar; içerik sığınca solma yoktur. */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+@property --ust { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --alt { syntax: '<length>'; inherits: false; initial-value: 0px; }
+:where(.door .column, .duel-room .column, .hall .column, .entries, .settings .body, .pause .column, .chat.full .chat-log) {
+  --sol: 38px; scroll-padding-block: var(--sol);
+  mask: linear-gradient(#000, #000) no-clip subtract, linear-gradient(#000, #0000) 0 0 / 100% var(--ust) no-repeat no-clip, linear-gradient(#0000, #000) 0 100% / 100% var(--alt) no-repeat no-clip;
+  animation: ust-sol linear both, alt-sol linear both; animation-timeline: scroll(self block); animation-range: 0 var(--sol), calc(100% - var(--sol)) 100%;
+}
+:where(.chat.full .chat-log) { --sol: 18px; }
+@keyframes ust-sol { to { --ust: var(--sol); } }
+@keyframes alt-sol { from { --alt: var(--sol); } }
 .ui [hidden] { display: none !important; }
 .ui canvas { display: block; }
 .ui p, .ui h1, .ui .screen-title { text-wrap: balance; }
@@ -247,7 +260,7 @@
 .settings .tab .star { position: absolute; left: -25px; top: 50%; transform: translateY(-50%); }
 .settings .tab[aria-selected='false'] .star { display: none; }
 .settings .back { margin-top: 1.3em; font-size: 1.15em; }
-.settings .body { align-self: stretch; min-height: 0; display: flex; padding: 0 18px 0 26px; overflow: hidden auto; pointer-events: auto; scrollbar-width: thin; scrollbar-color: rgb(255 243 201 / 0.4) transparent; }
+.settings .body { align-self: stretch; min-height: 0; display: flex; padding: 0 18px 0 26px; overflow: hidden auto; pointer-events: auto; }
 .settings .body > .pane { flex: 1; min-width: 0; height: max-content; padding-bottom: 8px; }
 .settings .body > .note { position: absolute; left: 26px; top: 0; color: #ffd45c; }
 .settings .body > .note:not([hidden]) ~ .pane { padding-top: 2.2em; }

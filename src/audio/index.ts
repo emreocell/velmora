@@ -15,6 +15,8 @@ const CONTROL_STEP = 1 / 25;
 const COMBAT_MEMORY = 9;
 const TELEPORT_SPEED = 160;
 const HIDE_FADE = 0.05;
+/** Haber sesinin arkada çalması için bağlamın uyanık kaldığı ve gecikmiş haberin atıldığı süre, ms. */
+const CALL_STAY = 4000, CALL_LATE = 3000;
 const MEASURE_SMOOTH = 0.3;
 /** Yere yakın giden kulak, aynı hızda uçandan az rüzgâr duyar. */
 export const RIDE_WIND = 0.55;
@@ -72,6 +74,12 @@ export class GameAudio implements System, AudioBus {
   }
 
   play(id: string, o?: PlayOptions): void { if (this.live?.ctx.state === 'running') this.live.engine.voices.play(id, o); }
+  /** Haber sesi: sekme arkadayken de duyulur. Dünya susuk kalır, bağlam ses bitince yeniden uyur. */
+  call(id: string, o?: PlayOptions): void {
+    const { live } = this; if (!live) return; if (!document.hidden) { this.play(id, o); return; }
+    const asked = performance.now(); this.sleep(CALL_STAY);
+    void live.ctx.resume().then(() => { if (this.live === live && document.hidden && performance.now() - asked < CALL_LATE) live.engine.voices.play(id, o); }, () => {});
+  }
   say(lines: readonly Spoken[]): void { if (this.live?.ctx.state === 'running') this.live.speech.say(lines); }
   get speaking(): boolean { return this.live?.speech.speaking ?? false; }
   duck(level: number, seconds: number): void { this.live?.engine.mixer.duck(level, seconds); }
@@ -132,9 +140,10 @@ export class GameAudio implements System, AudioBus {
   private readonly onVisibility = (): void => {
     clearTimeout(this.hiding);
     if (!this.live) return; const { ctx, engine } = this.live;
-    if (!document.hidden) { void ctx.resume().then(() => { if (this.live?.ctx === ctx && !document.hidden) engine.mixer.setVolume('master', this.volumes.get('master') ?? 1); }); return; }
-    engine.mixer.setVolume('master', 0); this.hiding = setTimeout(() => { if (document.hidden) void ctx.suspend(); }, HIDE_FADE * 4000);
+    if (!document.hidden) { void ctx.resume().then(() => { if (this.live?.ctx === ctx && !document.hidden) engine.mixer.hush(false); }); return; }
+    engine.mixer.hush(true); this.sleep(HIDE_FADE * 4000);
   };
+  private sleep(after: number): void { clearTimeout(this.hiding); this.hiding = setTimeout(() => { if (document.hidden) void this.live?.ctx.suspend(); }, after); }
   dispose(): void {
     this.closed = true; clearTimeout(this.hiding); this.buffers = undefined; this.game = null;
     for (const f of this.off) f(); this.off.length = 0;

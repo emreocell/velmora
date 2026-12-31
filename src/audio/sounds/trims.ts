@@ -17,7 +17,7 @@ export const TRIMS: Readonly<Record<string, number>> = {
   jump: -1.5, land: -7.3, dash: 1.8, fly_start: 0.0, fly_stop: 0.2,
   player_hurt: -4.6, heal: -6.6, mana_empty: -2.8,
   ui_move: 3.5, ui_select: -1.1, ui_back: -2.8, ui_open: -1.4, ui_close: -2.5,
-  ui_quest: -4.1, ui_done: -2.8, ui_collect: -0.2, ui_photo: -3.2, ice_step_crack: 1.2,
+  ui_quest: -4.1, ui_done: -2.8, ui_collect: -0.2, ui_photo: -3.2, ui_call: 4.0, ui_say: -6.2, ice_step_crack: 1.2,
   ink_hound_tell: 5.3, ink_hound_hurt: 7.1, ink_hound_down: -1.7, ink_hound_drip: -6.0,
   shell_back_tell: -4.9, shell_back_hurt: -1.2, shell_back_down: -7.8,
   whisper_tell: 1.6, whisper_hurt: -0.9, whisper_down: -4.3,

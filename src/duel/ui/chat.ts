@@ -98,6 +98,6 @@ export class ChatPanel implements Panel {
   private list(talk: Talk): void {
     this.version = talk.version; this.look = ''; const newest = talk.lines.at(-1) ?? null, fresh = newest !== null && newest !== this.heard && newest.age < STAY && !newest.mine && !this.rows.some((r) => r.line === newest);
     this.rows = talk.lines.map((line) => { const el = h('p', line.mine ? 'mine' : ''); h('b', '', line.name, el); h('span', '', line.text, el); return { el, line }; }); this.log.replaceChildren(...this.rows.map((r) => r.el));
-    if (!newest) { this.heard = null; this.input.value = ''; } else if (fresh) { this.idle = 0; if (!this.open) this.heard = newest; this.shell.ctx.audio.play('ui_move'); }
+    if (!newest) { this.heard = null; this.input.value = ''; } else if (fresh) { this.idle = 0; if (!this.open) this.heard = newest; this.shell.ctx.audio.play('ui_say'); }
   }
 }
