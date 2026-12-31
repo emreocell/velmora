@@ -1,6 +1,6 @@
 /** Başak Ovası'nın görüntüsü: tarla, anıt taşlar ve kanadı kırık değirmen. */
 import { Euler, type Mesh, Quaternion, Vector3 } from 'three';
-import type { Rng } from '../../../contracts';
+import type { Rng, Terrain } from '../../../contracts';
 import { noise2 } from '../../../core/noise';
 import { createRng } from '../../../core/rng';
 import { Field } from '../../../world/vegetation/field';
@@ -8,7 +8,7 @@ import { landView } from '../land';
 import { Masonry } from '../masonry';
 import type { Look } from '../stage';
 import { STANDS } from './field';
-import { MILL, ovaLand, ovaMaps } from './ground';
+import { MILL } from './ground';
 
 const SEED = 733;
 /** Kule: taban ve üst yarıçapı, boyu, sıra yüksekliği, duvarın yarı kalınlığı, taş eni. */
@@ -43,18 +43,17 @@ function sails(out: Masonry, rng: Rng, y: number): void {
   arm(new Vector3(MILL.x + c * 7.4 - s * 3.6, y + 0.12, MILL.z + s * 7.4 + c * 3.6), new Quaternion().setFromEuler(new Euler(Math.PI / 2 - 0.05, 0, 2.2)), 0.9);
 }
 
-const land = ovaLand();
-function stones(): Mesh {
+function stones(land: Terrain): Mesh {
   const rng = createRng(SEED), out = new Masonry(rng, { stone: ['#b9ab98', '#a89c94', '#c4b397', '#9d9496'], moss: 0.85 }, (x, z) => land.heightAt(x, z)); out.stands(STANDS);
   for (const s of STANDS) out.rubble(s.x, s.z, 2.6, 3, [0.1, 0.3]); return out.mesh('anıt taşlar');
 }
-function mill(): Mesh[] {
+function mill(land: Terrain): Mesh[] {
   const rng = createRng(SEED + 1), ground = (x: number, z: number): number => land.heightAt(x, z), y = ground(MILL.x, MILL.z), stone = new Masonry(rng, { stone: ['#d3c1a0', '#c2ae90', '#b7a392', '#cbb68b'], moss: 0.55 }, ground), wood = new Masonry(rng, { stone: ['#7b5a3e', '#8c6a48', '#6a4d3a'], moss: 0 }, ground);
   tower(stone, rng, y); stone.rubble(MILL.x - Math.cos(DOOR) * 5, MILL.z - Math.sin(DOOR) * 5, 3.4, 26, [0.18, 0.52]); sails(wood, rng, y); return [stone.mesh('yıkık değirmen'), wood.mesh('değirmen kanatları')];
 }
 
 export const look: Look = {
   shade: 0.34, dust: { sky: '#e6b8c8', ground: '#d09a5c', power: 1.45 },
-  maps: ({ ground }) => ovaMaps(ground), bare: () => false,
-  build: ({ ctx, plan, maps }) => [landView(plan.ground, maps, Field.range(ctx.quality)), stones(), ...mill()],
+  bare: () => false,
+  build: ({ ctx, plan, land }) => [landView(plan.ground, land, Field.range(ctx.quality)), stones(plan.ground), ...mill(plan.ground)],
 };

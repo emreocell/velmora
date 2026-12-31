@@ -4,14 +4,13 @@ import type { Rng } from '../../../contracts';
 import { fbm2, noise2 } from '../../../core/noise';
 import { paintMaterial } from '../../../render';
 import { createTerrainMaterial } from '../../../world/terrainMaterial';
-import { bakeLand, type LandMaps } from '../../../world/vegetation';
+import type { LandTextures } from '../../../world/vegetation';
 import { crest, shore, type Isle } from '../isles';
 import { mix, smooth } from '../land';
 
 const SPOKES = 96, TOPS = 14, SIDES = 30;
 /** Üst yüzeyin bittiği pay; ötesi kayanındır. */
 const BRIM = 1;
-const LAND = { half: 42, res: 512 };
 const STONE = ['#d8c4a0', '#c2ab8c', '#b79f92', '#a08ea0', '#7f7694'].map((c) => new Color(c)), SOIL = new Color('#6e4d38'), MOSS = new Color('#74803f'), GOLD = new Color('#e7c68b'), ROOT = ['#8a6446', '#a07c54', '#765645'].map((c) => new Color(c)), LEAF = ['#7d9446', '#93a553', '#657f3d'].map((c) => new Color(c));
 const tone = new Color(), a3 = new Vector3(), b3 = new Vector3(), n3 = new Vector3(), p3 = new Vector3();
 
@@ -85,8 +84,8 @@ function roots(isles: readonly Isle[], rng: Rng): BufferGeometry {
 
 export interface Rock { readonly meshes: readonly Mesh[]; dispose(): void }
 /** Oynanan adalar ve uzakta süzülen küçükler. */
-export function rock(isles: readonly Isle[], afar: readonly Isle[], maps: LandMaps, plantRange: number, rng: Rng): Rock {
-  const land = bakeLand(maps, -LAND.half, -LAND.half, LAND.half * 2, LAND.res), stone = (): ReturnType<typeof paintMaterial> => paintMaterial({ vertexColors: true, brush: 1, brushScale: 1.7, rim: 0.35, moss: 0.25 });
+export function rock(isles: readonly Isle[], afar: readonly Isle[], land: LandTextures, plantRange: number, rng: Rng): Rock {
+  const stone = (): ReturnType<typeof paintMaterial> => paintMaterial({ vertexColors: true, brush: 1, brushScale: 1.7, rim: 0.35, moss: 0.25 });
   const top = new Mesh(tops(isles), createTerrainMaterial({ land, plantRange, snowLine: 900 })), body = new Mesh(bodies(isles, SPOKES, SIDES), stone()), hang = new Mesh(roots(isles, rng), paintMaterial({ vertexColors: true, brush: 0.7, rim: 0.4, side: DoubleSide }));
   const far = new Mesh(bodies(afar, 40, 16), stone()), cap = new Mesh(caps(afar), stone());
   [top, body, hang, far, cap].forEach((m, i) => { m.name = ['ada üstü', 'ada kayası', 'kökler', 'uzak adalar', 'uzak ada üstleri'][i]!; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = i < 3; });

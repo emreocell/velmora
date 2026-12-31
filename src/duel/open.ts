@@ -27,7 +27,7 @@ export interface Table { game: Game; player: Player; bout: Bout }
 export interface Seen extends Table { stage: ArenaStage; mine: HeroFigure; his: HeroFigure }
 export interface Screen { renderer: WebGLRenderer; scene: Scene; camera: PerspectiveCamera; /** Yükleme payı, 0..1. */ loading?(k: number): void; /** Çekirdek hazır, arena daha yok: ekranlar burada açılır. */ begun?(table: Table): Promise<void>; /** Her şey yerinde, son derlemeden önce. */ framed?(table: Table): void }
 
-const WEAPONS = ['sword', 'staff', 'bow'] as const;
+const ARMS = { sword: RANK, staff: RANK, bow: RANK } as const;
 const SHARE = { fight: 0.2, stage: 0.55, hero: 0.68 };
 
 /** Hikâyenin kaydına dokunmayan, sayfayla birlikte unutulan defter. */
@@ -67,10 +67,23 @@ export async function openBlind(side: Side): Promise<Table> {
 export async function openSeen(screen: Screen, side: Side): Promise<Seen> {
   const table = sit(screen, side), { game, player, bout } = table, { systems, ctx } = game, tell = screen.loading ?? ((): void => undefined);
   clearSight(ctx.scene, player.position);
-  await screen.begun?.(table); await prepareAtlas(ctx.renderer); const stage = new ArenaStage(ctx, () => game.fx.gray);
-  await systems.add(bout); await inSlices(bout.fight.combat.rehearse()); tell(SHARE.fight);
-  await stage.show(bout.plan); tell(SHARE.stage);
-  const mine = await createHeroBody(ctx, player.motionView), his = await createHeroBody(ctx, bout.foe.view); await Promise.all(WEAPONS.flatMap((w) => [mine.rank(w, RANK), his.rank(w, RANK)])); tell(SHARE.hero);
-  await systems.add(player); player.wear(mine); bout.foe.wear(his); await systems.add(fence(bout)); systems.adopt(stage); game.draw = () => stage.draw();
-  screen.framed?.(table); game.advance(0); await warmAll(game, (k) => tell(SHARE.hero + (1 - SHARE.hero) * k)); return { ...table, stage, mine, his };
+  // İlk oda haberi iki oyuncuyu da yerleştirir. Gövdeler inene dek geçici gövde yeter.
+  await systems.add(bout); await systems.add(player); await systems.add(fence(bout));
+  const stage = new ArenaStage(ctx, () => game.fx.gray);
+  stage.prepare(bout.plan);
+  const atlas = prepareAtlas(ctx.renderer);
+  const actors = Promise.all([
+    createHeroBody(ctx, player.motionView, side.client.gear.outfit, ARMS),
+    createHeroBody(ctx, bout.foe.view, undefined, ARMS),
+  ]);
+  await Promise.all([screen.begun?.(table), atlas]);
+  const fight = inSlices(bout.fight.combat.rehearse()).then(() => tell(SHARE.fight));
+  const [[mine, his]] = await Promise.all([actors, stage.show(bout.plan, fight)]);
+  tell(SHARE.stage);
+  player.wear(mine); bout.foe.wear(his); systems.adopt(stage); game.draw = () => stage.draw();
+  screen.framed?.(table); game.advance(0); tell(SHARE.hero);
+  await warmAll(game, (k) => tell(SHARE.hero + (1 - SHARE.hero) * k), true);
+  stage.effects();
+  void game.marks.prepare(ctx.renderer);
+  return { ...table, stage, mine, his };
 }

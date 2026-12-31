@@ -1,5 +1,6 @@
 /** Düellonun arayüzü: hikâyenin göstergesi, ayarları ve çizgisiyle, kendi ekranları. */
 import type { GameContext } from '../../contracts';
+import { MAX_FRAME } from '../../core/loop';
 import type { Panel, Screen, UiModel } from '../../ui';
 import { Gauge } from '../../ui/gauge';
 import { Hud } from '../../ui/hud';
@@ -35,6 +36,15 @@ export class DuelUi extends Frame {
   constructor(parent: HTMLElement, model: UiModel, ctx: GameContext, private readonly front: Front) { super(parent, model, ctx, DUEL.entry, '', ABSENT); }
   slip(seat: Seat): void { this.score.slip(seat); }
   begin(): void { this.score.begin(); }
+
+  /** Açılışta ana döngü yalnız arayüzü çağırır. Oda ve saat sahneyi beklemez. */
+  override update(dt: number): void {
+    if (this.model.loading < 1) {
+      const { meet, session } = this.front, real = Math.min(dt, MAX_FRAME);
+      meet.step(); session.step(real); session.client.update(session.now(), real);
+    }
+    super.update(dt);
+  }
 
   protected want(dt: number): Screen {
     const { front: { session, bout, meet } } = this, { client } = session, { phase } = client.view; this.over = phase === 'done' ? this.over + dt : 0;

@@ -59,6 +59,7 @@ export class EntryScreen extends Page {
     const enter = button('enter', text(WORDS.enter), () => this.go('enter'), friend, 'display large'), calm = row(0.34); if (hall) { calm.classList.add('calm'); path('rooms', calm); path('cups', calm); }
     const spar = button('spar', text(sign.spar), () => this.go('spar'), calm, hall ? '' : 'display large');
     this.shut = h('p', 'shut', '', column); this.shut.hidden = true;
+    if (hall && isCode(front.invited)) this.way = 'enter';
     this.ways = { open, enter, spar }; this.note = h('p', 'note', '', column); this.note.setAttribute('role', 'status');
     this.name.onkeydown = (e) => { if (e.key === 'Enter') { this.rename(); if (this.can('enter')) this.go('enter'); else (this.may() ? this.paths[0]!.b : front.session.online ? open : spar).focus(); } };
     this.code.onkeydown = (e) => { if (e.key === 'Enter') this.go('enter'); };

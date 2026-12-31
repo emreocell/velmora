@@ -99,7 +99,9 @@ export class RoomScreen extends Page {
     if (!here) this.offered = false; else if (!this.offered && this.el.contains(document.activeElement)) { const at = document.activeElement; if (at === this.copy || (at === this.fold && meet.kind !== 'friend')) this.ready.focus({ preventScroll: true }); this.offered = document.activeElement === this.ready || (at !== this.copy && at !== this.fold); }
     if (!this.measured) { this.measured = true; this.right = edgeOf(this.column, v); this.front.clear(this.right / v.w); }
     const his = text(!rival ? WORDS.waiting : !rival.present ? WORDS.rivalGone : rival.ready ? WORDS.isReady : WORDS.choosing), name = rival?.name ?? ''; this.across.shown = v.narrow; this.mine.shown = this.his.shown = !v.narrow;
-    if (v.narrow) this.across.show(name, his, rival?.ready ?? false); else this.label(v, bout, name, his);
+    if (v.narrow) this.across.show(name, his, rival?.ready ?? false);
+    else if (this.front.moving) this.mine.shown = this.his.shown = false;
+    else this.label(v, bout, name, his);
   }
   /** Adlar iki başın üstünde; sığmazlarsa rakibinki bir sıra yukarı çıkar. */
   private label(v: View, bout: Bout, name: string, state: string): void {

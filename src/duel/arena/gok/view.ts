@@ -7,10 +7,11 @@ import type { Isle } from '../isles';
 import { farView } from '../land';
 import { Masonry } from '../masonry';
 import { JOINT, Slabs } from '../slabs';
+import type { Terrain } from '../../../contracts';
 import type { Look } from '../stage';
 import { cloudFalls, cloudSea, drafts, type Fall } from './clouds';
 import { BRIDGE, SKY, STANDS } from './field';
-import { COURT, gokLand, gokMaps } from './ground';
+import { COURT } from './ground';
 import { rock, type Rock } from './rock';
 
 const SEED = 611;
@@ -22,8 +23,8 @@ const AFAR = ([[8, 96, 24, 9], [41, 150, 40, 15], [78, 108, 9, 8], [112, 190, 52
 const ISLES = SKY.isles, FALLS: Fall[] = [[0, 2.35, 5.5], [0, 2.35 + Math.PI, 5.5], [1, 5.6, 3.2], [2, 5.6, 3.2], [3, 1.9, 3], [4, 1.9, 3], [7, 0.4, 2.4], [8, 0.4, 2.4]].map(([i, angle, wide]) => ({ isle: ISLES[i!]!, angle: angle!, wide: wide! }));
 
 /** Kırık köprünün taşları: tabliye, korkuluk dikmeleri, alttaki yarım kemer. */
-function ruin(): Mesh {
-  const rng = createRng(SEED), land = gokLand(), out = new Masonry(rng, { stone: ['#d9c7a2', '#c6b295', '#bba79a', '#cdb88f', '#a99fa6'], moss: 0.75 }, (x, z) => land.heightAt(x, z)), { yaw, half, thick, y, stubs } = BRIDGE, c = Math.cos(yaw), s = Math.sin(yaw), side = new Vector3(s, 0, c);
+function ruin(land: Terrain): Mesh {
+  const rng = createRng(SEED), out = new Masonry(rng, { stone: ['#d9c7a2', '#c6b295', '#bba79a', '#cdb88f', '#a99fa6'], moss: 0.75 }, (x, z) => land.heightAt(x, z)), { yaw, half, thick, y, stubs } = BRIDGE, c = Math.cos(yaw), s = Math.sin(yaw), side = new Vector3(s, 0, c);
   out.stands(STANDS);
   for (const way of [1, -1]) for (const [a, b] of stubs) {
     const broken = a < 15 ? b : a, solid = a < 15 ? a : b, point = (u: number, v: number, h: number): Vector3 => new Vector3((c * u + s * v) * way, h, (-s * u + c * v) * way);
@@ -41,8 +42,8 @@ const PALE = ['#cbbd9c', '#d6c8a4', '#b8ab98', '#c0ae8b', '#aaa6a4'].map((c) => 
 const RINGS = [1.1, 0.95, 1.05, 0.9, 0.5, 1.15, 1, 1.1, 1.05], SASH = 4;
 
 /** Orta adanın rüzgâr gülü: halka halka aşınmış taş. */
-function floor(): Mesh {
-  const rng = createRng(SEED + 2), land = gokLand(), out = new Slabs(rng, { seed: SEED, damp: () => 0.12, ground: (x, z) => land.heightAt(x, z) + 0.03 }), polar = (r: number, a: number): Vector2 => new Vector2(Math.cos(a) * r, Math.sin(a) * r);
+function floor(land: Terrain): Mesh {
+  const rng = createRng(SEED + 2), out = new Slabs(rng, { seed: SEED, damp: () => 0.12, ground: (x, z) => land.heightAt(x, z) + 0.03 }), polar = (r: number, a: number): Vector2 => new Vector2(Math.cos(a) * r, Math.sin(a) * r);
   out.slab(Array.from({ length: 12 }, (_, i) => polar(0.62, (i / 12) * Math.PI * 2)), BLUE[1]!);
   let inner = 0.66; RINGS.forEach((deep, k) => {
     const outer = inner + deep, n = Math.max(8, Math.round((outer * Math.PI * 2) / (k === SASH ? 0.8 : 1.45))), turn = rng.next(); for (let i = 0; i < n; i++) {
@@ -57,10 +58,10 @@ let built: Rock | null = null;
 
 export const look: Look = {
   shade: 0.22, dust: { sky: '#c9d3ea', ground: '#b59a86', power: 1.3 },
-  maps: ({ ground }) => gokMaps(ground), bare: () => false,
-  build: ({ ctx, plan, maps }) => {
+  bare: () => false,
+  build: ({ ctx, plan, land, islands }) => {
     const { uCloudSea, uCloudTop } = paintUniforms, rng = createRng(SEED + 1), level = SKY.cloud; seaBefore.sea.copy(uCloudSea.value); seaBefore.top = uCloudTop.value; uCloudSea.value.set(0, 0, WIDE, WIDE); uCloudTop.value = level - MELT;
-    built = rock(ISLES, AFAR, maps, Field.range(ctx.quality), rng); return [farView(plan.ground, maps), ...built.meshes, cloudSea(level), cloudFalls(FALLS, level, rng), ...drafts(SKY.winds, rng), floor(), ruin()];
+    built = rock(ISLES, AFAR, islands!, Field.range(ctx.quality), rng); return [farView(plan.ground, land), ...built.meshes, cloudSea(level), cloudFalls(FALLS, level, rng), ...drafts(SKY.winds, rng), floor(plan.surface), ruin(plan.surface)];
   },
   dispose: () => { built?.dispose(); built = null; paintUniforms.uCloudSea.value.copy(seaBefore.sea); paintUniforms.uCloudTop.value = seaBefore.top; },
 };

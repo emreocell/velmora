@@ -4,17 +4,20 @@ import { planSite } from '../../world/settlements/plan';
 import { solidsOf } from '../../world/settlements/solids';
 import type { Placed, SiteData } from '../../world/settlements/types';
 import type { ArenaId } from '../terms';
-import { avluLand } from './avlu/ground';
+import { avluLand, avluMaps } from './avlu/ground';
 import { AVLU_SITE } from './avlu/site';
 import { FIELDS, type Field } from './fields';
-import { gokLand, gokVoid } from './gok/ground';
+import { gokLand, gokMaps, gokVoid } from './gok/ground';
 import { GOK_SITE } from './gok/site';
-import { halkaLand } from './halka/ground';
+import { halkaLand, halkaMaps } from './halka/ground';
 import { HALKA_SITE } from './halka/site';
-import { ovaLand } from './ova/ground';
+import { ovaLand, ovaMaps } from './ova/ground';
 import { OVA_SITE } from './ova/site';
 
+const MAPS = { halka: halkaMaps, gok: gokMaps, ova: ovaMaps, avlu: avluMaps };
+
 export class ArenaPlan {
+  maps() { return MAPS[this.field.id](this.ground); }
   readonly placed: readonly Placed[];
   /** Sahada tablonun katıları, dışında yapıların kendisi. */ readonly solids: readonly Solid[];
   /** `surface`: büyünün, otun ve yapıların oturduğu yer; ayağın bastığından yalnız gökte ayrıdır. */

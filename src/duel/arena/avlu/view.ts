@@ -8,7 +8,7 @@ import { Masonry } from '../masonry';
 import { JOINT, Slabs } from '../slabs';
 import type { Look } from '../stage';
 import { AVLU, POOL, STANDS } from './field';
-import { avluMaps, broken, COURT, under } from './ground';
+import { broken, COURT, under } from './ground';
 
 const SEED = 907;
 const FLAG = ['#b9b09a', '#c6bda4', '#a8a498', '#9f9a92', '#b5a888', '#aeb09c'].map((c) => new Color(c)), DARK = ['#77757f', '#6d7680', '#817b88'].map((c) => new Color(c)), GLAZE = ['#5d8a8c', '#6f9a94', '#4f7488', '#8aa58e', '#b79a5c'].map((c) => new Color(c));
@@ -62,6 +62,6 @@ function ruin(): Mesh {
 
 export const look: Look = {
   shade: 0.3, dust: { sky: '#b9d3c4', ground: '#9a8a58', power: 1.35 },
-  maps: ({ ground }) => avluMaps(ground), bare: (x, z) => Math.hypot(x, z) < COURT.stone && !broken(x, z),
-  build: ({ ctx, plan, maps }) => [landView(plan.ground, maps, Field.range(ctx.quality), under), floor(), ruin()],
+  bare: (x, z) => Math.hypot(x, z) < COURT.stone && !broken(x, z),
+  build: ({ ctx, plan, land }) => [landView(plan.ground, land, Field.range(ctx.quality), under), floor(), ruin()],
 };

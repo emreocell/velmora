@@ -27,6 +27,18 @@ class World {
 }
 
 describe('düello oturumu', () => {
+  it('ilk kurulumda davete girer, hazır sözünü iki saha da bitince iletir', () => {
+    const w = new World(), a = w.session(), b = w.session();
+    a.client.building(true); b.client.building(true);
+    a.open('Ada'); w.run(0.3); b.enter(a.client.code, 'Deniz'); w.run(0.3);
+    a.wear(DEFAULT_GEAR, true); b.wear(DEFAULT_GEAR, true); w.run(0.3);
+    expect(a.client.rival?.ready).toBe(false);
+    a.client.building(false); w.run(0.3);
+    expect(b.client.rival?.ready).toBe(true);
+    expect(b.client.view.phase).toBe('lobby');
+    b.client.building(false); w.run(0.3);
+    expect(a.client.view.phase).toBe('count');
+  });
   it('oda açar, arkadaşı koda girer, ayrılan odayı unutur', () => {
     const w = new World(), a = w.session(), b = w.session(); a.open('Ada'); expect(a.waiting).toBe(true); w.run(0.3); expect([a.waiting, a.client.inRoom]).toEqual([false, true]);
     b.enter(a.client.code, 'Deniz'); w.run(0.3); expect([a.client.rival?.name, b.client.rival?.name]).toEqual(['Deniz', 'Ada']);

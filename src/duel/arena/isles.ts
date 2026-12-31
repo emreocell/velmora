@@ -30,7 +30,7 @@ export const isleSolids = (list: readonly Isle[]): Solid[] => list.flatMap((s) =
 export const twins = (list: readonly Isle[]): Isle[] => list.flatMap((s) => [s, { ...s, x: -s.x, z: -s.z, turned: true as const }]);
 
 /** Kıyının ada yarıçapına göre en geniş yeri. */
-const WIDEST = 1.2;
+export const WIDEST = 1.2;
 /** Büyünün ve otun gördüğü yer: adanın üstü, kıyının dışında hızla buluta iner. */
 const FALL = 9, RISE = 2;
 export const surfaceOf = ({ isles, cloud }: Sky): ((x: number, z: number) => number) => {

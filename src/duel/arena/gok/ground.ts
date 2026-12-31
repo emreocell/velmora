@@ -2,7 +2,7 @@
 import type { Terrain } from '../../../contracts';
 import { fbm2, noise2 } from '../../../core/noise';
 import { pointMaps } from '../../../world/vegetation';
-import { share, surfaceOf } from '../isles';
+import { share, surfaceOf, WIDEST } from '../isles';
 import { Land, peaks, smooth } from '../land';
 import { GOK, SKY, VOID } from './field';
 
@@ -18,7 +18,11 @@ export const gokLand = (): Land => new Land(isles, GOK.radius + 4, 'windteeth');
 
 /** Adaların örtüsü: ortada aşınmış taş ve patika, kıyıya doğru çiçekli çayır; kıyının kendisi kaya. */
 export const gokMaps = (_ground: Terrain) => pointMaps((x, z, g) => {
-  let near = 2, home = false; for (const s of SKY.isles) { const d = share(s, x, z); if (d < near) { near = d; home = s.r > 10; } }
+  let near = 1, home = false;
+  for (const s of SKY.isles) {
+    if (Math.abs(x - s.x) > s.r * WIDEST || Math.abs(z - s.z) > s.r * WIDEST) continue;
+    const d = share(s, x, z); if (d < near) { near = d; home = s.r > 10; }
+  }
   const on = near < 1 ? 1 : 0, ragged = noise2(x * 0.55, z * 0.55, SEED + 1), clump = fbm2(x * 0.09, z * 0.09, SEED + 5, 2), r = Math.hypot(x, z);
   g.ao = 1; g.shore = 1; g.tree = g.rocks = 0; g.rock = on * smooth(0.92, 0.99, near + ragged * 0.03);
   g.depth = 1 - on; // Bulutun üstünde çalı ve taş bitmez.
