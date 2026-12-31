@@ -23,6 +23,11 @@ export class Weapons {
   private wide = 0; private high = 0;
   constructor(private readonly root: HTMLElement, projector: Projector) {
     this.stage = root.querySelector('.dizi')!; this.reel = new Reel(root.querySelector('.kasa')!, projector);
+    new IntersectionObserver((entries, observer) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      this.stage.classList.add('goruldu');
+      observer.disconnect();
+    }).observe(this.stage);
     const row = (arm: Arm): HTMLButtonElement[] => TIERS.map((i) => {
       const b = document.createElement('button'), img = new Image(), light = document.createElement('i'), name = document.createElement('span'), file = `${film('silah/')}${arm}-${i + 1}.avif`; img.alt = ''; img.loading = 'lazy'; img.onload = () => light.style.setProperty('--silah', `url(${img.src})`); img.src = file; b.dataset.tur = arm; b.append(img, light, name); b.onclick = () => this.pick(arm, i); this.stage.append(b); return b;
     });

@@ -1,6 +1,7 @@
 /** Boyalı zemin katmanları ve kaya kabartması: tek doku dizisi. Zeminin rgb'si renk, alfası yükseklik; üretimi `assets-src/zemin/uret.mjs`. */
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three';
 import type { GameContext, Quality } from '../../contracts';
+import { breath } from '../../core/assets';
 
 /** Şeridin yukarıdan aşağı sırası; en sonda ayrı dosyadan gelen kaya kabartması durur. */
 const LAYERS = ['SOIL', 'STONE', 'MEADOW', 'FOREST', 'ASH', 'SAND', 'SNOW', 'LITTER', 'CLIFF'] as const;
@@ -20,21 +21,70 @@ const plain = new Uint8Array(LAYERS.length * 4);
 for (let i = 0; i < LAYERS.length; i++) plain.set([...Array<number>(3).fill(i === FACE ? HALF : MEAN_BYTE), i === LITTER ? 0 : HALF], i * 4);
 export const groundUniforms: { uGround: { value: DataArrayTexture } } = { uGround: { value: layered(plain, 1) } };
 
-export async function loadGround(ctx: Pick<GameContext, 'loadTexture' | 'quality'>): Promise<void> {
-  const quality = ctx.quality;
-  const [colour, height, face] = (await Promise.all(['zemin', 'zemin-yukseklik', 'kaya'].map((n) => ctx.loadTexture(`world/doga/${n}.webp`, { srgb: false })))).map((t) => t.image as CanvasImageSource), size = SIZE[quality];
-  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d', { willReadFrequently: true })!, all = new Uint8Array(size * size * 4 * LAYERS.length);
-  canvas.width = canvas.height = size;
-  const read = (image: CanvasImageSource, layer: number): Uint8ClampedArray => { pen.drawImage(image, 0, layer * SOURCE, SOURCE, SOURCE, 0, 0, size, size); return pen.getImageData(0, 0, size, size).data; };
-  for (let layer = 0; layer < FACE; layer++) {
-    if (ctx.quality !== quality) return;
+/** Aynı birleştirici işçide kesintisiz, eski tarayıcıda katman katman çalışır. */
+function* pack(canvas: HTMLCanvasElement | OffscreenCanvas, images: CanvasImageSource[], source: number, layers: number): Generator<void, Uint8Array<ArrayBuffer>> {
+  const [colour, height, face] = images, size = canvas.width, pen = canvas.getContext('2d', { willReadFrequently: true })!;
+  const all = new Uint8Array(size * size * 4 * layers);
+  const read = (image: CanvasImageSource, layer: number): Uint8ClampedArray => {
+    pen.drawImage(image, 0, layer * source, source, source, 0, 0, size, size);
+    return pen.getImageData(0, 0, size, size).data;
+  };
+  for (let layer = 0; layer < layers - 1; layer++) {
     const from = layer * size * size * 4, h = read(height!, layer);
     all.set(read(colour!, layer), from);
     for (let k = 0; k < h.length; k += 4) all[from + k + 3] = h[k]!;
-    await new Promise((done) => setTimeout(done));
+    yield;
+  }
+  all.set(read(face!, 0), (layers - 1) * size * size * 4);
+  return all;
+}
+
+async function offscreen(images: CanvasImageSource[], size: number): Promise<Uint8Array<ArrayBuffer>> {
+  const code = `onmessage = ({ data: { tiles, edge, source, layers } }) => {
+    const job = (${pack})(new OffscreenCanvas(edge, edge), tiles, source, layers);
+    let step = job.next();
+    while (!step.done) step = job.next();
+    postMessage(step.value, [step.value.buffer]);
+  };`;
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  const tiles: ImageBitmap[] = [];
+  let worker: Worker | undefined;
+  try {
+    for (const image of images) tiles.push(await createImageBitmap(image));
+    worker = new Worker(url);
+    const task = worker;
+    return await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
+      task.onmessage = (event) => resolve(event.data);
+      task.onerror = task.onmessageerror = reject;
+      task.postMessage({ tiles, edge: size, source: SOURCE, layers: LAYERS.length }, tiles);
+    });
+  } finally {
+    worker?.terminate();
+    URL.revokeObjectURL(url);
+    for (const tile of tiles) tile.close();
+  }
+}
+
+export async function loadGround(ctx: Pick<GameContext, 'loadTexture' | 'quality'>): Promise<void> {
+  const quality = ctx.quality, size = SIZE[quality];
+  const images = (await Promise.all(['zemin', 'zemin-yukseklik', 'kaya'].map((n) => ctx.loadTexture(`world/doga/${n}.webp`, { srgb: false })))).map((t) => t.image as CanvasImageSource);
+  let all: Uint8Array<ArrayBuffer> | undefined;
+  if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined' && typeof createImageBitmap !== 'undefined') {
+    all = await offscreen(images, size).catch(() => undefined);
+  }
+  if (!all) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const job = pack(canvas, images, SOURCE, LAYERS.length);
+    let step = job.next();
+    while (!step.done) {
+      await breath();
+      if (ctx.quality !== quality) return;
+      step = job.next();
+    }
+    all = step.value;
   }
   if (ctx.quality !== quality) return;
-  all.set(read(face!, 0), FACE * size * size * 4);
   const t = layered(all, size); t.anisotropy = ANISOTROPY[ctx.quality];
   // Karta geçen verinin işlemci kopyası bırakılır.
   t.onUpdate = () => { (t.image as { data: unknown }).data = null; };

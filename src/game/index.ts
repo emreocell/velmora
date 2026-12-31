@@ -182,6 +182,7 @@ export class GameFlow implements PhasedSystem {
   /** Yeni oyun ya da kayıttan devam. Oyuncu kaydı sahneye girdikten sonra çağrılır. */
   begin(fresh = false): void {
     const { save, marks } = this.game, { player, journey } = this;
+    const fromTitle = this.resting;
     this.reset();
     const kept = save.read<Settings>('ayarlar');
     if (fresh) save.clear();
@@ -199,7 +200,8 @@ export class GameFlow implements PhasedSystem {
     // Kuru yatakta bırakılan oyuncu orada kalkar: yeri, deniz çekildikten sonra yoklanır.
     this.cove.settle();
     const at = this.kept();
-    if (told && at) { player.spawn(at.x, at.z, at.yaw); this.vitals.restore(at.vitals); } else player.spawn(start.x, start.z, start.yaw ?? 0);
+    if (told && at) { player.spawn(at.x, at.z, at.yaw); this.vitals.restore(at.vitals); }
+    else player.spawn(start.x, start.z, start.yaw ?? 0, undefined, fromTitle);
     this.region = journey.state.region;
     void this.settle();
   }

@@ -35,6 +35,11 @@ export abstract class Page implements Panel {
     this.fade = approach(this.fade, on ? 1 : 0, dt, FADE);
     if (!on && !this.fade) this.el.hidden = true;
     if (previous !== this.fade) this.el.style.opacity = this.fade.toFixed(3);
+    // Başlık tek katman olarak solar. Büyük harflerin toz maskesini çıkışta yeniden çizme.
+    if (!on && this.screen === 'title') {
+      if (!this.fade) for (const { text } of this.texts) text.restart();
+      return;
+    }
     for (const { text, delay } of this.texts) { text.shown = on && this.age >= delay; text.update(dt); }
     if (on) this.tick(dt, v);
   }

@@ -87,7 +87,7 @@ export class Painter implements System {
     ctx.renderer.shadowMap.enabled = true;
     splitDepthMaterials();
     this.shadows = new SunShadows(ctx.scene, ctx.quality);
-    this.post = new Post(ctx.renderer, ctx.quality);
+    this.post = new Post(ctx.renderer, ctx.quality); this.post.pace = this.pace;
     this.bend = new BendField(ctx);
     this.rain = new Rain(ctx.scene, ctx.rng.fork('yagmur'));
     this.motes = new Motes(ctx.scene, ctx.rng.fork('tanecik'), ctx.quality);

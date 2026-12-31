@@ -165,7 +165,7 @@ export class Player implements System, Combatant {
   carry(owned: readonly Weapon[] | null): void { this.learns = owned === null; this.strap(owned ?? []); }
   private strap(kit: readonly Weapon[]): void { this.kit = kit; this.body.carry?.(kit); }
 
-  spawn(x: number, z: number, yaw: number, y?: number): void {
+  spawn(x: number, z: number, yaw: number, y?: number, keepCloth = false): void {
     this.mount.lose(true);
     this.motion.place(x, z, yaw, y);
     if (this.motion.pos.y > this.host.nature.cloudAt(x, z)) this.firm.copy(this.motion.pos);
@@ -174,7 +174,7 @@ export class Player implements System, Combatant {
     this.look(0);
     this.rig.snap(this.subject);
     this.chat.reset();
-    this.body.settle(this.view);
+    this.body.settle(this.view, keepCloth);
     this.wake.reset(); this.furrow.reset(); this.sense.reset();
   }
 

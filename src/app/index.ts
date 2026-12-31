@@ -2,7 +2,7 @@
  * Oyunun kurulduğu tek yer: çekirdek, dünya, resim, kahraman, akış, yaratıklar, ses ve arayüz burada birbirine bağlanır.
  * `main.ts` bunu gerçek saatle, `labs/oyun.ts` betikle sürer. Dünyanın kendisi `world.ts`ten gelir.
  */
-import { Mesh, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
+import { Mesh, type Object3D, type PerspectiveCamera, type Scene, Vector3, type WebGLRenderer } from 'three';
 import type { Lang, Quality } from '../contracts';
 import { attachDevices, type Devices } from '../core/devices';
 import { bindings } from '../core/bindings';
@@ -33,7 +33,7 @@ import { Programme } from './programme';
 import { LAST } from './reels';
 import { openFolk } from './folk';
 import { Guardians } from './guardians';
-import { coveParts } from './cove';
+import { coveParts, readyCove } from './cove';
 import { fetchLater } from './later';
 import { Lens } from './lens';
 import { Loading } from './loading';
@@ -43,7 +43,7 @@ import { touchActs } from './touch';
 import { Veil } from './veil';
 import { firstTerrain } from '../world/terrain/material';
 import { compilePasses } from '../render/fullscreen';
-import { breath, submit, inSlices, warmAll, warmPart, warmHidden } from './warmup';
+import { breath, submit, inSlices, warmAll, warmPart, warmHidden, warmEarly } from './warmup';
 import { openWorld, type World } from './world';
 
 export interface AppOptions {
@@ -187,18 +187,34 @@ export class App {
     this.director.title();
     this.flow.idle = true;
     model.hasSave = this.flow.hasSave;
+    const gone = (): boolean => this.gone;
+    const models: Promise<void>[] = [];
     await bar.stage(SHARE.warm, async (tick) => {
       // Başlangıç yerindeki kişiler ilk karede yerinde olsun.
       game.advance(0);
       await Promise.all([this.flow.arrived(), this.flow.greeted]);
-      await Promise.all([warmAll(game, tick, true), buffers]);
+      const title = warmAll(game, tick, true);
+      // At ve Suskun'un ilk çizimi pahalı. Geç gelen dosyalar menüyü bekletmez.
+      const early: Promise<void>[] = [];
+      let loading = true;
+      const warm = (root: Object3D): Promise<void> => {
+        if (!loading) return warmPart(ctx, root);
+        const work = warmEarly(ctx, root, title);
+        early.push(work);
+        return work;
+      };
+      models.push(player.mount.prepare(warm));
+      if (ctx.quality !== 'low') models.push(readyCove(ctx, gone, warm));
+      await Promise.all([title, buffers]);
+      loading = false;
+      await Promise.all(early);
     });
     bar.finish();
     model.loading = 1;
-    const gone = (): boolean => this.gone;
     this.arrivals = Promise.all([
+      ...models,
       warmHidden(ctx, gone).then(() => this.warmGameplay()),
-      fetchLater(ctx, world.homes, den, guardians, this.hero, this.bag, outfit, player.mount, gone),
+      fetchLater(ctx, world.homes, den, guardians, this.hero, this.bag, outfit, gone),
     ]).then(() => {});
     void this.arrivals.then(() => this.films?.begin());
   }

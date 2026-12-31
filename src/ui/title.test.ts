@@ -1,6 +1,22 @@
 import { expect, it, vi } from 'vitest';
 import type { Shell, View } from '.';
 import { TitleScreen } from './title';
+import { Nav } from './nav';
+
+it('menü hazır olana dek odağı ölçmez, sonra ilk seçimi bulur', () => {
+  const model = { screen: 'title', loading: 0 };
+  const root = { addEventListener() {}, querySelectorAll: vi.fn(() => []) };
+  vi.stubGlobal('addEventListener', vi.fn());
+  try {
+    const nav = new Nav({ root, model } as unknown as Shell);
+    nav.enter();
+    nav.update(0);
+    expect(root.querySelectorAll).not.toHaveBeenCalled();
+    model.loading = 1;
+    nav.update(0);
+    expect(root.querySelectorAll).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
+});
 
 /** Sayfanın dokunduğu kadar DOM: sınıf listesi gerçek, gerisi yutulur. */
 const quiet = (): unknown => new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : quiet()), apply: () => quiet(), set: () => true });
@@ -25,5 +41,18 @@ it('kayıt ekran açıldıktan sonra okunsa da sürdürme düğmesi gelir ve ön
   model.hasSave = true;
   title.update(0.1, view);
   expect([button('resume').hidden, big('resume'), big('start')]).toEqual([false, true, false]);
+  model.loading = 1;
+  title.update(2, view);
+  const name = made.find((p) => p.textContent && !p.dataset.key)!;
+  model.screen = 'play';
+  title.update(0.1, view);
+  expect(name.classList.contains('writing')).toBe(false);
+  expect(name.classList.contains('leaving')).toBe(false);
+  title.update(1, view);
+  expect(title.el.hidden).toBe(true);
+  expect(name.classList.contains('writing')).toBe(true);
+  model.screen = 'title';
+  title.update(2, view);
+  expect(name.classList.contains('writing')).toBe(false);
   vi.unstubAllGlobals();
 });

@@ -17,6 +17,7 @@ export class TitleScreen extends Page {
   private phase = 0; private stamp = -1; private drawn = 0; private last = -1; private r = 0;
 
   private asked = false;
+  private saved?: boolean;
 
   constructor(shell: Shell) {
     super(shell, 'title');
@@ -57,12 +58,17 @@ export class TitleScreen extends Page {
   protected override tick(dt: number): void {
     const { loading, settings, hasSave } = this.shell.model;
     // Ekran yüklenirken açılır; kayıt ancak sonra okunur.
-    this.resume.hidden = !hasSave; this.motion.hidden = !settings.reducedMotion;
-    // Baştan başlamak kaydı siler: kayıt varken göze ilk sürdürmek çarpar.
-    for (const [b, on] of [[this.resume, hasSave], [this.begin, !hasSave]] as const) { b.classList.toggle('display', on); b.classList.toggle('big', on); }
+    if (this.saved !== hasSave) {
+      this.saved = hasSave;
+      this.resume.hidden = !hasSave;
+      this.resume.classList.toggle('display', hasSave); this.resume.classList.toggle('big', hasSave);
+      this.begin.classList.toggle('display', !hasSave); this.begin.classList.toggle('big', !hasSave);
+    }
+    if (this.motion.hidden === settings.reducedMotion) this.motion.hidden = !settings.reducedMotion;
     this.drawn = settings.reducedMotion ? loading : approach(this.drawn, loading, dt, DRAW);
     // Çember kapanmadan seçim gelmez.
-    this.menu.classList.toggle('waiting', this.drawn < 1); this.menu.inert = this.drawn < 1;
+    const waiting = this.drawn < 1;
+    if (this.menu.inert !== waiting) { this.menu.classList.toggle('waiting', waiting); this.menu.inert = waiting; }
     const moving = !settings.reducedMotion && loading < 1;
     if (moving) this.phase += dt;
     this.el.classList.toggle('loading', moving);

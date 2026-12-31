@@ -79,12 +79,29 @@ export class BagStage {
   /** Kahraman odada; oyun onu sürmez. */ get holds(): boolean { return this.phase === 'opening' || this.phase === 'open'; }
 
   /** Kahramanın boyası ışıksız odada başka derlenir; ilk açılış takılmasın. */
-  async warm(): Promise<void> {
+  async warm(pause?: () => Promise<void>): Promise<void> {
     const { renderer } = this.ctx;
-    renderer.setRenderTarget(this.target);
-    const done = renderer.compileAsync(this.room, this.camera);
-    renderer.setRenderTarget(null);
-    await done;
+    const compile = (part: Object3D): Promise<Object3D> => {
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(this.target);
+      try { return renderer.compileAsync(part, this.camera, this.room); }
+      finally { renderer.setRenderTarget(before); }
+    };
+    if (!pause) { await compile(this.room); return; }
+    // Başlıkta bütün kıyafetlerin yeni programları aynı kareye yığılmasın.
+    const parts: Mesh[] = [];
+    this.room.traverse((o) => {
+      if (o instanceof Mesh) parts.push(o.children.length ? Object.create(o, { children: { value: [] } }) as Mesh : o);
+    });
+    for (const part of parts) {
+      const count = renderer.info.programs?.length;
+      const ready = compile(part);
+      // Oda ışıksız. Dünya bir sonraki çizimde odanın henüz bağlanmamış
+      // programını kullanmak yerine önbellekteki kendi programını seçsin.
+      for (const m of Array.isArray(part.material) ? part.material : [part.material]) m.needsUpdate = true;
+      await ready;
+      if (renderer.info.programs?.length !== count) await pause();
+    }
   }
 
   /** `shoot` dünyayı tuvale çizer; açılışta iki kez çağrılır: geçiş için kahramanlı, bulanıklık için kahramansız. */

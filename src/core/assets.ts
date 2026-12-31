@@ -8,6 +8,17 @@ const ANISOTROPY: Record<Quality, number> = { low: 8, mid: 8, high: 8, ultra: 16
 const KTX2_WORKERS = 2;
 const PHONE_EDGE = 1024;
 
+/** Hazırlık dilimleri arasındaki boşluk, iç içe zamanlayıcıların beklemesine takılmasın. */
+export function breath(): Promise<void> {
+  const { scheduler } = globalThis as { scheduler?: { yield?(): Promise<void> } };
+  if (scheduler?.yield) return scheduler.yield();
+  return new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); port2.close(); done(); };
+    port2.postMessage(null);
+  });
+}
+
 /** Yalnız bu yükleyicinin sahip olduğu renk atlasları. Ters çevrilmiş resmin yönü korunur. */
 export async function phoneBitmap(image: ImageBitmap): Promise<ImageBitmap> {
   const scale = PHONE_EDGE / Math.max(image.width, image.height);
@@ -28,6 +39,7 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
   private readonly sheets = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   private readonly skins = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   private readonly models = new Map<string, Promise<THREE.Object3D>>();
+  private readonly atlases = new Map<string, THREE.Texture['source']>();
   private readonly textures = new Map<string, Promise<THREE.Texture>>();
   private anisotropy = 0;
   private refresh = 0;
@@ -62,6 +74,19 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
 
   loadModel = async (url: string): Promise<THREE.Object3D> => clone(await once(this.models, url, async () => {
     const { scene, animations } = await this.gltf.loadAsync(url);
+    // Aynı dizinin tekne, sandık ve yapı GLB'leri aynı boya.jpg'yi ayrı ayrı çözer.
+    // Kaynağı paylaşınca UV ve örnekleyici korunur, kuru yatakta iki atlas tekrar yüklenmez.
+    if (/models\/(koy|bolge\/mirrorcove)\//.test(url)) {
+      const key = new URL('boya.jpg', new URL(url, document.baseURI)).href;
+      scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const map = (o.material as THREE.MeshStandardMaterial).map;
+        if (map?.name !== 'boya.jpg') return;
+        const source = this.atlases.get(key);
+        if (source) map.source = source;
+        else this.atlases.set(key, map.source);
+      });
+    }
     scene.animations = animations;
     return scene;
   }));
@@ -70,12 +95,20 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
   private async image(url: string): Promise<THREE.Texture> {
     if (url.endsWith('.ktx2')) return this.ktx2.loadAsync(url);
     if (typeof createImageBitmap !== 'undefined') {
+      // Şeritler işçide yukarıdan aşağı okunur. HTMLImageElement'i sonradan
+      // ImageBitmap'e çevirmek iki büyük WebP'yi ana iş parçacığında çözüyor.
+      if (/^world\/doga\/(zemin|zemin-yukseklik|kaya)\.webp$/.test(url)) {
+        try { return new THREE.Texture(await this.skins.loadAsync(url)); }
+        catch { return this.images.loadAsync(url); }
+      }
       const skin = url.startsWith('models/kahraman2/') && !url.endsWith('/gece.webp');
       const sheet = /^(world\/gok\/|img\/doga\/|world\/doga\/(dal|kabuk|basak|cicek)\.|\/?models\/halk\/)/.test(url);
-      if (skin || sheet) {
+      // Koyda 22 MiB'lık aktarıma WebP çözme ve ters çevirme de binmesin.
+      const whale = /(^|\/)models\/camsirt\/(boya|pay)\.webp$/.test(url);
+      if (skin || sheet || whale) {
         try {
           const bitmap = await (skin ? this.skins : this.sheets).loadAsync(url);
-          return new THREE.Texture(this.phone ? await phoneBitmap(bitmap) : bitmap);
+          return new THREE.Texture(this.phone && !whale ? await phoneBitmap(bitmap) : bitmap);
         }
         catch { /* Tarayıcının normal resim çözücüsünü dene. */ }
       }
@@ -86,6 +119,7 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
   loadTexture = (url: string, o: { srgb?: boolean; repeat?: boolean } = {}): Promise<THREE.Texture> =>
     once(this.textures, `${url}|${o.srgb !== false}|${!!o.repeat}`, async () => {
       const t = await this.image(url);
+      if (!t.name) t.name = url.split('/').pop()!;
       t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
       if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = this.anisotropy;

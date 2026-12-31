@@ -73,6 +73,8 @@ export class Nav {
   }
 
   update(dt: number): void {
+    // Menü henüz inert. Her karede offsetParent okumak yerleşimi zorlar.
+    if (this.shell.model.screen === 'title' && this.shell.model.loading < 1) return;
     if (this.wanted !== null) {
       const all = this.focusables(), checked = all[0]?.closest('.row, .tabs')?.querySelector<HTMLElement>('[aria-checked="true"], [aria-selected="true"]');
       const target = all.find((e) => e.dataset.key === this.wanted) ?? checked ?? all[0];

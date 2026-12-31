@@ -145,6 +145,18 @@ describe('kıyafetler', ROOM, () => {
     expect(wears(3, kept({ outfit: 'gezgin', robes: 3 }))).toEqual(['gezgin', 3]); expect(wears(3, kept({ outfit: 'cirak', robes: 2 }))).toEqual(['gokcizer', 3]);
     expect(wears(2, kept({ outfit: 'pelerinli', robes: 2 }))).toEqual(['gezgin', 2]); expect(wears(2, kept({ outfit: 'yok' as Outfit, robes: NaN }))).toEqual(['gezgin', 2]);
   });
+  it('başlıkta oturmuş kumaş yalnız aynı yerde oyuna geçerken korunur', async () => {
+    const { flow, game, player } = await open(memory().save());
+    const kept: boolean[] = [];
+    player.body.settle = (_, keep = false) => { kept.push(keep); };
+    flow.rest();
+    flow.begin(true);
+    flow.store();
+    flow.rest();
+    flow.begin();
+    expect(kept).toEqual([false, true, false, false]);
+    game.dispose();
+  });
   it('kahraman ilk kareden önce kayıttaki kıyafeti ve silahlarıyla kurulur', async () => {
     const story = upTo('tide', 0), gear = { worn: { sword: 2, staff: 3, bow: 1 }, top: { sword: 3, staff: 3, bow: 4 }, outfit: 'gezgin', robes: 3 } as const;
     expect(lookOf(story, gear)).toEqual({ outfit: 'gezgin', arms: gear.worn }); expect(lookOf(initialState(), null)).toEqual({ outfit: 'cirak', arms: { sword: 1 } });

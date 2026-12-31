@@ -1,8 +1,61 @@
-/** Ekran kartı süresini geçiş geçiş ölçer. Yalnız ölçüm sırasında takılır; oyunda hiç kurulmaz. */
+/** Uyarlama için kare başına tek sorgu, laboratuvarda isteğe bağlı ayrıntılı ölçüm. */
 import { type Object3D, type Scene, type WebGLRenderer, Mesh, MeshBasicMaterial, BufferGeometry } from 'three';
 import { watchPasses } from './fullscreen';
 
 const TIME_ELAPSED = 0x88bf, GPU_DISJOINT = 0x8fbb, NANO = 1e-6;
+const profiling = new WeakSet<WebGL2RenderingContext>();
+/** Tek sorguyla çizim süresi. Kuyruk dolunca kare atlanır, GPU hiç beklenmez. */
+const IN_FLIGHT = 4;
+export class FrameTimer {
+  private readonly pool: WebGLQuery[] = [];
+  private head = 0;
+  private count = 0;
+  private active = false;
+
+  constructor(private readonly gl: WebGL2RenderingContext) {
+    if (!gl.getExtension('EXT_disjoint_timer_query_webgl2')) return;
+    for (let i = 0; i < IN_FLIGHT; i++) {
+      const query = gl.createQuery();
+      if (query) this.pool.push(query);
+    }
+  }
+
+  get supported(): boolean { return this.pool.length > 0; }
+
+  begin(): void {
+    if (this.count === this.pool.length || profiling.has(this.gl)) return;
+    this.gl.beginQuery(TIME_ELAPSED, this.pool[(this.head + this.count) % this.pool.length]!);
+    this.active = true;
+  }
+
+  end(): void {
+    if (!this.active) return;
+    this.gl.endQuery(TIME_ELAPSED);
+    this.active = false; this.count++;
+  }
+
+  /** En son hazır sonuç. Kopma bütün bekleyen ölçümleri geçersiz kılar. */
+  poll(): number {
+    const { gl, pool } = this;
+    let ms = 0;
+    while (this.count && gl.getQueryParameter(pool[this.head]!, gl.QUERY_RESULT_AVAILABLE)) {
+      ms = gl.getQueryParameter(pool[this.head]!, gl.QUERY_RESULT) * NANO;
+      this.head = (this.head + 1) % pool.length;
+      this.count--;
+    }
+    if (ms && gl.getParameter(GPU_DISJOINT)) { this.count = 0; return 0; }
+    return ms;
+  }
+
+  clear(): void { this.head = this.count = 0; }
+
+  dispose(): void {
+    this.end();
+    for (const q of this.pool) this.gl.deleteQuery(q);
+    this.pool.length = this.count = this.head = 0;
+  }
+}
+
 interface Span { label: string; frame: number; query: WebGLQuery }
 export interface Row { label: string; ms: number }
 
@@ -37,8 +90,8 @@ export class GpuTimer {
   }
 
   /** `split` yoksa bütün kare tek sorgudur: etiket değiştirmenin yükü toplamı şişirmez. */
-  begin(split: boolean): void { this.frame++; this.split = split; watchPasses(split ? (name) => this.mark(name) : null); this.open(split ? 'hazırlık' : 'toplam'); }
-  end(): void { this.close(); watchPasses(null); this.poll(); }
+  begin(split: boolean): void { profiling.add(this.gl); this.frame++; this.split = split; watchPasses(split ? (name) => this.mark(name) : null); this.open(split ? 'hazırlık' : 'toplam'); }
+  end(): void { this.close(); profiling.delete(this.gl); watchPasses(null); this.poll(); }
   private mark(label: string): void { if (this.split && this.label && label !== this.label) { this.close(); this.open(label); } }
   private open(label: string): void { const query = this.free.pop() ?? this.gl.createQuery()!; this.label = label; this.gl.beginQuery(TIME_ELAPSED, query); this.waiting.push({ label, frame: this.frame, query }); }
   private close(): void { this.gl.endQuery(TIME_ELAPSED); this.label = ''; }

@@ -31,8 +31,11 @@ function strokes(ctx:GameContext){
     const a=rng.range(-.6,.14);
     g.fillStyle=rng.next()<.5?'#fff3':'#18181832';
     for(let j=-1;j<=1;j++) for(let k=-1;k<=1;k++){
+      // Sadece kenarı aşabilecek izleri karşı kenarda tekrarla.
+      const cx=x+j*size, cy=y+k*size;
+      if(cx < -r || cy < -r || cx > size+r || cy > size+r) continue;
       g.beginPath();
-      g.ellipse(x+j*size,y+k*size,r,r*.18,a,0,Math.PI*2);
+      g.ellipse(cx,cy,r,r*.18,a,0,Math.PI*2);
       g.fill();
     }
   }

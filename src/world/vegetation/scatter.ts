@@ -2,6 +2,7 @@
  *  Plan açılışta dilim dilim bir kez kurulur; oyunda yalnız kamera çevresi güncellenir. */
 import type { BufferGeometry } from 'three';
 import type { GameContext, Quality, RegionId, Rng, Solid, System } from '../../contracts';
+import { breath } from '../../core/assets';
 import { REGION_IDS } from '../../render/mood';
 import { Field } from './field';
 import { FLORA, GIANT, WILD_REGION } from './flora';
@@ -67,7 +68,7 @@ export async function planScatter(ctx: Pick<GameContext, 'terrain' | 'atmosphere
         const dice = (n: number): number => hash(i, j, salt + seed * 101 + n);
         visit(area.x + (i + 0.08 + dice(0) * 0.84) * cell, area.z + (j + 0.08 + dice(1) * 0.84) * cell, dice);
       }
-      if (performance.now() - rested > SLICE_MS) { await new Promise((done) => { setTimeout(done, 0); }); rested = performance.now(); }
+      if (performance.now() - rested > SLICE_MS) { await breath(); rested = performance.now(); }
     }
   };
   const regionAt = (x: number, z: number, dice: number): RegionId => {

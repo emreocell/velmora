@@ -185,13 +185,13 @@
 .mark { position: absolute; left: 0; top: 0; }
 
 /* Açılış */
-.title { text-align: center; }
+.title { text-align: center; will-change: opacity; }
 @keyframes halo-breath { from { opacity: .78; } to { opacity: 1; } }
 .title.loading .halo { animation: halo-breath .85s ease-in-out infinite alternate; }
 .title .halo { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); }
 .title .screen-title { position: absolute; left: 0; right: 0; top: 45%; margin-top: -0.66em; padding: 0.06em 0.1em 0.3em; font-size: min(calc(268px * var(--k)), 31cqw); }
 .title .tagline { position: absolute; left: 0; right: 0; top: calc(45% + 118px * var(--k)); padding: 0.3em 24px; font-size: calc(27px * max(0.85, var(--k))); }
-.title .menu { position: absolute; left: 0; right: 0; top: calc(45% + 190px * var(--k)); bottom: 26px; align-items: center; }
+.title .menu { position: absolute; left: 0; right: 0; top: calc(45% + 190px * var(--k)); bottom: 26px; align-items: center; will-change: opacity; }
 .title .menu .big { font-size: calc(62px * max(0.85, var(--k))); padding: 0 0.35em 0.12em; }
 .title .menu .big:not(:first-child) { margin-top: 0.12em; }
 .title .menu.waiting { opacity: 0; }

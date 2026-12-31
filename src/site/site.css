@@ -61,6 +61,9 @@ section, .altlik { position: relative; isolation: isolate; scroll-margin-top: 0;
 .cubuk nav a { min-width: 44px; text-align: center; text-decoration: none; font-weight: 500; font-size: 16px; padding: 12px 0; opacity: .82; transition: opacity .12s; background: linear-gradient(currentColor, currentColor) 50% calc(100% - 10px) / 0 2px no-repeat; }
 .cubuk nav a:hover, .cubuk nav a[aria-current] { opacity: 1; }
 .cubuk nav a[aria-current] { background-size: 100% 2px; }
+@media (min-width: 961px) {
+  .cubuk nav a[href='#bosslar'][aria-current] { background: none; text-decoration: underline 2px; text-underline-offset: 8px; }
+}
 .araclar { justify-self: end; display: flex; align-items: center; gap: 22px; }
 .araclar button { min-width: 44px; height: 44px; display: grid; place-items: center; font-weight: 500; font-size: 15px; opacity: .82; transition: opacity .12s; }
 .araclar button:hover { opacity: 1; }
@@ -148,10 +151,13 @@ section, .altlik { position: relative; isolation: isolate; scroll-margin-top: 0;
 .gel dl { animation: otur .7s var(--egri) .24s both; }
 @keyframes kalk { from { clip-path: inset(0 -10% 100% -10%); transform: translateY(46%); } to { clip-path: inset(-20% -10% -20% -10%); transform: none; } }
 .sira { position: absolute; left: var(--kenar); bottom: clamp(32px, 5.4svh, 60px); display: flex; gap: 10px; }
-.sira button { position: relative; width: clamp(72px, 6.3vw, 152px); aspect-ratio: 8 / 5; padding: 4px; background: var(--kagit); border-radius: 3px; transition: transform .3s var(--egri); }
-.sira img { width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+.sira button { position: relative; width: clamp(72px, 6.3vw, 152px); aspect-ratio: 8 / 5; padding: 4px; background: var(--kagit); transition: transform .3s var(--egri); }
+.sira img { width: 100%; height: 100%; object-fit: cover; }
 .sira button:hover { transform: translateY(-4px); }
-.sira [aria-pressed='true'] { background: var(--altin); box-shadow: 0 0 0 2px var(--murekkep); transform: translateY(-8px); }
+.sira [aria-pressed='true'] { background: var(--altin); transform: translateY(-8px); }
+.sira [aria-pressed='true']:not(:focus-visible) { outline: 2px solid var(--murekkep); }
+/* İlk atlayışta hemen alttaki maskeli silahların çizimi boss karesine binmesin. */
+#bosslar:target + .silahlar .dizi:not(.goruldu):not(:focus-within) { opacity: 0; }
 .bosslar .yazi, .sira { transition: opacity .4s, visibility .4s; }
 .dovus .yazi { opacity: 0; visibility: hidden; } .bosslar.dovus { color: var(--tebesir); }
 

@@ -125,7 +125,10 @@ export class Hero {
   weaponTip(out: Vector3): Vector3 { return this.weapons.tip(this.weaponName, out); }
   staffTail(out: Vector3): Vector3 { return this.weapons.tail(out); }
   /** Işınlanma ya da sahne başı: kumaş ve saç sallanmadan yerine oturur. */
-  settle(): void { this.wardrobe.reset(); this.swing.reset(); this.weapons.snap(); this.footing.reset(); this.archery.reset(); this.pluck.drop(); this.fresh = true; }
+  settle(keepCloth = false): void {
+    if (!keepCloth) this.wardrobe.reset();
+    this.swing.reset(); this.weapons.snap(); this.footing.reset(); this.archery.reset(); this.pluck.drop(); this.fresh = true;
+  }
 
   /** Tek seferlik üst gövde klibi bacaklardan ayrı oynarken gövde kendi yönünü korur; yay nişanla kalkar. */
   private orient(dt: number): void {

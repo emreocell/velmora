@@ -87,7 +87,7 @@ export class HeroFigure implements HeroBody {
     this.place(dt, v);
     this.hero.update(dt, this.motion);
   }
-  settle(v: BodyView): void {
+  settle(v: BodyView, keepCloth = false): void {
     this.swim = this.fallSpeed = 0; this.planted = 1;
     this.seat = v.anim.state === 'ride' ? 1 : 0;
     this.lastYaw = v.yaw;
@@ -95,7 +95,7 @@ export class HeroFigure implements HeroBody {
     this.posture.reset(this.facts);
     this.performer.reset(v);
     this.place(0, v);
-    this.hero.settle();
+    this.hero.settle(keepCloth);
     this.hero.update(0, this.motion);
   }
   fade(k: number): void { heroGhost.value = k; }

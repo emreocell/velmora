@@ -1,7 +1,72 @@
-import { Group, Mesh, Scene } from 'three';
+import { Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Scene, Texture } from 'three';
 import { expect, test, vi } from 'vitest';
 import { reveal } from '../fx/warm';
-import { frame, only } from './warmup';
+import type { Game } from '../core/game';
+import { compile, frame, only, warmAll, warmEarly } from './warmup';
+
+test('arka plandaki yeni malzemeler karelere bölünür, ağlar yerinde kalır', async () => {
+  const parts = Array.from({ length: 5 }, () => new Mesh());
+  const root = new Group().add(...parts), batches: number[] = [];
+  const renderer = {
+    info: { programs: [] }, getContext: () => ({ getExtension() {}, flush() {} }),
+    getRenderTarget() {}, setRenderTarget() {},
+    compile(batch: Group) { batches.push(batch.children.length); },
+  };
+  const pause = vi.fn(async () => {});
+  await compile({ renderer, scene: new Scene() } as unknown as Game['ctx'], root, () => {}, pause);
+  expect(batches).toEqual([2, 2, 1]);
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(parts.every((mesh) => mesh.parent === root)).toBe(true);
+});
+
+test('at başlıkla derlenir, ilk tam çizimi bekler ve sahneye erken girmez', async () => {
+  let ready!: () => void;
+  const title = new Promise<void>((done) => { ready = done; });
+  const scene = new Scene(), horse = new Mesh();
+  const renderer = {
+    info: { programs: [] }, properties: { get: () => ({}) },
+    getContext: () => ({ getExtension() {}, flush() {}, fenceSync: () => null }),
+    getRenderTarget() {}, setRenderTarget() {}, compile: vi.fn(), render: vi.fn(),
+  };
+  const work = warmEarly({ renderer, scene } as unknown as Game['ctx'], horse, title);
+  expect(renderer.compile).toHaveBeenCalledOnce();
+  expect(renderer.render).not.toHaveBeenCalled();
+  ready();
+  await work;
+  expect(renderer.render).toHaveBeenCalledOnce();
+  expect(horse.parent).toBeNull();
+});
+
+test('başlıktan önce aynı gölge programı bir kere çizilir, gizli büyünün dokusu sonraya kalır', async () => {
+  const scene = new Scene(), program = {}, order: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const wall = new InstancedMesh(undefined, new MeshLambertMaterial(), 1);
+    wall.castShadow = true;
+    scene.add(wall);
+  }
+  const map = new Texture();
+  map.image = { width: 1, height: 1 };
+  const spell = new Mesh(undefined, new MeshBasicMaterial({ map }));
+  spell.visible = false;
+  scene.add(spell);
+  const gpu = {
+    getExtension() {}, flush() {}, fenceSync: () => ({}), TIMEOUT_EXPIRED: 1,
+    clientWaitSync: vi.fn().mockReturnValueOnce(1).mockReturnValue(0), deleteSync: vi.fn(),
+  };
+  const renderer = {
+    info: { programs: [] }, properties: { get: () => ({ currentProgram: program }) },
+    getContext: () => gpu,
+    getRenderTarget() {}, setRenderTarget() {}, compile: vi.fn(), initTexture: vi.fn(),
+    render: () => { order.push('örnek'); },
+  };
+  const game = { ctx: { renderer, scene }, advance() {}, render: () => { order.push('gölge'); } };
+  await warmAll(game as unknown as Game, (progress) => { if (progress === 1) order.push('başlık'); }, true);
+  expect(order).toEqual(['gölge', 'örnek', 'başlık']);
+  expect(gpu.clientWaitSync).toHaveBeenCalledTimes(3);
+  expect(gpu.deleteSync).toHaveBeenCalledTimes(2);
+  expect(renderer.initTexture).not.toHaveBeenCalled();
+  expect(spell.visible).toBe(false);
+});
 
 test('gizli sahne ve at aynı karede ekran kartına yük bindirmez', async () => {
   vi.useFakeTimers();

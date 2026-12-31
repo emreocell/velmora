@@ -23,7 +23,7 @@ const { sin, cos, PI } = Math;
 export interface HeroBody {
   readonly object: THREE.Object3D;
   /** Kök anlık konumu ve yönü kare başına bir kez. */ update(dt: number, v: BodyView): void;
-  /** Işınlanma sonrası kumaş ve yaylar sıfırlanır. */ settle(v: BodyView): void;
+  /** Başlıktan aynı yerde oyuna geçerken kumaşın salınımı sürer. */ settle(v: BodyView, keepCloth?: boolean): void;
   /** Eldeki silah; null ise boş el. Uçarken asa hep altındadır. */ hold(w: Weapon | null): void;
   /** Üstünde görünenler: kılıç kınında, asa ve yay sırtta. */ carry?(owned: readonly Weapon[]): void;
   /** Kıyafetin dosyası gerekince iner, giyince biter; `quiet` ışıksız değiştirir. */ dress?(name: Outfit, quiet?: boolean): Promise<void>;

@@ -1,11 +1,13 @@
-/** Uyarlanan çözünürlük ve kare tavanı. Saf mantık: gerçek kare süresini alır, iç çözünürlük payını verir. */
+/** Uyarlanan çözünürlük ve kare tavanı. GPU ölçülemiyorsa gerçek kare aralığını kullanır. */
+
+import type { FrameTimer } from './gpuTimer';
 
 /** İç çözünürlüğün en küçük payı ve basamağı. */
 export const LEAST_SCALE = 0.65;
 const STEP = 0.05, LARGEST_DROP = 0.15;
 /** Ortancası alınan süre; sekme uyurken ya da yükleme sırasında gelen dev kare sayılmaz. */
-const WINDOW_MS = 600, PAUSE_MS = 250;
-/** Bir sahne kesmesi tek pencereyi doldurabilir. İkinci ölçüm doğrulamadan çözünürlük değişmez. */
+const WINDOW_MS = 600, GPU_WINDOW_MS = 550, PAUSE_MS = 250;
+/** GPU süresi yokken bir sahne kesmesi tek pencereyi doldurabilir. İkinci ölçüm doğrulamadan çözünürlük değişmez. */
 const CONFIRM = 2;
 const TOO_SLOW = 1.12, COMFORTABLE = 1.04, AIM = 0.95;
 /** Yükselmeden önce beklenen rahat süre; tutmayan her deneme beklemeyi ikiye katlar. */
@@ -15,7 +17,13 @@ const HELPED = 0.9, REST_MS = 30000;
 /** Tavan sınırında titreyen kare atlanmasın. */
 const SLACK_MS = 5;
 
+const ascending = (a: number, b: number): number => a - b;
+
 export class Pace {
+  private timer: FrameTimer | null = null;
+
+  measure(timer: FrameTimer): void { this.timer = timer.supported ? timer : null; }
+
   /** Açıkken iç çözünürlük kare süresine uyar; ekran görüntüsünde kapalı kalır. */ adaptive = false;
   /** Saniyedeki kare tavanı; 0 sınırsız. */ cap = 0;
   scale = 1;
@@ -34,29 +42,35 @@ export class Pace {
     const ms = now - this.last;
     if (this.cap && ms < 1000 / this.cap - SLACK_MS) return false;
     this.last = now;
-    if (this.adaptive) this.sample(ms); else this.reset();
+    if (this.adaptive) this.sample(ms, this.timer?.poll()); else this.reset();
     return true;
   }
 
-  reset(): void { this.scale = 1; this.times.length = this.span = this.pressure = this.calm = this.rest = 0; this.patience = 1; this.raised = false; }
+  reset(): void {
+    this.timer?.clear(); this.timer = null;
+    this.scale = 1; this.times.length = this.span = this.pressure = this.calm = this.rest = 0;
+    this.patience = 1; this.raised = false;
+  }
 
-  sample(ms: number): void {
+  sample(ms: number, gpuMs?: number): void {
     if (ms > PAUSE_MS) {
       this.times.length = this.span = this.pressure = this.calm = 0;
       return;
     }
-    this.times.push(ms); this.span += ms;
-    if (this.span < WINDOW_MS) return;
-    const load = this.times.sort((a, b) => a - b)[this.times.length >> 1]! / (1000 / (this.cap || 60)), span = this.span;
+    const gpu = gpuMs !== undefined;
+    if (!gpu || gpuMs > 0) this.times.push(gpuMs ?? ms);
+    this.span += ms;
+    if (this.span < (gpu ? GPU_WINDOW_MS : WINDOW_MS) || !this.times.length) return;
+    const load = this.times.sort(ascending)[this.times.length >> 1]! / (1000 / (this.cap || 60)), span = this.span;
     this.times.length = this.span = 0;
     if (this.rest > 0) { this.rest -= span; return; }
-    if (load > TOO_SLOW) {
+    if (load > (gpu ? 1 : TOO_SLOW)) {
       this.calm = 0;
-      if (++this.pressure >= CONFIRM) { this.pressure = 0; this.lower(load); }
+      if (gpu || ++this.pressure >= CONFIRM) { this.pressure = 0; this.lower(load); }
       return;
     }
     this.pressure = 0;
-    if (load > COMFORTABLE || this.scale === 1) this.calm = 0;
+    if (load > (gpu ? AIM : COMFORTABLE) || this.scale === 1) this.calm = 0;
     else if ((this.calm += span) >= RAISE_MS * this.patience) { this.calm = 0; this.raised = true; this.set(this.scale + STEP); }
     else if (this.raised && this.calm > RAISE_MS / 2) this.raised = false;
   }

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mesh, type Object3D } from 'three';
 import { Ui, createModel, type UiActions, type UiModel } from '..';
+import { BagStage } from './stage';
+import type { HeroFigure } from '../../player/hero/body';
+import type { Mount } from '../../player/steed';
 import type { GameContext } from '../../contracts';
 import { ActionState } from '../../core/actions';
 import { attachDevices, type Devices } from '../../core/devices';
@@ -8,6 +12,28 @@ import { attachDevices, type Devices } from '../../core/devices';
 const quiet = (): unknown => new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : quiet()), apply: () => quiet(), set: () => true });
 /** Tuşlar arasında geçen süre, ms; açan tuşun yankısından uzundur. */
 const PAUSE = 400;
+
+it('çanta arka planda iç içe iki ağı ayrı karelerde hazırlar ve hedefi geri verir', async () => {
+  const hero = new Mesh(), cape = new Mesh(), screen = {};
+  hero.add(cape);
+  let target = screen;
+  const programs: Object3D[] = [];
+  const renderer = {
+    info: { programs }, getRenderTarget: () => target, setRenderTarget: (next: object) => { target = next; },
+    compileAsync: async (part: Object3D) => { part.traverse((mesh) => programs.push(mesh)); },
+  };
+  const stage = new BagStage({ renderer } as unknown as GameContext, { object: hero } as unknown as HeroFigure, {} as Mount, async () => {});
+  const frames: number[] = [];
+  await stage.warm(async () => {
+    frames.push(programs.length);
+    expect(target).toBe(screen);
+    expect(hero.material).toMatchObject({ version: 1 });
+    expect(cape.material).toMatchObject({ version: programs.length - 1 });
+  });
+  expect(frames).toEqual([1, 2]);
+  expect(cape.parent).toBe(hero);
+  stage.dispose();
+});
 
 describe('çanta tuşu', () => {
   const played: string[] = [], page = Object.assign(new EventTarget(), { hidden: false, activeElement: null, pointerLockElement: null as unknown, createElement: quiet, exitPointerLock: () => lock(null) });
