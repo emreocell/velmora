@@ -95,6 +95,8 @@ export const CAMERA = {
   /** Göğe bakılan sahneler: kahraman kenara kayar, mercek uzar. Dikey ekranda yatay görüş `across` dereceden daralmaz ki mühür sığsın. */ stage: { shoulder: 1.6, height: 2.5, distance: 3.6, fov: -14, across: 42, rate: 1.6, clearance: 2.1 },
   /** Konuşma: `turn` kahramanın omzuna doğru kayma, `open` kahramanın kameraya açılması, `tall` dikey ekranda görüş açısı. */
   chat: {
+    /** Bakış sınırları, tuş hızı (rad/sn), bekleme (sn), yaklaşma ve dönüş hızları. */
+    look: { yaw: 22 * deg, pitch: 10 * deg, keys: 0.85, wait: 1.1, follow: 11, back: 2.2, calm: 0.36, frame: 0.9, still: 0.0001 },
     rate: 3.2, gone: 0.002, fov: 34, tall: 52, least: 3.1, margin: 0.85, eye: 1.3, lift: 0.06, lower: 0.42, clearance: 0.7, turn: 0.32, open: 0.55, tallTurn: 0.62, tallMargin: 0.5, tallest: 1.75,
     /** Yan kapalıysa denenenler: omuza eklenen kayma, kolun payı, eklenen yükseliş; beğeniden düşülen. */ turns: [0, 0.3, -0.3, 0.55, -0.6, 0.85, -0.9], shares: [1, 0.8, 0.62, 0.46], lifts: [0, 0.25, 0.55], cost: { turn: 0.8, share: 1, lift: 1.1 },
     /** Yüzün yüksekliği, merceğin duvardan uzağı (m), en geniş açı, konuşanın yüzünün ağırlığı. */ head: 1.55, skin: 0.2, widest: 66, speaker: 3, /** İki kişinin sığmadığı kadrajın ağırlığı. */ cut: 0.6, /** Görüşün yeniden yoklanışı, sn. */ again: 0.4, /** Bir karede denenen açı, yapıların toplandığı çevre (m), yüzün yarı eni (m). */ tries: 3, around: 7, cheek: 0.16, /** Bakış çizgisinin yanındakinden uzaklığı, m. */ beside: 0.55,

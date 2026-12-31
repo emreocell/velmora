@@ -1,4 +1,5 @@
 /** İletiler ve biçim denetimi. İki uç da bu dosyayı kullanır; sunucu burada geçmeyen hiçbir şeyi işlemez. */
+import { isSaid, readSay, type SaidMsg, type SayMsg } from '../net/chat';
 import { LONG, NAME_LENGTH, cleanName, isCode, num, oneOf, read, stamped, triple, whole, word, type Checks, type Stamp, type Triple } from '../net/check';
 import { REFUSALS, type Refusal } from '../net/hub';
 import { HEALTH, ROWS } from './balance';
@@ -9,7 +10,7 @@ export { CODE_LENGTH, LETTERS, NAME_LENGTH, cleanCode, cleanName, isCode, type S
 export type { Refusal } from '../net/hub';
 
 /** İleti biçimi ya da denge değişince artar; eski sekme odaya giremez. */
-export const VERSION = 5;
+export const VERSION = 6;
 /** Rakibin bedeninin görüntüsü en çok bu kadar geriden gelir, sn. */
 export const MAX_LAG = 0.32;
 export const MAX_BYTES = 640;
@@ -43,7 +44,7 @@ export type ClientMsg =
   | { k: 'dodge'; t: number; roll: boolean }
   /** Kaçış tuşu inmemiş `n` atışını bozdu; manası geri gelir. */ | { k: 'drop'; n: number; t: number }
   | { k: 'ping'; t: number }
-  | { k: 'again'; rev: number } | { k: 'bye' };
+  | { k: 'again'; rev: number } | { k: 'bye' } | SayMsg;
 
 export interface MatchView { phase: Phase; /** Evrenin bitişine kalan, sn; sınırsızsa -1. */ left: number; round: number; wins: [number, number]; hp: [number, number]; last: Seat | null; winner: Seat | null; end: End | null }
 export type ServerMsg =
@@ -59,7 +60,7 @@ export type ServerMsg =
   /** Vuruş sayılmadı: rakip kaçındı. */ | { k: 'dodged'; n: number; seat: Seat }
   | { k: 'drop'; n: number }
   | { k: 'deny'; n: number; mana: number }
-  | { k: 'pong'; t: number; now: number }
+  | { k: 'pong'; t: number; now: number } | SaidMsg
   | { k: 'no'; why: Refusal };
 
 export const DEFAULT_GEAR: Gear = { weapon: 'staff', spare: 'sword', element: 'storm', outfit: 'cirak' };
@@ -88,7 +89,7 @@ const CHECK: Checks<ClientMsg> = {
   drop: (m) => (whole(m.n, 1e9) && num(m.t, LONG) ? { k: 'drop', n: m.n, t: m.t } : null),
   ping: (m) => (num(m.t, LONG) ? { k: 'ping', t: m.t } : null),
   again: (m) => (whole(m.rev, LONG) ? { k: 'again', rev: m.rev } : null),
-  bye: () => ({ k: 'bye' }),
+  bye: () => ({ k: 'bye' }), say: readSay,
 };
 
 /** Bilinmeyen alanlar atılır; bozuk ya da iri ileti null döner. */
@@ -100,6 +101,7 @@ const pair = (x: unknown, valid: (y: unknown) => boolean): boolean => Array.isAr
 const validServer = (m: ServerMsg): boolean => {
   switch (m.k) {
     case 'no': return oneOf(m.why, REFUSALS);
+    case 'say': return isSaid(m);
     case 'room': return typeof m.code === 'string' && isCode(m.code) && seat(m.seat) && word(m.key, 40) && !!m.key && whole(m.seed, 1e9) && num(m.now, LONG);
     case 'peer': return typeof m.name === 'string' && cleanName(m.name) === m.name && isGear(m.gear) && typeof m.ready === 'boolean' && typeof m.present === 'boolean';
     case 'terms': return isTerms(m.terms) && seat(m.owner) && whole(m.rev, LONG) && typeof m.reset === 'boolean';

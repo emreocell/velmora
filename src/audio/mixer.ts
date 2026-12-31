@@ -39,6 +39,9 @@ export class Mixer {
   private muffled = 0;
   private readonly wet: Record<Channel, GainNode>;
   private space: Space | null = null;
+  private level = -1;
+  private blend = -1;
+  private readonly pending = new Set<ReturnType<typeof setTimeout>>();
   private room: { convolver: ConvolverNode; fade: GainNode } | null = null;
 
   constructor(private readonly ctx: BaseAudioContext, private readonly bank: Bank, out: AudioNode = ctx.destination) {
@@ -72,6 +75,8 @@ export class Mixer {
   }
   /** Mekânın yankısı; eskisi yenisiyle kaynaşır, sonra bağlantısı kesilir. */
   enter(space: Space, wet: number, blend: number): void {
+    if (space === this.space && wet === this.level && blend === this.blend) return;
+    this.level = wet; this.blend = blend;
     const now = this.ctx.currentTime;
     for (const c of ['music', 'ambience'] as const) this.wet[c].gain.setTargetAtTime(wet * (c === 'music' ? 0.8 : 0.6), now, blend / 3);
     if (space === this.space) return;
@@ -81,6 +86,11 @@ export class Mixer {
     this.send.connect(convolver).connect(fade).connect(this.world); this.room = { convolver, fade };
     if (!old) return;
     old.fade.gain.cancelScheduledValues(now); old.fade.gain.setTargetAtTime(0, now, blend / 4);
-    setTimeout(() => { this.send.disconnect(old.convolver); old.fade.disconnect(); }, blend * 1500);
+    const timer = setTimeout(() => { this.pending.delete(timer); this.send.disconnect(old.convolver); old.fade.disconnect(); }, blend * 1500);
+    this.pending.add(timer);
+  }
+  dispose(): void {
+    for (const timer of this.pending) clearTimeout(timer);
+    this.pending.clear(); this.send.disconnect(); this.room = null;
   }
 }

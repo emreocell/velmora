@@ -12,7 +12,7 @@ export const GOLDENFIELD: readonly SiteData[] = [
     blooms: [[66, 604, 3], [76, 577, 2.6], [77.4, 596, 3]],
     trees: [['oakLean', 74.6, 573, 0.8], ['oak', 76, 608, 0.75], ['poplar', 100, 580, 0.8], ['poplar', 103, 584.6, 0.7], ['bush', 80.4, 571.4, 0.6], ['bush', 100.6, 591, 0.6], ['bush', 80, 592.4, 0.5]],
     places: [
-      ['su-degirmeni', 84.6, 575, 0, { y: 27.75, held: true, with: [['fici', 0.6, 4.3], ['fici', -0.3, 4.7, 0, { s: 0.85 }], ['sandik', 2.6, 4.2, 14], ['saman-arabasi', -6.6, 2.6, 60]] }],
+      ['su-degirmeni', 84.6, 575, 0, { y: 27.75, held: true, with: [['fici', 0.6, 4.3], ['fici', -0.3, 4.7, 0, { s: 0.85 }], ['sandik', 0.2, 7.4, 14], ['saman-arabasi', -6.6, 2.6, 60]] }],
       ['kopru', 90.17, 591.4, -12, { y: 28.34, held: true, s: [1.42, 1.15, 2.1] }],
       ['fener', 82.4, 586.4, 120], ['fener', 98.6, 598.6, -60],
       ['kovanlar', 66, 597, [60, 603]], ['kovanlar', 69.6, 599.6, [61, 604]], ['sandik', 64, 607.4, 30], ['fici', 56.6, 606.4],
@@ -36,7 +36,7 @@ export const GOLDENFIELD: readonly SiteData[] = [
       ['koy2/degirmen', 149, 479, [137, 490], { s: 1.12, with: [['sandik', -5.4, 1.6, 22], ['saman-arabasi', 8.4, 1, -64], ['fener', -4.6, 6.4, 40]] }],
     ],
     runs: [
-      { part: 'duvar', step: 3, path: [[131, 550], [140, 551], [145, 540], [142, 528]], swap: { 5: 'duvar-yikik' } },
+      { part: 'duvar', step: 3, path: [[131, 550], [137, 550.5], [140, 549.5], [145, 540], [142, 528]], swap: { 5: 'duvar-yikik' } },
       { part: 'cit', step: 3, path: [[121, 542.4], [112, 543], [108.6, 551], [110.4, 559]] },
       { part: 'duvar', step: 3, path: [[137, 472], [150, 468], [160, 474], [162, 488]], swap: { 2: 'duvar-yikik', 7: 'duvar-yikik' } },
     ],

@@ -1,5 +1,7 @@
 /** Kök Kütüphane: kara gölün adasında köklerin sardığı yıkık okuma sarayı; ortası açık, çevresi raflı kemerler. */
+import { ANCHORS } from '../../layout';
 import type { Place, PlaceMore, SiteData } from '../types';
+import { drawn } from './moved';
 import { pavedPath, pavedRound } from './paving';
 import { ring } from './ring';
 import { from, onto } from './terrace';
@@ -15,7 +17,14 @@ type Spot = readonly [number, number];
 const local = (x: number, z: number): Spot => from(HALL, FACING, x, z);
 const BINDERY = [local(-5, 18), local(-12, 17.8), local(-20, 17), local(-25, 9), [-500, -606]] as const;
 const KITCHEN = [local(0, -8), local(0.7, -15), local(0.8, -23), [-500, -640]] as const;
-const flagstones = (tiles: Place[]): Place[] => tiles.map(([, x, z, facing, more]) => ['avlu-tasi', x, z, facing, more]);
+/** Halk arazi kotunda durur. Duraktaki taşın yalnız üst yüzü topraktan çıkar. */
+const STOP_RADIUS = 3, LIP = 0.03;
+const stops = ANCHORS.filter((a) => a.region === 'rootlibrary' && a.use === 'npc' && !a.lift)
+  .map((a) => drawn(a.region, [a.x, 0, a.z]));
+const flagstones = (tiles: Place[]): Place[] => tiles.map(([, x, z, facing, more]) => {
+  const atStop = stops.some(([u, , v]) => Math.hypot(u - x, v - z) < STOP_RADIUS);
+  return ['avlu-tasi', x, z, facing, atStop ? { ...more, y: ISLE - SLAB.high + LIP } : more];
+});
 const light = (u: number, v: number, up = 0, turn = 0): Place => ['fener', u, v, turn, { up }];
 const books = (u: number, v: number, turn: number, up = 0, s = 1): Place => ['kitaplar', u, v, turn, { up, s }];
 
@@ -55,8 +64,8 @@ export const ROOTLIBRARY: readonly SiteData[] = [
     places: [
       ...onto(HALL, FACING, ISLE, [
         ['dev-kitap', 3.6, 21.4, -24], ['cam-fener', 2, 21, -8, { s: 0.77 }], books(3.9, 22.4, 12),
-        ['dev-kitap', -6.6, 31.8, 34, { s: 1.16 }], ['cam-fener', -5, 32, 10], books(-6.8, 33.1, 8),
-        ['cam-fener', -9, 15.4, 30, { s: 0.84 }], ['dev-kitap', -19.7, 24.3, 64],
+        ['dev-kitap', -6.6, 34.2, 34, { s: 1.16 }], ['cam-fener', -5.5, 35.7, 10], books(-7.5, 35.8, 8),
+        ['cam-fener', -9, 15.4, 30, { s: 0.84 }], ['dev-kitap', -18.8, 25.2, 64],
         ['kok-gecit', 0, 0, 0, { up: -1.6 }], ['saray', 0, 0, 0, { up: -0.4 }], ['dev-govde', 0, 0, 0, { up: -5.2 }],
         ['cam-fener', -9.3, -9.7], ['cam-fener', 11, 2.3], ['cam-fener', -15, -13, 0, { s: 0.65, up: 6 }],
       ]),
@@ -72,8 +81,8 @@ export const ROOTLIBRARY: readonly SiteData[] = [
         ...pavedPath(BINDERY, ISLE, 2.8), ...pavedPath(KITCHEN, ISLE, 2.6),
       ]),
       ...gallery([-511, -616], 100, ISLE, 5, 8, 6, [books(-2.6, -1.6, 40), light(2.8, -2), ['raf', -0.4, -2.4, 0, { s: 0.85 }], ['koy/merdiven-3', 2.6, 1.1, 262, { s: [1.2, 1, 1] }]]),
-      ...gallery([-502.6, -601.4], 140, ISLE, 4.2, 7, 5, [['yikik-duvar', 0, -2, 0, { s: [1, 0.8, 1] }]]), ...desk(-497.6, -609, 10), books(-503.6, -607.4, 60, 0, 1.3),
-      ['bolge/ashcrown/ocak', -497.4, -636.4, 30, { s: 0.8 }], ['koy/fici', -502.8, -636.6], ['koy/fici', -503.8, -637.6, 0, { s: 0.8 }], ['koy/sandik', -496.6, -641.4, 50], ['koy/sandik', -499.4, -634, 10, { s: [1.3, 0.6, 0.7] }],
+      ...gallery([-502.6, -601.4], 140, ISLE, 4.2, 7, 5, [['yikik-duvar', 0, -2, 0, { s: [1, 0.8, 1] }]]), ...desk(-498.6, -610, 10), books(-503.6, -607.4, 60, 0, 1.3),
+      ['bolge/ashcrown/ocak', -500.6, -637.6, 30, { s: 0.8 }], ['koy/fici', -502.8, -636.6], ['koy/fici', -503.8, -637.6, 0, { s: 0.8 }], ['koy/sandik', -496.6, -641.4, 50], ['koy/sandik', -502.6, -635.6, 10, { s: [1.3, 0.6, 0.7] }],
       ['bolge/mirrorcove/tekne-2', -434.4, -588.6, 60, { y: 43.2, held: true, tint: '#c9b89a' }], light(-438.4, -594.6),
     ],
   },
@@ -84,7 +93,7 @@ export const ROOTLIBRARY: readonly SiteData[] = [
       ['gotik-kemer', -398, -545.6, 47, { s: [1.9, 1.7, 1.8] }], ['yikik-duvar', -392.4, -551.6, 47, { s: 1.3 }], ['yikik-duvar', -403.6, -539.6, 227, { s: 1.3 }], ['govde', -386, -556, 10, { s: 0.7 }],
       // Geçidin iki yanında fenerler ve yarım kemerler.
       ...[0.18, 0.42, 0.66, 0.9].flatMap((t): Place[] => [-1, 1].map((side): Place => ['fener', -392 - 56 * t - 2.05 * side, -540 - 52 * t + 2.2 * side, 47, { s: 1.15 }])),
-      ['yikik-duvar', -408.4, -559.6, 133, { s: [0.9, 0.7, 0.8] }], ['yikik-duvar', -424.8, -565.4, 313, { s: [0.9, 0.6, 0.8] }], ['yikik-duvar', -434.6, -583.8, 133, { s: [0.9, 0.6, 0.8] }],
+      ['yikik-duvar', -408.8, -559.2, 133, { s: [0.9, 0.7, 0.8] }], ['yikik-duvar', -424.2, -566.2, 313, { s: [0.9, 0.6, 0.8] }], ['yikik-duvar', -434.6, -583.4, 133, { s: [0.9, 0.6, 0.8] }],
       ['raf', -401.4, -536.4, 50, { s: 1.1 }], ['kitaplar', -399, -535, 60], ['kitaplar', -394.6, -531, 20, { s: 1.3 }], ['koy/sandik', -391.6, -533.6, 40],
     ],
   },

@@ -17,7 +17,9 @@ export const HINTS = {
   tiring: t('Yükselmek soluk harcar. Kapalıysa uçuş yormaz.', 'Climbing costs breath. When off, flying never tires you.'),
   slowHold: t('Büyü güçlenirken dünya ağırlaşır.', 'The world slows while a spell grows.'),
   gauge: t('Köşede kare hızını yazar.', 'Shows the frame rate in the corner.'),
+  stats: t('Adın ve IP adresin kaydedilmez.', 'Your name and IP address are not stored.'),
 } satisfies Record<string, Localized>;
+export const STATS = t('Oyun istatistiği gönder', 'Send play statistics');
 export const TEXT_SIZE = t('Yazı boyu', 'Text size');
 export const TEXT_SIZE_NAMES: Record<TextSize, Localized> = { normal: t('Normal', 'Normal'), large: t('Büyük', 'Large') };
 export const GAUGE = t('Performans göstergesi', 'Performance display');

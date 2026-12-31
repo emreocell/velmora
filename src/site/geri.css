@@ -1,0 +1,26 @@
+.mektup main { grid-template-columns: 1fr minmax(440px, 40vw); align-items: stretch; padding-block: 3vh; }
+.mektup .resim { position: relative; isolation: isolate; background: var(--gece); }
+.mektup .resim img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 50%; z-index: -1; }
+.mektup h1 { display: flex; align-items: end; height: 100%; padding: 12% 9%; font-size: clamp(36px, 5.3vw, 100px); color: var(--tebesir); background: linear-gradient(transparent 42%, #131a3aea); }
+.mektup form { align-self: center; display: grid; gap: 18px; }
+.mektup fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mektup legend { font: 1.4em var(--baslik); margin-bottom: 14px; }
+.mektup fieldset label { position: relative; flex: auto; }
+.mektup [type=radio] { opacity: 0; position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.mektup fieldset span { display: block; text-align: center; padding: 10px; border: 1px solid var(--kursun); border-radius: 24px; }
+.mektup :checked + span { color: var(--tebesir); background: var(--gece); }
+.mektup :focus-visible + span { outline: 2px solid var(--gece); outline-offset: 2px; }
+.mektup textarea, .yanit input { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 10px; color: inherit; background: #fffaf0a8; border: 1px solid var(--kursun); border-radius: 4px; resize: vertical; }
+.mektup small { float: right; }
+.mektup p, .mektup small, .mektup footer { color: var(--soluk); font-size: 0.92em; }
+.yanit { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.yanit label { min-width: 0; }
+.gonder { display: flex; align-items: center; gap: 20px; }
+.mektup footer { text-align: right; }
+@media (max-width: 850px) {
+  .mektup main { grid-template-columns: minmax(0,1fr); padding-top: 0; }
+  .mektup .resim { height: clamp(144px,27svh,270px); }
+  .mektup h1 { padding: 6% 8%; }
+  .mektup form { gap: 14px; }
+}
+@media (max-width: 480px) { .yanit { grid-template-columns: 1fr; } .mektup fieldset label { flex: 1 0 40%; } }

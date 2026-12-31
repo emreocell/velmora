@@ -100,7 +100,7 @@ export class DuelApp extends Booth implements Front {
   private listen(bout: Bout): void {
     const { session } = this, { client } = session;
     bout.hooks = {
-      ...session.heard, dodged: (m) => this.ui.slip(m.seat), match: (view, was) => { if (view.phase === 'fight' && was.phase === 'count') this.ui.begin(); },
+      ...session.heard, dodged: (m) => this.ui.slip(m.seat), match: (view, was) => { this.log(view.phase, this.meet.tour.on ? 'turnuva' : 'duello', session.practice, client.armed, this.trip, session.direct, view.winner === null ? 'berabere' : view.winner === client.seat ? 'kazandi' : 'kaybetti'); if (view.phase === 'fight' && was.phase === 'count') this.ui.begin(); },
       struck: (m) => { if (m.seat !== client.seat) this.board.hit(m, bout.foe); },
       terms: ({ arena }) => client.building(this.moving || this.stage?.plan?.field.id !== arena),
     };

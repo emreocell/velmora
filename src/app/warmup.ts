@@ -75,7 +75,13 @@ function unlit(root: Object3D): Object3D[] {
 export function submit({ renderer, scene, camera }: GameContext, root: Object3D): void {
   const target = new WebGLRenderTarget(SIDE, SIDE, { type: HalfFloatType }), before = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
-  for (const part of root === scene ? [scene] : unlit(root)) renderer.compile(part, camera, scene);
+  const parts = root === scene ? [scene] : unlit(root);
+  if (parts.length === 1) renderer.compile(parts[0]!, camera, scene);
+  else if (parts.length) {
+    // Her compile hedef sahnenin bütün ışıklarını yeniden tarar.
+    const batch = new Group(); batch.children = parts;
+    renderer.compile(batch, camera, scene);
+  }
   renderer.setRenderTarget(before);
   target.dispose();
 }
@@ -278,20 +284,22 @@ export async function warmEarly(ctx: GameContext, root: Object3D, title: Promise
 }
 
 /** Açılışta bütün sahne; son tam kare gölge türevlerini de derler. */
-export async function warmAll(game: Game, tick: (k: number) => void, title = false): Promise<void> {
+export async function warmAll(game: Game, tick: (k: number) => void, title = false, mark?: (step: string) => void): Promise<void> {
   if (title) {
     const { ctx } = game, list = visible(ctx.scene);
     const depths: Material[] = [];
     submit(ctx, ctx.scene);
-    submit(ctx, shadowList(list, depths));
+    submit(ctx, shadowList(list, depths)); mark?.('programlar');
     await Promise.all([
       prepare(ctx.renderer, ctx.renderer.info.programs?.slice() ?? [], (k) => tick(COMPILE * k)),
       inSlices(upload(ctx, list, false)),
     ]);
+    mark?.('derleme ve aktarım');
     // İlk tam çizim, örneklerin okuyacağı gölge haritalarını kurar.
     game.advance(0);
     game.render();
     await drain(ctx, breath);
+    mark?.('ilk çizim');
     // Renk ve gölge programlarının ilk kullanımı aynı kareye yığılmasın.
     for (const mesh of samplesForTitle(ctx)) {
       await inSlices(upload(ctx, mesh, false));

@@ -66,7 +66,7 @@ export async function openBlind(side: Side): Promise<Table> {
 /** Oyuncunun ucu. Büyülerin ışıkları arena derlenmeden önce sahnededir; ışık sayısı bir daha değişmez. */
 export async function openSeen(screen: Screen, side: Side): Promise<Seen> {
   const table = sit(screen, side), { game, player, bout } = table, { systems, ctx } = game, tell = screen.loading ?? ((): void => undefined);
-  clearSight(ctx.scene, player.position);
+  systems.adopt({ id: 'arena-gorus', dispose: clearSight(ctx.scene, player.position) });
   // İlk oda haberi iki oyuncuyu da yerleştirir. Gövdeler inene dek geçici gövde yeter.
   await systems.add(bout); await systems.add(player); await systems.add(fence(bout));
   const stage = new ArenaStage(ctx, () => game.fx.gray);

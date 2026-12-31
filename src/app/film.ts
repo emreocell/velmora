@@ -1,3 +1,4 @@
+import type { Meter } from '../olcum';
 import { GAME } from '../config';
 import type { AudioBus, Lang, Localized } from '../contracts';
 import { NARRATION, narratedAt } from '../story/narration';
@@ -35,7 +36,7 @@ export class Films implements Projector {
   private wanted: string[] = []; private fetching = false; private closed = false;
   private held = 0; private pressed = false;
 
-  constructor(private readonly host: HTMLElement, private readonly save: Save, private readonly look: () => { audio: AudioBus; lang: Lang; volume: number; still: boolean }) {}
+  constructor(private readonly host: HTMLElement, private readonly save: Save, private readonly look: () => { audio: AudioBus; lang: Lang; volume: number; still: boolean }, private readonly measure?: Meter['measure']) {}
   get playing(): boolean { return this.reel !== null; }
 
   /** Baştan başlayan oyuncu filmleri yeniden görür. */
@@ -84,6 +85,7 @@ export class Films implements Projector {
     // Oyun hemen sürer; son kare üstünden silinir.
     const end = (): void => {
       if (this.reel?.root !== root) return;
+      if (!this.closed && (video.ended || this.held >= HOLD)) this.measure?.('film',{ film: id, sonuc: video.ended ? 'izledi' : 'atladi' });
       this.reel = null; stop.abort(); clearTimeout(patience); video.pause(); audio.say?.([]); audio.duck(1, 0);
       root.style.opacity = '0'; root.style.pointerEvents = 'none';
       setTimeout(() => { video.removeAttribute('src'); video.load(); root.remove(); this.drop(file); }, FADE * 1000);

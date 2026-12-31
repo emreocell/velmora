@@ -11,7 +11,8 @@ import { loadGround } from './ground';
 import { GroundMaps } from './maps';
 import { paintedCrag, paintedTerrain, type TerrainMaterialFactory } from './material';
 import { TerrainMesh } from './mesh';
-import { unpack } from './packed';
+import { prepare } from '../prepare';
+import { unpack, type Packed } from './packed';
 import { makeRocks, type Rocks } from './rocks';
 import { makeHeightTexture, SurfaceMaps } from './surface';
 
@@ -41,8 +42,11 @@ export class WorldTerrain implements System {
   /** Yalnız veri; sahneye dokunmaz. `ctx.terrain` olacak alan `field`tır. */
   async load(): Promise<HeightField> {
     const read = async (name: string): Promise<ArrayBuffer> => { const r = await fetch(this.base + name); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); };
-    const [heights, maps] = await Promise.all([read('yukseklik.bin').then(unpack), read('haritalar.bin').then(unpack)]);
-    this.maps = new GroundMaps(maps); this.field = new HeightField(heights);
+    const files = Promise.all([read('yukseklik.bin'), read('haritalar.bin')]);
+    const ready = await prepare<{ files: [Packed, Packed]; roads: Uint8Array<ArrayBuffer> }>(
+      () => new Worker(new URL('./land.worker.ts', import.meta.url), { type: 'module' }), files);
+    const [heights, maps] = ready?.files ?? await Promise.all((await files).map(unpack));
+    this.maps = new GroundMaps(maps, ready?.roads); this.field = new HeightField(heights);
     return this.field;
   }
 

@@ -34,19 +34,21 @@ function headers(dir, media, table, site) {
   const scripts = new Set(), cache = new Map();
   const fresh = 'no-cache, must-revalidate', immutable = 'public, max-age=31536000, immutable';
   for (const file of files(dir)) {
-    if (/^assets\/[\w.-]+-[\w-]{8,}\.\w+$/.test(file)) cache.set('/' + file, immutable);
+    if (file.startsWith('assets/') && !/^assets\/[\w.-]+-[\w-]{8,}\.\w+$/.test(file)) throw Error(file + ' özetsiz, bir yıl saklanamaz');
     if (!file.endsWith('.html')) continue;
     const html = readFileSync(join(dir, file), 'utf8').replace(/\r\n?/g, '\n');
     for (const [, body] of html.matchAll(/<script\b[^>]*>([^]*?)<\/script>/gi)) {
       if (body) scripts.add("'sha256-" + hash('sha256', body, 'base64') + "'");
     }
   }
-  for (const path of ['/', '/oyun', '/kaynaklar', '/404', '/robots.txt', '/sitemap.xml', '/duello.json',
+  for (const path of ['/', '/oyun', '/kaynaklar', '/geri-bildirim', '/haftanin-koruyucusu', '/404', '/robots.txt', '/sitemap.xml', '/duello.json',
     '/audio/*', '/models/*', '/film/*', '/site/*', '/world/*', '/img/*', '/ui/*']) cache.set(path, fresh);
+  // Tek kural: Pages en çok 100 kural okur. Bulunmayan dosyaya kendisi `no-store` der, 404 bir yıl saklanmaz.
+  cache.set('/assets/*', immutable);
   for (const [path, version] of Object.entries(table)) cache.set('/v/' + version + '/' + path + '/*', immutable);
-  const { sunucu } = JSON.parse(readFileSync(join(dir, 'duello.json'), 'utf8'));
+  const { sunucu, takim, birlikte } = JSON.parse(readFileSync(join(dir, 'duello.json'), 'utf8'));
   const sockets = new Set(defaultRelayUrls.map(url => origin(url, 'wss:')));
-  if (sunucu) sockets.add(origin(sunucu, 'wss:'));
+  for (const address of [sunucu, takim, birlikte]) if (address) sockets.add(origin(address, 'wss:'));
   // 'self' her tarayıcıda wss'i kapsamaz.
   sockets.add(site.replace(/^https/, 'wss'));
   const local = ["'self'", 'blob:', media].filter(Boolean).join(' ');

@@ -101,12 +101,12 @@ Bütün filmlerde yazı ve konuşma yoktur. Anlatıcı sesi ve altyazı oyunda e
 | `turna-sonra` | 11 sn | Turna yatışınca | `combat:death`, `cliff-crane` |
 | `kok-once` | 12 sn | Kök Ana'dan önce | `guardian:start`, `root-mother` |
 | `kok-sonra` | 10 sn | Kök Ana yatışınca | `combat:death`, `root-mother` |
-| `geyik-once` | 12 sn | Geyik'ten önce | `guardian:start`, `frost-stag` |
-| `geyik-sonra` | 10 sn | Geyik yatışınca | `combat:death`, `frost-stag` |
+| `geyik-once` | 16 sn | Geyik'ten önce | `guardian:start`, `frost-stag` |
+| `geyik-sonra` | 11 sn | Geyik yatışınca | `combat:death`, `frost-stag` |
 | `kiyi-once` | 13 sn | Oyuncu Camsırt'ı ilk gördüğünde | `cove.tirel` konuşmasından sonra, koyun boş yatağına inince |
 | `kiyi-sonra` | 12 sn | Fener çevrilip deniz dönünce | `tide.returned` |
-| `ejder-once` | 15 sn | Ejderhadan önce, **büyük açığa çıkış** | `guardian:start`, `last-guardian-storm` |
-| `ejder-sonra` | 13 sn | Taç mühürleri kırılınca | `combat:death`, `last-guardian-crown` |
+| `ejder-once` | 20 sn | Ejderhadan önce, **büyük açığa çıkış** | `guardian:start`, `last-guardian-storm` |
+| `ejder-sonra` | 14 sn | Taç mühürleri kırılınca | `combat:death`, `last-guardian-crown` |
 | `kapanis-1` | 12 sn | Oyuncu son çizgiyi çizince | `seal.drawn` |
 | `kapanis-2` | 10 sn | `ashcrown.finished` konuşmasından sonra, afişten önce | konuşma bitince |
 

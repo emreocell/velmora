@@ -7,15 +7,17 @@ import type { HeightField } from './field';
 import { LIGHT_GLSL, type WorldUniforms } from './light';
 
 /** Kule: x, z, yarıçap, tepe (metre, mutlak), sivrilme (0 düz, 1 iğne) */
-type Pillar = readonly [x: number, z: number, r: number, top: number, taper?: number];
+type Pillar = readonly [x: number, z: number, r: number, top: number, taper?: number, layers?: number];
 /** Kemer: iki ayak, tepe, kalınlık */
 type Arch = readonly [ax: number, az: number, bx: number, bz: number, top: number, thick: number];
 
+/** Çanlar kayasının batı ayağı. Vadiye inerken yedi katmanı koru ki sonraki kayaların tohumu kaymasın. */
+const BELL_FOOT = [-620, 226] as const;
 const TEETH: Pillar[] = [
   [-640, 30, 14, 236], [-706, -48, 18, 268], [-812, -40, 15, 252], [-932, -26, 19, 276], [-946, 116, 16, 258], [-834, 262, 15, 248], [-664, 226, 13, 216], [-792, 296, 16, 226],
-  [-746, 86, 7, 224], [-838, 8, 9, 242], [-902, 128, 11, 246], [-702, 174, 8, 204], [-612, 226, 10, 190], [-880, -66, 9, 214], [-958, 210, 12, 224], [-762, -88, 10, 206], [-590, 8, 9, 184],
+  [-746, 86, 7, 224], [-838, 8, 9, 242], [-902, 128, 11, 246], [-702, 174, 8, 204], [...BELL_FOOT, 10, 190, 0, 7], [-880, -66, 9, 214], [-958, 210, 12, 224], [-762, -88, 10, 206], [-590, 8, 9, 184],
 ];
-const TEETH_ARCHES: Arch[] = [[-706, -48, -812, -40, 244, 13], [-616, 78, -622, 170, 214, 10], [-664, 226, -612, 226, 188, 8], [-932, -26, -946, 116, 236, 12], [-834, 262, -792, 296, 208, 9]];
+const TEETH_ARCHES: Arch[] = [[-706, -48, -812, -40, 244, 13], [-616, 78, -622, 170, 214, 10], [-664, 226, ...BELL_FOOT, 188, 8], [-932, -26, -946, 116, 236, 12], [-834, 262, -792, 296, 208, 9]];
 const COAST: Pillar[] = [
   [1118, 706, 14, 42], [1150, 742, 8, 24], [1104, 744, 5, 13], [1096, 908, 13, 38], [948, 916, 9, 22], [-424, 1122, 14, 34], [-462, 1148, 8, 19], [-392, 1140, 5, 11], [306, 1098, 10, 20], [330, 1112, 6, 11],
   [1072, -470, 13, 40], [1126, -536, 17, 52], [1106, -430, 7, 20], [1146, -210, 15, 48], [1166, -168, 8, 25], [1138, 96, 11, 34], [1160, 132, 6, 17],
@@ -61,8 +63,8 @@ const finish = (g: THREE.BufferGeometry): THREE.BufferGeometry => { g.computeVer
 const FOOT = 14;
 /** Yamaç arkasında kalan kütleler boyanmadan elensin. */
 const AFTER_LAND = 1;
-function pillar(field: HeightField, rng: Rng, [x, z, r, top, taper = 0]: Pillar, found: Collider[]): THREE.BufferGeometry {
-  const bottom = field.groundAt(x, z) - FOOT, h = top - bottom, layers = Math.max(4, Math.round(h / 11)), cut = chisel(rng, layers), leanX = rng.range(-0.05, 0.05) * h, leanZ = rng.range(-0.05, 0.05) * h, waist = rng.range(0.35, 0.65), cap = rng.range(0.6, 0.86), oval = rng.range(0.74, 1.2);
+function pillar(field: HeightField, rng: Rng, [x, z, r, top, taper = 0, bands]: Pillar, found: Collider[]): THREE.BufferGeometry {
+  const bottom = field.groundAt(x, z) - FOOT, h = top - bottom, layers = Math.max(4, Math.round(h / 11)), cut = chisel(rng, bands ?? layers), leanX = rng.range(-0.05, 0.05) * h, leanZ = rng.range(-0.05, 0.05) * h, waist = rng.range(0.35, 0.65), cap = rng.range(0.6, 0.86), oval = rng.range(0.74, 1.2);
   found.push({ x, z, r: r * 1.15, bottom, top });
   return finish(sweep(Math.min(46, layers * 3 + 4), 26, (t, angle, out) => {
     const crown = t > 0.965 ? Math.max(0.02, Math.sqrt(Math.max(0, (1 - t) / 0.035))) : 1; const width = r * (1.3 * (1 - t) ** 3 + 0.76 + 0.24 * Math.abs(t - waist) / waist * (t > waist ? cap : 1)) * crown * (1 - taper * t ** 1.3);

@@ -82,3 +82,39 @@ describe('kalite önerisi', () => {
     expect(pickQuality(5, HD, true).fps).toBe(30);
   });
 });
+
+const gpuWindows = (pace: Pace, windows: number, cost: number): void => {
+  for (let i = 0; i < windows * 28; i++) pace.sample(20, cost);
+};
+
+it('bekleyen sorguların ardından tek GPU örneğiyle inmez', () => {
+  const pace = new Pace();
+  gpuWindows(pace, 3, 0);
+  pace.sample(20, 35);
+  expect(pace.scale).toBe(1);
+  gpuWindows(pace, 1, 10);
+  expect(pace.scale).toBe(1);
+});
+
+it('tam çözünürlükte kalıcı başarı sonraki sahnenin yükselişini geciktirmez', () => {
+  const pace = new Pace();
+  gpuWindows(pace, 1, 17);
+  gpuWindows(pace, 10, 10);
+  expect(pace.scale).toBe(1);
+  gpuWindows(pace, 12, 16.5);
+  gpuWindows(pace, 1, 17);
+  expect(pace.scale).toBeCloseTo(.95);
+  gpuWindows(pace, 10, 10);
+  expect(pace.scale).toBe(1);
+});
+
+it('başarısız yükselişten sonra rahat sahnede her basamağı yeniden cezalandırmaz', () => {
+  const pace = new Pace();
+  gpuWindows(pace, 1, 26);
+  gpuWindows(pace, 9, 12);
+  gpuWindows(pace, 1, 17);
+  gpuWindows(pace, 17, 10);
+  expect(pace.scale).toBeCloseTo(.85);
+  gpuWindows(pace, 20, 10);
+  expect(pace.scale).toBe(1);
+});

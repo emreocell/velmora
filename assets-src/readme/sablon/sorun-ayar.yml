@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Play the game
+    url: {{adres}}
+    about: You can also report a problem from inside the game, under Settings.
+  - name: Contributing guide
+    url: {{depo}}/blob/main/CONTRIBUTING.md
+    about: How to run, test and send a change.
+  - name: Report a security problem
+    url: {{depo}}/blob/main/SECURITY.md
+    about: Please do not open a public issue for it.

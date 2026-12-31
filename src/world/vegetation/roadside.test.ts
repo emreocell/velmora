@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Rng, Terrain } from '../../contracts';
+import { createRng } from '../../core/rng';
 import { Solids } from '../../core/solids';
 import { ANCHORS, DISCOVERIES, PADS, regionAt, ROAD_LINES } from '../layout';
 import { testField } from '../layout/testWorld';
@@ -37,5 +38,21 @@ describe('yol kenarı', () => {
   it('aynı tohum aynı kenarı verir', () => { expect(planRoadside(terrain, maps, keep, rng(7)).walls).toEqual(side.walls); });
   it.each([['duvar', wallGeometry, 5000, 1400], ['çit', fenceGeometry, 1200, 160], ['kök', rootGeometry, 700, 160]] as const)('%s bütçe içinde, uzakta hafiftir', (_name, make, near, far) => {
     expect(make(rng(3), true).getIndex()!.count / 3).toBeLessThan(near); expect(make(rng(3), false).getIndex()!.count / 3).toBeLessThan(far);
+  });
+  it('virajda komşu duvar parçaları ortak uçta birleşir', () => {
+    const ends = (m: Roadside['walls'][number]) => [-1, 1].map((x) => new Vector3(x, 0, 0).applyMatrix4(m));
+    for (let i = 1; i < side.walls.length; i++) {
+      const a = side.walls[i - 1]!, b = side.walls[i]!;
+      if (new Vector3().setFromMatrixPosition(a).distanceTo(new Vector3().setFromMatrixPosition(b)) > 2.2) continue;
+      const gap = Math.min(...ends(a).flatMap((p) => ends(b).map((q) => p.distanceTo(q))));
+      expect(gap).toBeLessThan(0.01);
+    }
+  });
+
+  it('değirmen virajında çit yolun kenar payını korur', () => {
+    const edge = planRoadside(terrain, maps, keep, createRng(1).fork('yol kenarı'));
+    const road = ROAD_LINES.find((l) => l.id === 'mill-path')!;
+    for (const s of edge.solids) for (const [x, z] of road.pts)
+      expect(Math.hypot(s.x - x, s.z - z)).toBeGreaterThan(road.width / 2 + 0.8);
   });
 });

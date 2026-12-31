@@ -73,8 +73,6 @@ export class Nav {
   }
 
   update(dt: number): void {
-    // Menü henüz inert. Her karede offsetParent okumak yerleşimi zorlar.
-    if (this.shell.model.screen === 'title' && this.shell.model.loading < 1) return;
     if (this.wanted !== null) {
       const all = this.focusables(), checked = all[0]?.closest('.row, .tabs')?.querySelector<HTMLElement>('[aria-checked="true"], [aria-selected="true"]');
       const target = all.find((e) => e.dataset.key === this.wanted) ?? checked ?? all[0];
@@ -140,7 +138,7 @@ export class Nav {
     return {
       layout: () => { at = null; },
       update: (dt) => {
-        const el = this.shell.model.screen === 'play' ? null : document.activeElement, valid = !!el && el instanceof HTMLElement && !!el.dataset.key && !!el.offsetParent && this.shell.root.contains(el) && within(el);
+        const el = this.shell.model.screen === 'play' ? null : document.activeElement, valid = !!el && el instanceof HTMLElement && !!el.dataset.key && !el.classList.contains('tile') && !!el.offsetParent && this.shell.root.contains(el) && within(el);
         if (sheet.el.hidden === valid) sheet.el.hidden = !valid;
         if (!valid) { at = null; return; }
         const { root } = this.shell, frame = root.getBoundingClientRect(), scale = frame.width / root.clientWidth || 1, r = (el.closest('.slider') ?? el).getBoundingClientRect();

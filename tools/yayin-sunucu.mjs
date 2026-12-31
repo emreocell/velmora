@@ -60,7 +60,7 @@ export async function listen(root, allowedOrigin, { tls, seen, line } = {}) {
     if (!media && paths.has(key + '.html')) key += '.html';
     if (!paths.has(key)) {
       if (media) { res.writeHead(404).end(); return; }
-      key = '404.html'; res.statusCode = 404;
+      key = '404.html'; res.statusCode = 404; res.setHeader('Cache-Control', 'no-store'); // Pages böyle yapar.
     }
     const full = join(root, key), { size, mtimeMs } = statSync(full), etag = '"' + size + '-' + mtimeMs + '"';
     res.setHeader('ETag', etag);

@@ -64,6 +64,7 @@ export class Mount implements Saddle {
   private tapAge = Infinity;
   private rest: number = IDLE.from;
   private seatRest = 0;
+  private readonly stride = { turn: 0, speed: undefined as number | undefined };
   private quality: Quality;
   /** Dururken eyerin dönüşünün tersi; şahlanışın eğimi buna göre ölçülür. */ private readonly level = new Quaternion();
 
@@ -118,6 +119,7 @@ export class Mount implements Saddle {
     const why = this.arrival.refusal(this.barred());
     this.voice.whistle(motion.pos, !why);
     if (why) { this.refuse?.(why); return; }
+    if (!this.loading) void this.prepare();
     this.calling = motion.grounded ? WHISTLE.answer : WHISTLE.answerAir;
   }
   /** Islık duyuldu: at ya döner ya belirir; bu arada meydana girildiyse gelmez. */
@@ -231,11 +233,19 @@ export class Mount implements Saddle {
 
   private async fetch(warm?: (root: Object3D) => Promise<void>): Promise<void> {
     const [{ createSteed }, { SteedFx }] = await Promise.all([import('../../creatures/at'), import('../../fx/steed')]);
-    const steed = await createSteed(this.ctx), skin = steed.object.getObjectByName('beden') as SkinnedMesh;
-    steed.setQuality(this.quality); steed.object.rotation.order = 'YXZ'; steed.object.visible = false;
-    steed.setStage(this.shown, true); steed.update(0); saddleTurn(steed, this.level).invert();
-    const fx = new SteedFx(this.ctx, steed.object, skin), shelf = new Group().add(steed.object, fx.object);
-    if (warm) { await warmCast(this.ctx, steed.object); await warm(shelf); }
+    if (this.over) return;
+    const steed = await createSteed(this.ctx);
+    let fx: SteedFx | undefined;
+    try {
+      if (this.over) { steed.dispose(); return; }
+      steed.setQuality(this.quality); steed.object.rotation.order = 'YXZ'; steed.object.visible = false;
+      steed.setStage(this.shown, true); steed.update(0); saddleTurn(steed, this.level).invert();
+      // Ağın örneklenmesi pahalı; modelin kurulduğu turda gölge hazırlığına öncelik ver.
+      if (warm) await warmCast(this.ctx, steed.object);
+      if (this.over) { steed.dispose(); return; }
+      fx = new SteedFx(this.ctx, steed.object, steed.object.getObjectByName('beden') as SkinnedMesh);
+      if (warm) await warm(new Group().add(steed.object, fx.object));
+    } catch (e) { steed.dispose(); fx?.dispose(); throw e; }
     if (this.over) { steed.dispose(); fx.dispose(); return; }
     this.steed = steed; this.fx = this.tread.fx = fx;
     // Hazırlık sürerken büyümüş olabilir.
@@ -326,7 +336,8 @@ export class Mount implements Saddle {
     this.place(steed);
     const clip = this.clip(dt, g);
     if (clip) steed.play(clip, clip === 'havada' ? 0.35 : 0.16);
-    steed.update(dt, clip || !this.here ? { turn: g.turn } : { speed: g.wet > 0.6 ? WET_PACE : g.speed, turn: g.turn });
+    this.stride.turn = g.turn; this.stride.speed = clip || !this.here ? undefined : g.wet > 0.6 ? WET_PACE : g.strideSpeed;
+    steed.update(dt, this.stride);
     if (this.here) this.tread.update(steed);
   }
   /** Adım dışındaki hareketler; null ise adımı hız seçer. */
@@ -345,10 +356,9 @@ export class Mount implements Saddle {
   private sit(dt: number, steed: Steed, aim: number | null): void {
     const v = this.view, g = this.gallop, { boarding } = this;
     if (!this.carrying) { this.seatRest = 0; boarding.trail(v, this.on.host.clock.alpha); return; }
-    for (const o of [steed.seat, ...steed.stirrups, ...steed.reins]) o.updateWorldMatrix(true, false);
-    v.seat.setFromMatrixPosition(steed.seat.matrixWorld);
-    v.stirrups.forEach((p, i) => p.setFromMatrixPosition(steed.stirrups[i]!.matrixWorld));
-    v.reins.forEach((p, i) => p.setFromMatrixPosition(steed.reins[i]!.matrixWorld));
+    steed.seat.getWorldPosition(v.seat);
+    for (let i = 0; i < steed.stirrups.length; i++) steed.stirrups[i]!.getWorldPosition(v.stirrups[i]!);
+    for (let i = 0; i < steed.reins.length; i++) steed.reins[i]!.getWorldPosition(v.reins[i]!);
     const high = v.seat.y - steed.object.position.y;
     this.seatRest = this.seatRest === 0 ? high : lerp(this.seatRest, high, ease(2.5, dt));
     v.bounce = high - this.seatRest;

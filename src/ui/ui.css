@@ -188,15 +188,52 @@
 .title { text-align: center; will-change: opacity; }
 @keyframes halo-breath { from { opacity: .78; } to { opacity: 1; } }
 .title.loading .halo { animation: halo-breath .85s ease-in-out infinite alternate; }
-.title .halo { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); }
-.title .screen-title { position: absolute; left: 0; right: 0; top: 45%; margin-top: -0.66em; padding: 0.06em 0.1em 0.3em; font-size: min(calc(268px * var(--k)), 31cqw); }
-.title .tagline { position: absolute; left: 0; right: 0; top: calc(45% + 118px * var(--k)); padding: 0.3em 24px; font-size: calc(27px * max(0.85, var(--k))); }
-.title .menu { position: absolute; left: 0; right: 0; top: calc(45% + 190px * var(--k)); bottom: 26px; align-items: center; will-change: opacity; }
-.title .menu .big { font-size: calc(62px * max(0.85, var(--k))); padding: 0 0.35em 0.12em; }
-.title .menu .big:not(:first-child) { margin-top: 0.12em; }
-.title .menu.waiting { opacity: 0; }
-.title .motion { margin-top: 0.9em; max-width: calc(100% - 48px); font-size: 17px; opacity: 0.9; }
-.title .small { margin-top: auto; gap: 2.1em; }
+.title .halo { position: absolute; left: 50%; top: 37%; transform: translate(-50%, -50%); }
+.title .screen-title { position: absolute; left: 0; right: 0; top: 37%; margin-top: -0.66em; padding: 0.06em 0.1em 0.3em; font-size: min(calc(236px * var(--k)), 31cqw); }
+.title .tagline { position: absolute; left: 0; right: 0; top: calc(37% + 98px * var(--k)); padding: 0.3em 24px; font-size: calc(25px * max(0.85, var(--k))); }
+.title .menu { position: absolute; left: 0; right: 0; top: calc(37% + 150px * var(--k)); bottom: calc(44px * var(--k)); align-items: center; justify-content: space-between; }
+.title .ways { gap: calc(18px * var(--k)); justify-content: center; }
+.title .ways .tile { width: calc(272px * var(--k)); height: calc(168px * var(--k)); }
+.title .corner { position: absolute; right: calc(34px * var(--k)); top: calc(16px * var(--k)); gap: 1.4em; }
+.title .corner button:disabled { opacity: 0.42; cursor: var(--imlec); }
+.title .motion { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); max-width: calc(100% - 48px); font-size: 16px; opacity: 0.9; }
+
+/* Resimli seçenek (card.ts) */
+.ui .tile { position: relative; display: block; flex: none; padding: 0; max-width: 100%; transition: translate 0.18s ease-out; }
+.ui .tile:focus-visible { outline: none; box-shadow: none; }
+.tile .view { position: absolute; inset: 5px; overflow: hidden; background: rgb(43 49 88 / 0.74); }
+.tile .view img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.86) brightness(0.86); transition: filter 0.2s, scale 0.5s ease-out; }
+.tile .view:has(img)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 24%, rgb(43 49 88 / 0.88)); }
+.tile .edge { position: absolute; inset: 0; }
+.tile .edge.lit { opacity: 0; transition: opacity 0.14s; }
+.tile .words { position: absolute; left: calc(20px * max(0.8, var(--k))); right: 14px; bottom: calc(13px * max(0.8, var(--k))); display: grid; }
+.tile .display { font-size: calc(37px * max(0.8, var(--k))); line-height: 1; padding: 0 0.1em 0.12em 0; }
+.tile .sub { font-size: calc(18px * max(0.9, var(--k))); line-height: 1.25; opacity: 0.94; }
+.tile .sub:empty { display: none; }
+.tile:is(:hover, :focus-visible):not(:disabled) { translate: 0 -3px; }
+.tile:is(:hover, :focus-visible):not(:disabled) .lit, .tile[aria-checked='true'] .lit { opacity: 1; }
+.tile:is(:hover, :focus-visible):not(:disabled) img { filter: none; scale: 1.035; }
+.tile[aria-checked='true'] img { filter: none; }
+.ui .tile.writing { mask-image: none; opacity: var(--p); }
+.ui .tile:disabled { opacity: 0.45; cursor: var(--imlec); }
+.ui.still .tile, .ui.still .tile img { transition: none; }
+.tile.prime { width: calc(410px * max(0.85, var(--k))); height: calc(104px * max(0.85, var(--k))); text-align: center; }
+.tile.prime .words { inset: 0; place-content: center; justify-items: center; }
+.tile.prime .display { font-size: calc(52px * max(0.8, var(--k))); padding: 0 0.12em 0.1em; }
+.tile.prime .lit { opacity: 0.72; }
+
+/* Yan tutulan telefon: seçimler tek sırada */
+@container (max-height: 560px) and (min-width: 540px) {
+  .title .screen-title { font-size: min(34cqh, 150px); }
+  .title .tagline { display: none; }
+  .title .menu { flex-direction: row; top: auto; bottom: 26px; justify-content: center; align-items: stretch; gap: 14px; }
+  .title .ways { gap: 8px; }
+  .title .ways .tile { width: 14cqw; height: 104px; }
+  .title .tile.prime { width: 20cqw; height: 104px; }
+  .title .tile .display { font-size: 25px; }
+  .title .ways .sub { display: none; }
+  .title .ways .words { left: 14px; right: 6px; }
+}
 
 /* Ayarlar: solda bölümler, ince bir çizgi, sağda yalnız seçili bölüm. Kayan yalnız sağdır. */
 .settings { display: grid; grid-template: minmax(0, 1fr) / max-content 14px minmax(0, 47em); justify-content: center; align-items: start; column-gap: calc(34px * var(--k)); padding: max(16px, 50cqh - 324px * max(0.95, var(--k))) 3cqw; background: #1e2347; }
@@ -277,7 +314,7 @@
 .photo .bar.leaving { transform: translateX(-50%); }
 
 /* Afiş */
-.poster .sheet { position: absolute; left: 50%; top: 50%; transform: translate(-108%, -50%) rotate(-1.1deg); box-shadow: 0 3px 8px rgb(43 49 88 / 0.5), 0 26px 60px rgb(43 49 88 / 0.65); }
+.poster .sheet { position: absolute; left: 50%; top: 50%; transform: translate(-108%, -50%); border-radius: 6px; box-shadow: 0 0 0 1px rgb(255 226 163 / 0.28), 0 3px 8px rgb(43 49 88 / 0.5), 0 26px 60px rgb(43 49 88 / 0.65); }
 .poster .words { position: absolute; left: 54%; top: 50%; width: min(40%, 720px); transform: translateY(-50%); }
 .poster .words .screen-title { font-size: calc(76px * var(--k)); }
 .poster .words p { font-size: 1.15em; padding-bottom: 1.4em; }
@@ -319,6 +356,10 @@
   .ui:not(.narrow) .binding.seal .bind { min-width: 0; }
   .ui:not(.narrow) .settings .body { padding-block: 12px; }
   .ui:not(.narrow) .settings .side { padding-top: 16px; }
+  .ui:not(.narrow) .poster .words .screen-title { font-size: 38px; padding-bottom: 0.1em; }
+  .ui:not(.narrow) .poster .words p { font-size: 1em; padding-bottom: 0.4em; }
+  .ui:not(.narrow) .poster .menu { font-size: 1.15em; }
+  .ui:not(.narrow) .poster .author { margin-top: 0.3em; }
 }
 .touch .talk.murmur, .narrow .talk.murmur { top: 212px; bottom: auto; }
 
@@ -392,9 +433,15 @@
 .narrow .award { bottom: 116px; }
 .narrow .award-layer .skip { bottom: 60px; }
 .narrow .title .screen-title { font-size: min(29cqw, 200px); }
-.narrow .title .tagline { top: calc(45% + 58px); padding-inline: 70px; font-size: 20px; }
-.narrow .title .menu { top: 68%; }
-.narrow .title .small { gap: 1.6em; flex-wrap: wrap; justify-content: center; }
+.narrow .title .tagline { top: calc(37% + 52px); padding-inline: 70px; font-size: 19px; }
+.narrow .title .menu { top: calc(37% + 118px); bottom: 34px; gap: 12px; }
+.narrow .title .ways { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(66px, 118px); align-items: stretch; align-content: start; flex: 1; width: calc(100% - 44px); gap: 10px; }
+.narrow .title .ways .tile { width: 100%; height: auto; }
+.narrow .title .ways .tile:first-child { grid-column: span 2; }
+.narrow .title .ways .words { left: 14px; right: 8px; }
+.narrow .tile.prime { height: 84px; }
+.narrow .tile .view img { object-position: 50% 35%; }
+.narrow .title .corner { right: 18px; top: 10px; }
 .narrow .settings { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); align-items: stretch; row-gap: 10px; padding: 12px 0 0; }
 .narrow .settings .side { display: grid; grid-template-columns: 1fr auto; align-items: center; width: auto; padding: 0 22px; }
 .narrow .settings .screen-title { font-size: 46px; padding-bottom: 0.1em; }
@@ -423,7 +470,7 @@
 .narrow .map .aside h2 { font-size: 34px; }
 .narrow .photo .bar { flex-direction: column; align-items: flex-start; gap: 4px; }
 .narrow .photo .row .label { width: 3.2em; }
-.narrow .poster .sheet { top: 16px; transform: translate(-50%, 0) rotate(-0.8deg); }
+.narrow .poster .sheet { top: 16px; transform: translate(-50%, 0); }
 .narrow .poster .words { left: 24px; right: 24px; top: auto; bottom: 14px; width: auto; transform: none; text-align: center; }
 .narrow .poster .words .screen-title { font-size: 40px; padding: 0 0 0.2em; }
 .narrow .poster .words p { font-size: 18px; padding-bottom: 0.4em; }

@@ -8,7 +8,7 @@ const STEP = 0.05, LARGEST_DROP = 0.15;
 /** Ortancası alınan süre; sekme uyurken ya da yükleme sırasında gelen dev kare sayılmaz. */
 const WINDOW_MS = 600, GPU_WINDOW_MS = 550, PAUSE_MS = 250;
 /** GPU süresi yokken bir sahne kesmesi tek pencereyi doldurabilir. İkinci ölçüm doğrulamadan çözünürlük değişmez. */
-const CONFIRM = 2;
+const CONFIRM = 2, MIN_GPU_SAMPLES = 3;
 const TOO_SLOW = 1.12, COMFORTABLE = 1.04, AIM = 0.95;
 /** Yükselmeden önce beklenen rahat süre; tutmayan her deneme beklemeyi ikiye katlar. */
 const RAISE_MS = 5000, MOST_PATIENCE = 16;
@@ -33,7 +33,7 @@ export class Pace {
   private pressure = 0;
   private calm = 0;
   private patience = 1;
-  private raised = false;
+  private trial = 0;
   private rest = 0;
   /** İlk inişten önceki kare süresi. */ private before = 0;
 
@@ -49,7 +49,7 @@ export class Pace {
   reset(): void {
     this.timer?.clear(); this.timer = null;
     this.scale = 1; this.times.length = this.span = this.pressure = this.calm = this.rest = 0;
-    this.patience = 1; this.raised = false;
+    this.patience = 1; this.trial = 0;
   }
 
   sample(ms: number, gpuMs?: number): void {
@@ -60,7 +60,9 @@ export class Pace {
     const gpu = gpuMs !== undefined;
     if (!gpu || gpuMs > 0) this.times.push(gpuMs ?? ms);
     this.span += ms;
-    if (this.span < (gpu ? GPU_WINDOW_MS : WINDOW_MS) || !this.times.length) return;
+    if (this.span < (gpu ? GPU_WINDOW_MS : WINDOW_MS)) return;
+    // Boş geçen sorgular tek gecikmeyi pencerenin ortancası yapmasın.
+    if (gpu && this.times.length < MIN_GPU_SAMPLES) { this.times.length = this.span = this.calm = 0; return; }
     const load = this.times.sort(ascending)[this.times.length >> 1]! / (1000 / (this.cap || 60)), span = this.span;
     this.times.length = this.span = 0;
     if (this.rest > 0) { this.rest -= span; return; }
@@ -70,14 +72,15 @@ export class Pace {
       return;
     }
     this.pressure = 0;
+    // Son basamakta da deneme biter. Yeni sahneye eski bekleme cezası taşınmaz.
+    if (this.trial > 0 && (this.trial -= span) <= 0) this.patience = 1;
     if (load > (gpu ? AIM : COMFORTABLE) || this.scale === 1) this.calm = 0;
-    else if ((this.calm += span) >= RAISE_MS * this.patience) { this.calm = 0; this.raised = true; this.set(this.scale + STEP); }
-    else if (this.raised && this.calm > RAISE_MS / 2) this.raised = false;
+    else if ((this.calm += span) >= RAISE_MS * this.patience) { this.calm = 0; this.trial = RAISE_MS / 2; this.set(this.scale + STEP); }
   }
 
   private lower(load: number): void {
-    if (this.raised) this.patience = Math.min(MOST_PATIENCE, this.patience * 2);
-    this.raised = false; this.calm = 0;
+    if (this.trial > 0) this.patience = Math.min(MOST_PATIENCE, this.patience * 2);
+    this.trial = 0; this.calm = 0;
     if (this.scale === 1) this.before = load;
     if (this.scale > LEAST_SCALE) this.set(Math.max(this.scale - LARGEST_DROP, Math.min(this.scale - STEP, this.scale * Math.sqrt(AIM / load))));
     else if (load > this.before * HELPED) { this.set(1); this.rest = REST_MS; }

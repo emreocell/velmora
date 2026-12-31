@@ -1,3 +1,4 @@
+import { reportButton } from '../bildir';
 /** Duraklat. */
 import type { Localized } from '../contracts';
 import type { Shell, View } from '.';
@@ -20,7 +21,7 @@ export class PauseScreen extends Page {
     const menu = h('nav', 'menu', '', column);
     const items: [string, Localized, () => void][] = [
       ['resume', TEXT.resume, () => shell.go('play')], ['map', TEXT.map, () => shell.go('map')], ['gear', TEXT.gear, () => shell.go('gear')], ['mastery', TEXT.mastery, () => shell.go('mastery')], ['photo', TEXT.photo, () => shell.go('photo')],
-      ['settings', TEXT.settings, () => shell.go('settings')], ['title', TEXT.toTitle, () => { model.actions.toTitle(); shell.go('title'); }],
+      ['settings', TEXT.settings, () => shell.go('settings')], reportButton(shell), ['title', TEXT.toTitle, () => { model.actions.toTitle(); shell.go('title'); }],
     ];
     items.forEach(([key, label, act], i) => { const b = this.write(h('button', '', text(label), menu), 0.12 + i * STAGGER); b.dataset.key = key; b.onclick = act; });
   }

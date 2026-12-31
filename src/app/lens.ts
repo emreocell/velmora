@@ -32,7 +32,7 @@ void main(){
 
 /** Fotoğrafın alan derinliği: bitmiş resmin üstünde, sahnenin derinliğiyle. */
 export class Lens {
-  /** 0..1 */ focus = 0.5;
+  /** 0..1 */ focus = 0.5; /** Açıklığın payı; küçüldükçe arka netleşir. */ open = 1;
   private subject = SCENERY;
   private shot: FramebufferTexture | null = null;
   private readonly size = new Vector2();
@@ -61,7 +61,7 @@ export class Lens {
     renderer.copyFramebufferToTexture(this.shot);
     u.uSource.value = this.shot; u.uDepth.value = depth;
     u.uTexel.value.set(1 / w, 1 / h); u.uPlanes.value.set(camera.near, camera.far);
-    u.uLens.value = [Math.max(0.4, this.subject * REACH ** ((this.focus - 0.5) * 2)), APERTURE * h, WIDEST * h, 0];
+    u.uLens.value = [Math.max(0.4, this.subject * REACH ** ((this.focus - 0.5) * 2)), APERTURE * this.open * h, WIDEST * h, 0];
     this.pass.draw(renderer, null);
   }
   dispose(): void { this.shot?.dispose(); this.pass.dispose(); }

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { pages } from '../assets-src/readme/metin.mjs';
 const { name, heroName } = JSON.parse(readFileSync('game.config.json', 'utf8'));
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n')
-  .filter((f) => f && f !== 'game.config.json' && f !== 'package-lock.json' && f !== 'assets-src/readme/ayar.json' && !/\.(png|jpe?g|webp|glb|ktx2|mp3|ogg|woff2|blend|mp4)$/i.test(f));
+  .filter((f) => f && f !== 'game.config.json' && f !== 'package-lock.json' && f !== 'assets-src/readme/ayar.json' && f !== 'public/duello.json' /* sunucunun adresi */ && !/\.(png|jpe?g|webp|glb|ktx2|mp3|ogg|woff2|blend|mp4)$/i.test(f));
 const re = new RegExp(`(?<![\\p{L}])(${[name, heroName].map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'iu');
 let bad = 0;
 // README'ler addan üretilir: adı taşıyabilirler, ama yalnız üretilmiş hâlleriyle aynıysalar.

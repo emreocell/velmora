@@ -1,7 +1,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { Combatant, Damage, Element, GameContext, Quality, System, Weapon } from '../contracts';
 import { AirSense, sweep } from './airsense';
-import { AnimMachine } from './anim';
+import { AnimMachine, type AnimFacts } from './anim';
 import { CameraRig, ghostShare, type CameraSubject, type CameraWorld, type Outlook } from './camera';
 import { ChatShot } from './chat';
 import { PlaceholderHero, type BodyView, type HeroBody } from './figure';
@@ -74,6 +74,7 @@ export class Player implements System, Combatant {
   /** Kameranın dünyayı yoklayışı. */ get sight(): CameraWorld { return this.around.sight; }
   readonly chat = new ChatShot();
   readonly anim = new AnimMachine();
+  private readonly facts: AnimFacts = { mode: 'ground', flatSpeed: 0, vy: 0, dashing: false, rolling: false };
   body: HeroBody = new PlaceholderHero();
   /** Konuşma, sahne ve baygınlıkta girdi okunmaz. */ held = false;
   /** Eli bağlıyken basılan çağrı akılda kalır mı; menüde ve filmde kalmaz. */ hears: () => boolean = () => true;
@@ -225,8 +226,11 @@ export class Player implements System, Combatant {
     this.mount.fixed(dt);
     this.saveFromClouds(dt);
     if (!drafted && m.draft > DRAFT.felt) { this.ctx.cameraFx.punch(DRAFT.punch, DRAFT.seconds); this.say('fly_start', DRAFT.gain); }
-    if (this.mount.carrying) { this.anim.update(dt, { mode: 'ground', flatSpeed: this.mount.pacing, vy: 0, dashing: false, rolling: false, down: false }); return; }
-    this.anim.update(dt, { mode: m.mode, flatSpeed: m.flatSpeed, vy: m.vel.y, dashing: m.dashLeft > 0, rolling: m.rollLeft > 0, down: !this.alive });
+    const { facts } = this, mounted = this.mount.carrying;
+    facts.mode = mounted ? 'ground' : m.mode; facts.flatSpeed = mounted ? this.mount.pacing : m.flatSpeed;
+    facts.vy = mounted ? 0 : m.vel.y; facts.dashing = !mounted && m.dashLeft > 0; facts.rolling = !mounted && m.rollLeft > 0; facts.down = !mounted && !this.alive;
+    this.anim.update(dt, facts);
+    if (mounted) return;
     if (m.mode === 'ground' && m.flatSpeed > STEP_FROM) this.footsteps(dt); else if (m.mode === 'slide') this.wake.burst('dust', 1, m.pos, 1.2, 1, behind.copy(m.vel).multiplyScalar(0.35), 0.9);
   }
 
@@ -266,7 +270,7 @@ export class Player implements System, Combatant {
   late(realDt: number): void {
     const camera = this.ctx.camera as PerspectiveCamera;
     this.rig.update(realDt, this.subject, this.around.sight, camera, this.host.fx.fov);
-    this.chat.update(realDt, camera, this.around.sight);
+    this.chat.update(realDt, camera, this.around.sight, this.host.input.look.x * this.rig.sense, this.host.input.look.y * this.rig.sense, this.rig.calm, this.host.input.move);
     behind.copy(camera.position);
     this.direct?.(camera, realDt);
     const own = !this.chat.on && behind.equals(camera.position);

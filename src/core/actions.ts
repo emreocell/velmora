@@ -1,3 +1,4 @@
+import { acted } from '../olcum/input';
 export const ACTIONS = [
   'forward', 'back', 'left', 'right', 'jump', 'dash', 'descend', 'attack', 'aim',
   'fire', 'frost', 'wind', 'storm', 'swap', 'seal', 'interact',
@@ -34,7 +35,7 @@ export class ActionState {
     const after = on ? before | BIT[device] : before & ~BIT[device];
     if (after === before) return;
     this.held.set(a, after);
-    if (on) this.lastDevice = device;
+    if (on) { this.lastDevice = device; acted(this,device); }
     if (!before) this.began.add(a); else if (!after) this.ended.add(a);
     this.resolveMove();
   }
@@ -42,6 +43,7 @@ export class ActionState {
     const s = this.sticks[device];
     if (s.x === x && s.y === y) return;
     s.x = x; s.y = y;
+    if (x || y) acted(this,device);
     this.lastDevice = device;
     this.resolveMove();
   }

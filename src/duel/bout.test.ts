@@ -1,5 +1,9 @@
+import { Group, Scene, Vector3 } from 'three';
+import { clearSight } from './visibility';
 import { describe, expect, it, vi } from 'vitest';
 import type { HuntCast } from '../combat/act';
+import { ATTACK_ACTS, SWORD_CHAIN } from '../combat/attacks';
+import { FoeSpells } from './foeSpells';
 import { STEP } from '../core/loop';
 import { LIMITS, ROWS } from './balance';
 import type { Cast } from './protocol';
@@ -9,6 +13,46 @@ import { arena, verdict } from './testkit';
 const STAFF = { weapon: 'staff', spare: 'bow', element: 'storm', outfit: 'cirak' } as const, SWORD = { weapon: 'sword', spare: 'bow', element: 'fire', outfit: 'cirak' } as const;
 
 describe('iki ekranlı düello', () => {
+  it('ilk rakip vuruşunda kitap hazırdır', async () => {
+    const a = await arena(7, { delay: 0, jitter: 0, loss: 0 }, [STAFF, SWORD]);
+    const { game, bout, player } = a.tables[0];
+    const spells = new FoeSpells(game.ctx, bout.foe, player, undefined, { rank: 2, quiet: false, fade: 1 });
+    const build = vi.spyOn(ATTACK_ACTS, 'map');
+    try {
+      spells.begin({ n: 1, id: SWORD_CHAIN[0]!.id, seed: 1, o: [0, 0, 0], a: [0, 0, -3], d: [0, 0, -1], pw: 1, t: 0 }, 0);
+      expect(build).not.toHaveBeenCalled();
+    } finally { build.mockRestore(); spells.clear(); for (const t of a.tables) t.game.dispose(); }
+  });
+  it('robot aynı donanımı her adımda süzmez, değişince yeni silahı seçer', async () => {
+    const a = await arena(7, { delay: 0, jitter: 0, loss: 0 }, [STAFF, SWORD]);
+    const kit = ['sword', 'bow'] as const, arms = vi.spyOn(a.tables[0].bout, 'arms', 'get').mockReturnValue(kit);
+    const filter = vi.spyOn(kit, 'filter'), bot = a.bots[0];
+    expect(bot['trade'](10, 'sword')).toBe(true);
+    for (let i = 0; i < 12; i++) expect(bot['trade'](10, 'bow')).toBe(false);
+    arms.mockReturnValue(['sword', 'staff']); bot.step(0);
+    expect(bot['trade'](10, 'sword')).toBe(true);
+    expect(bot['trade'](10, 'staff')).toBe(false);
+    for (const t of a.tables) t.game.dispose();
+    expect(filter.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+  it('kapanışta rakip ve oda dinleyicileri ayrılır', async () => {
+    const a = await arena(7, { delay: 0, jitter: 0, loss: 0 }, [STAFF, SWORD]);
+    for (const { game, bout } of a.tables) {
+      bout.foe.show(true);
+      const foes = () => game.combat.query(bout.foe.position, 60, 'enemy', []).length;
+      expect(foes()).toBe(1);
+      game.dispose();
+      expect(foes()).toBe(0); expect(bout.client.events.cast).toBeUndefined();
+    }
+  });
+  it('arena değişince eski büyü grubunun izleyicisi, kapanışta sahneninki ayrılır', () => {
+    const scene = new Scene(), group = new Group(), off = vi.spyOn(group, 'removeEventListener'), end = vi.spyOn(scene, 'removeEventListener');
+    group.name = 'spells'; scene.add(group);
+    const stop = clearSight(scene, new Vector3());
+    scene.remove(group); expect(off).toHaveBeenCalledWith('childadded', expect.any(Function));
+    scene.add(group); stop();
+    expect(off).toHaveBeenCalledTimes(2); expect(end).toHaveBeenCalledWith('childadded', expect.any(Function));
+  });
   it('150 ms tek yönde asa aynı bedeni izler, atan kaçınca iki ekranda da iner', async () => {
     const a = await arena(7, { delay: .15, jitter: 0, loss: 0 }, [STAFF, SWORD]);
     const [caster, runner] = a.tables, drop = vi.spyOn(a.clients[0], 'drop');

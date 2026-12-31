@@ -40,10 +40,13 @@ import { Loading } from './loading';
 import { createSpawner } from './spawner';
 import { Stage } from './stage';
 import { touchActs } from './touch';
+import type { Meter } from '../olcum';
+import { isStep } from '../olcum/schema';
 import { Veil } from './veil';
 import { firstTerrain } from '../world/terrain/material';
 import { compilePasses } from '../render/fullscreen';
 import { breath, submit, inSlices, warmAll, warmPart, warmHidden, warmEarly } from './warmup';
+import { PortraitStudio } from './portrait';
 import { openWorld, type World } from './world';
 
 export interface AppOptions {
@@ -54,6 +57,7 @@ export interface AppOptions {
   /** Klavye, fare ve kol bağlansın; betikle sürülürken bağlanmaz. */ devices?: boolean;
   /** Açılış ve karşılaşma filmleri oynasın; `meetings` açılışı atlar. */ films?: boolean | 'meetings';
   /** Oyuncu görüntü ayarını elle değiştirdi. */ onQuality?(q: Quality): void;
+  /** Kimliksiz oyun ölçümü; yalnız gerçek sayfada bağlanır. */ meter?: Pick<Meter, 'measure' | 'setEnabled'>;
 }
 
 /** Yükleme paylarının toplamı 1'dir; ölçülen sürelere göre bölündü. */
@@ -85,6 +89,7 @@ export class App {
   private readonly films: Films | null; private programme: Programme | null = null;
   private hero!: HeroFigure;
   private bag!: BagStage;
+  private studio!: PortraitStudio;
   private thumbs!: Thumbs;
   private brush!: Brush;
   private devices: Devices | null = null;
@@ -108,7 +113,7 @@ export class App {
       start: () => { this.fresh = true; },
       toTitle: () => {},
       screen: (s) => this.enter(s),
-      settings: (s) => { this.obey(s); save.put('ayarlar', s); },
+      settings: (s) => { this.obey(s); o.meter?.setEnabled(s.stats !== false,s); save.put('ayarlar', s); },
       talkDone: (talk, option) => this.flow.talkDone(talk, option),
       photo: (focus, light) => { this.lens.focus = focus; this.game.air.hour = this.hour + (light - 0.5) * 2 * LIGHT_HOURS; },
       capture: () => this.capture(),
@@ -120,9 +125,11 @@ export class App {
     this.model.probe = { scale: () => this.stage?.painter.pace.scale ?? 1, delay: () => null };
     if (o.touch !== undefined) this.model.touch = o.touch;
     this.game.provide('lang', this.model.settings.lang);
+    if (o.meter) this.game.ctx.events.on('story:step', ({ step }) => { if (isStep(step)) o.meter!.measure('hikaye', { adim: step }); });
+    this.model.hasSave = save.read('hikaye') !== null; // Menü dünyadan önce açılır.
     this.ui = new Ui(o.host, this.model);
     this.veil = new Veil(o.host);
-    this.films = o.films ? new Films(o.host, save, () => ({ audio: this.audio, lang: this.model.settings.lang, volume: this.model.settings.effects, still: this.model.settings.reducedMotion })) : null;
+    this.films = o.films ? new Films(o.host, save, () => ({ audio: this.audio, lang: this.model.settings.lang, volume: this.model.settings.effects, still: this.model.settings.reducedMotion }), o.meter?.measure) : null;
   }
 
   /** Kurar ve açılış ekranına getirir. Dönen sözü beklerken `drawLoading` çağrılırsa çember dolar. */
@@ -140,7 +147,7 @@ export class App {
     ctx.renderer.compile(ground, ctx.camera);
     if (ctx.quality === 'ultra') await breath();
     compilePasses(ctx.renderer);
-    const [world, body] = await bar.stage(SHARE.start, () => Promise.all([openWorld(ctx, painter), openFolk(ctx), prepareAtlas(ctx.renderer), painter.init(), ui]));
+    const [world, body] = await bar.stage(SHARE.start, () => Promise.all([openWorld(ctx, painter, undefined, this.o.seed ?? 1), openFolk(ctx), prepareAtlas(ctx.renderer), painter.init(), ui]));
     compilePasses(ctx.renderer);
     if (ctx.quality === 'ultra') await breath();
     this.world = world;
@@ -179,6 +186,7 @@ export class App {
     if (this.films) this.programme = new Programme(ctx.events, this.flow, this.films);
     if (ctx.quality === 'ultra') await breath();
     this.pack();
+    this.studio = new PortraitStudio(game, this.hero, world, this.stage, this.lens);
     this.brush = new Brush(this.o.host, this.flow, () => this.devices?.free(), () => this.devices?.grip());
     if (this.o.devices) {
       this.devices = attachDevices(game.input, ctx.renderer.domElement, { mode: 'off', lost: () => { if (model.screen === 'play') this.ui.go('pause'); } });
@@ -254,8 +262,9 @@ export class App {
     flow.idle = model.screen !== 'play' || director.busy;
     this.expression();
     this.bag.update(real);
-    // Çanta açıkken dünyanın saati durur; dövüş kaldığı yerden sürer.
-    if (this.bag.holds) { game.input.endFrame(); this.audio.update(real); this.ui.update(real); this.veil.update(real); return; }
+    this.studio.update(real);
+    // Çanta açıkken ve afiş çekilirken dünyanın saati durur; dövüş kaldığı yerden sürer.
+    if (this.bag.holds || this.studio.holds) { game.input.endFrame(); this.audio.update(real); this.ui.update(real); this.veil.update(real); return; }
     game.advance(real);
     this.fly(real); this.audio.muffle(model.focus ?? 0);
     if (model.screen === 'photo') this.lens.follow(game.ctx.camera as PerspectiveCamera, this.player.position, real);
@@ -264,8 +273,14 @@ export class App {
     this.ui.update(real);
     this.veil.update(real);
   }
-  /** Son film, ardından afiş. */
-  private farewell(): void { const poster = (): void => this.ui.go('poster'); if (this.programme) this.programme.show(LAST, 0, poster); else poster(); }
+  /** Son film, ardından afiş; fotoğrafı perde arkasında çekilir. */
+  private farewell(): void {
+    const { veil, studio, model, player } = this;
+    let filmed = false;
+    const poster = (): void => veil.over(() => studio.begin(model.weapon, player.motionView as BodyView, (picture) => { model.portrait = picture; this.ui.go('poster'); }), () => !studio.holds, filmed);
+    if (this.programme) this.programme.show(LAST, 0, poster); else poster();
+    filmed = true; // Film oynadıysa dünya görünmeden perde iner.
+  }
   /** Seçim ekrandayken fare imleci serbesttir. */
   private offer(): void {
     const { asking } = this.ui; if (asking === this.offered) return;
@@ -275,7 +290,7 @@ export class App {
   private offered = false;
   render(): void {
     const { game, model } = this;
-    if (this.films?.playing) return;
+    if (this.films?.playing || this.studio.holds) return;
     if (this.bag.holds) { this.bag.render(); return; }
     game.render();
     if (this.bag.busy && this.drawn) this.bag.render();
@@ -291,7 +306,7 @@ export class App {
   dispose(): void {
     this.gone = true;
     this.pickup?.dispose();
-    this.devices?.dispose(); this.brush.dispose(); this.ui.dispose(); this.veil.dispose(); this.programme?.dispose(); this.films?.dispose(); this.lens.dispose(); this.bag.dispose(); this.thumbs.dispose();
+    this.devices?.dispose(); this.brush.dispose(); this.ui.dispose(); this.veil.dispose(); this.programme?.dispose(); this.films?.dispose(); this.lens.dispose(); this.bag.dispose(); this.studio.dispose(); this.thumbs.dispose();
     this.game.dispose();
   }
 

@@ -6,7 +6,7 @@ Siteyi ve medyayı iki ayrı HTTPS alt alanının kökünde sun. Adreslerde klas
 
 1. `game.config.json` içindeki `name` değerini değiştir. Kahraman için aynı dosyadaki `heroName` kullanılır. Adı başka dosyalara yazma.
 2. Siteyle medyanın tam kök adreslerini seç. Aşağıdaki PowerShell komutunda ikisini birer kez gir. Adres değiştiğinde aynı komutu yeni değerlerle çalıştır.
-3. Ayrı bir düello sunucusu varsa derlemeden önce `public/duello.json` içindeki `sunucu` değerine tam `wss://` adresini yaz. Boşsa eşler Trystero üzerinden buluşur. Sunucuyla oyunun ileti sürümlerini birlikte güncelle.
+3. Ayrı bir düello sunucusu varsa derlemeden önce `public/duello.json` içindeki `sunucu` değerine tam `wss://` adresini yaz. Boşsa eşler Trystero üzerinden buluşur. `birlikte` alanı koruyucu odalarının adresidir (`docs/BIRLIKTE.md`). Sunucuyla oyunun ileti sürümlerini birlikte güncelle.
 
 ```powershell
 $site = (Read-Host "Site kökü (https://...)").TrimEnd('/')

@@ -28,6 +28,8 @@ export const TOGETHER = { window: REACTION_WINDOW, power: 1.25, rest: 5 } as con
 
 /** Koruyucuya bildirilen vuruşun sınırı: tek vuruş, saniyede dolan kese ve kesenin boyu. */
 export const PURSE = { blow: 900, perSecond: 240, most: 1800 } as const;
+/** Sunucu varken yine de doğrudan kurulan odanın kodu bu harfle başlar; sunucununki başlamaz. Giren, nereye soracağını koddan bilir. */
+export const ASIDE = 'Z';
 /** Koruyucunun hâli saniyede bu kadar yollanır. */
 export const GUARD_EVERY = 1 / 15;
 

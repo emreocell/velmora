@@ -4,17 +4,7 @@
 .hall .say { max-width: 29em; margin-bottom: 0.7em; font-size: 1.08em; text-wrap: pretty; }
 .duel-ui .hall .warn { color: #ffd45c; }
 
-/* Giriş: tek büyük yol, gerisi sakin */
-.duel-ui .find { position: relative; font-size: calc(66px * max(0.8, var(--k))); padding: 0 0.12em 0.14em 0; }
-.duel-ui .door .lead-way { margin-top: 0.7em; }
-.duel-ui .find .count { display: none; }
-.duel-ui .door .friend .large { font-size: calc(30px * max(0.9, var(--k))); }
-.duel-ui .door .friend { gap: 0 1.5em; }
-.duel-ui .door .friend .label { width: auto; }
-.duel-ui .door .friend .code input { font-size: 1.35em; }
-.duel-ui .door .calm { gap: 0 2em; font-size: 1.06em; }
 .count:not(:empty) { margin-left: 0.4em; color: #ffd45c; font-weight: 700; }
-.duel-ui .door .shut { max-width: 30em; margin-top: 0.2em; font-size: 0.94em; opacity: 0.88; }
 
 .seek { position: absolute; left: 0; top: 0; pointer-events: none; }
 .seeking { position: absolute; left: 0; right: 0; top: calc(196px * var(--k)); text-align: center; pointer-events: none; }
@@ -26,15 +16,7 @@
 .narrow .duel-find .column { top: auto; bottom: 28px; transform: none; }
 .duel-ui.narrow .page.hall h1 { font-size: 50px; }
 @container (max-height: 700px) {
-  .duel-ui .door .find { font-size: 50px; }
   .duel-ui .page.hall h1 { font-size: 52px; }
-  .duel-ui .door .shut { margin: 0; font-size: 0.86em; }
-}
-@container (max-width: 539px) {
-  .duel-ui .door .row.friend { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.1em; }
-  .duel-ui .door .row.friend .label { display: none; }
-  .duel-ui .door .find { font-size: 54px; }
-  .duel-ui .door .calm { flex-wrap: wrap; }
 }
 
 /* Liste: odalar ve turnuvalar */

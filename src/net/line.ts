@@ -40,6 +40,7 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
   readonly now = (): number => this.time();
   protected time(): number { return this.w.clock(); }
   get direct(): boolean { return !this.w.server && !!this.w.peers; }
+  /** Tarayıcılar doğrudan bağlanabilir: karşıdaki IP adresini görebilir. */ get exposed(): boolean { return this.direct; }
   get online(): boolean { return this.direct || !!this.w.server; }
   get restored(): boolean { return this.now() < this.noticeUntil; }
   /** Hat koptu, geri dönmeye çalışılıyor. */ get broken(): boolean { return this.lostAt >= 0; }
@@ -101,5 +102,5 @@ export abstract class Line<M extends { k: string }, S extends { k: string }> {
     }).catch(() => failed('peer-connect-failed'));
   }
   /** Bağlantının oyunu, büyüklüğü ve bu ekranın yeri. */ protected abstract get table(): Table;
-  private fail(why: Trouble): void { this.leave(); this.trouble = why; }
+  protected fail(why: Trouble): void { this.leave(); this.trouble = why; }
 }

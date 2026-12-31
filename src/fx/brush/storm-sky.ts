@@ -15,9 +15,12 @@ uniform vec3 uAxis, uShade, uCloud, uLit, uEye; uniform float uDome, uDense, uGr
 ${SKY_PAINT}
 vec2 plane(vec3 d) { return d.xz / (max(d.y, 0.) + uDome); }
 void main() {
-  vec3 d = normalize(vDir); float up = d.y; if (up < -.01) discard;
+  vec3 d = normalize(vDir); float up = d.y; // Ufuk gürültüsü yüksekliğe en çok .06 ekler.
+  if (up < .09 - .06) { gl_FragColor = vec4(0.); return; }
   vec2 q = plane(d) - plane(uAxis); float r = length(q); vec2 turn = q / max(r, 1e-3);
-  float ragged = fbm2(turn * 2.6 + r * .5 + uSeed), edge = uGrow * 9. - r - ragged * 2.4, cover = smoothstep(0., .7, edge); if (cover < .003) discard;
+  float ragged = fbm2(turn * 2.6 + r * .5 + uSeed), edge = uGrow * 9. - r - ragged * 2.4, cover = smoothstep(0., .7, edge); if (cover < .003) { gl_FragColor = vec4(0.); return; }
+  float a = cover * uFade * smoothstep(.09, .24, up + (fbm2(normalize(d.xz + 1e-4) * 5. + up * vec2(9., 14.)) - .5) * .12);
+  if (a == 0.) { gl_FragColor = vec4(0.); return; }
   float s = uSwirl * 2.3 * log(r + .28) - uTime * (.10 + .32 * uSwirl / (r + .6)), k = cos(s), e = sin(s); mat2 spin = mat2(k, -e, e, k);
   vec2 w = spin * q * uDense * (.62 + .5 / (r + .7)) + uSeed, bend = vec2(noise2(w * 1.6 + 5.), noise2(w * 1.6 + 31.)) - .5; w += bend * .75 / sqrt(uDense);
   vec2 streak = spin * turn; float brush = noise2(streak * 34. + r * 1.7) * .5 + noise2(streak * 13. + r * 3.1 + 7.) * .5, grain = mix(noise2(w * vec2(9., 26.)), brush, uSwirl);
@@ -27,7 +30,7 @@ void main() {
   c *= .72 + .28 * smoothstep(0., .3, abs(light - .5)); // tonların arası koyu
   float flick = smoothstep(.62, .8, noise2(q * .8 + floor(uTime * 9.) * 3.7)); c += vec3(.62, .42, 1.05) * (flick * .5 + .22) * uPulse * (.25 + light);
   vec3 gate = mix(uEye * 2.3, uEye * 1.05 * vec3(1., .8, .85), smoothstep(0., uWide * 1.1 + .01, r + (grain - .5) * .35)); c = mix(gate * (.75 + .5 * uPulse), c, wall);
-  float a = cover * uFade * smoothstep(.09, .24, up + (fbm2(normalize(d.xz + 1e-4) * 5. + up * vec2(9., 14.)) - .5) * .12); gl_FragColor = vec4(c * a, a);
+  gl_FragColor = vec4(c * a, a);
   #include <colorspace_fragment>
 }`;
 const ORDER = -800;

@@ -43,6 +43,7 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
   private readonly textures = new Map<string, Promise<THREE.Texture>>();
   private anisotropy = 0;
   private refresh = 0;
+  private closed = false;
   private readonly maxAnisotropy: number;
 
   constructor(renderer: THREE.WebGLRenderer, private readonly phone = false, quality: Quality = 'high') {
@@ -76,7 +77,7 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
     const { scene, animations } = await this.gltf.loadAsync(url);
     // Aynı dizinin tekne, sandık ve yapı GLB'leri aynı boya.jpg'yi ayrı ayrı çözer.
     // Kaynağı paylaşınca UV ve örnekleyici korunur, kuru yatakta iki atlas tekrar yüklenmez.
-    if (/models\/(koy|bolge\/mirrorcove)\//.test(url)) {
+    if (!this.closed && /models\/(koy|bolge\/mirrorcove)\//.test(url)) {
       const key = new URL('boya.jpg', new URL(url, document.baseURI)).href;
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
@@ -127,7 +128,14 @@ export class Assets implements Pick<GameContext, 'loadModel' | 'loadTexture'> {
       return t;
     });
 
-  dispose(): void { this.refresh++; this.ktx2.dispose(); for (const t of this.textures.values()) void t.then((x) => { x.dispose(); if (typeof ImageBitmap !== 'undefined' && x.image instanceof ImageBitmap) x.image.close(); }, () => {}); }
+  dispose(): void {
+    this.closed = true; this.refresh++; this.ktx2.dispose();
+    for (const t of this.textures.values()) void t.then((x) => {
+      x.dispose();
+      if (typeof ImageBitmap !== 'undefined' && x.image instanceof ImageBitmap) x.image.close();
+    }, () => {});
+    this.models.clear(); this.textures.clear(); this.atlases.clear();
+  }
 }
 
 /** Başarısız indirme bellekte kalmaz; sonraki istek yeniden dener. */

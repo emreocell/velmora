@@ -25,7 +25,7 @@ interface Point { x: number; y: number; z: number }
 export interface PlayOptions { at?: Point; gain?: number; rate?: number; delay?: number }
 
 export const place = (ear: Ear, p: Point, reach: number, out: Placed): Placed => {
-  const x = p.x - ear.x, y = p.y - ear.y, z = p.z - ear.z; const d = Math.hypot(x, y, z); const flat = Math.max(d, 0.5);
+  const x = p.x - ear.x, y = p.y - ear.y, z = p.z - ear.z; const d = Math.sqrt(x * x + y * y + z * z); const flat = Math.max(d, 0.5);
   const side = (x * ear.rx + z * ear.rz) / flat, front = (x * ear.fx + z * ear.fz) / flat;
   out.distance = d; out.gain = reach / (reach + Math.max(0, d - reach * 0.5));
   out.pan = clamp(side * PAN_WIDTH * Math.min(1, d / 3), -1, 1);

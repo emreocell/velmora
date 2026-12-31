@@ -24,6 +24,8 @@ const VERTEX = /* glsl */`
 attribute vec4 aCard; attribute vec3 aLook; uniform vec4 uCells[${CELLS.length}], uGather, uWind; uniform float uTime; uniform vec3 uSunDir, uAir;
 varying vec2 vCell; varying vec3 vSun, vDir; varying vec2 vSlide; flat varying vec4 vRect; flat varying vec3 vKind;
 void main(){
+  // keep sıfırken b.g en çok 1: örtme kartın tamamında sıfır.
+  if (uAir.x <= aLook.z) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float az = aCard.x + uTime * .00016 * (.4 + uWind.z) * (1.6 - aLook.z), dist = aCard.y; vec4 cell = uCells[int(aLook.x)];
   vec3 at = vec3(sin(az) * dist, aLook.y, -cos(az) * dist), to = at - cameraPosition; to.y = 0.; float range = length(to); to /= range;
   vec3 r = vec3(-to.z, 0., to.x); float side = sign(aCard.w), wide = abs(aCard.w), tall = wide * cell.w / cell.z * ${(SHEET.height / SHEET.width).toFixed(4)};

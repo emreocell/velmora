@@ -1,4 +1,5 @@
 /** Odanın istemci ucundaki ortak iş: hatta oturma, saat eşleme, damga ve sıra. Ne konuşulduğunu alt sınıf bilir. */
+import { SAY, Talk, Voice, cleanSay, type SaidMsg } from './chat';
 import type { Stamp } from './check';
 import type { Refusal } from './hub';
 import type { Link } from './link';
@@ -16,6 +17,9 @@ export abstract class Speaker<Out extends { k: string }, In extends { k: string 
   code = ''; seed = 0; key = ''; name = '';
   /** Gidiş dönüş, sn. */ trip = 0;
   inRoom = false;
+  /** Odadaki yazışma. */ readonly talk = new Talk();
+  /** Kapının beni tanıdığı sayı. */ private self = -1;
+  private readonly voice = new Voice(SAY.burst - 1);
   protected link: Link | null = null;
   protected now = 0;
   protected offset = 0;
@@ -45,7 +49,7 @@ export abstract class Speaker<Out extends { k: string }, In extends { k: string 
   /** Yeni hatla odaya girer; `key` doluysa kendi koltuğuna döner. Boş kod yeni oda açar. */
   join(link: Link, code: string, name: string, now: number): void {
     const old = this.link; this.link = link; old?.close(); this.inRoom = false;
-    this.line = this.sent = this.received = this.epoch = 0; this.entering(code !== '' && code === this.code); this.name = name; this.now = now; this.samples.length = 0; this.pings = 0; this.pinged = this.posed = -Infinity;
+    this.line = this.sent = this.received = this.epoch = 0; const back = code !== '' && code === this.code; if (!back) this.talk.clear(); this.entering(back); this.name = name; this.now = now; this.samples.length = 0; this.pings = 0; this.pinged = this.posed = -Infinity;
     link.listen({ message: (text) => { if (this.link === link) this.hear(text); }, close: () => { if (this.link !== link) return; this.link = null; this.inRoom = false; this.dropped(); } });
     this.send(this.knock(code, name, code === this.code ? this.key : ''));
   }
@@ -54,7 +58,12 @@ export abstract class Speaker<Out extends { k: string }, In extends { k: string 
   /** Vedalaşır ve odayı unutur; donanım kalır. */
   leave(): void {
     const { link } = this; if (link) { this.bye(); this.link = null; link.close(); }
-    this.inRoom = false; this.code = this.key = ''; this.shots = 0; this.forget();
+    this.inRoom = false; this.code = this.key = ''; this.shots = 0; this.talk.clear(); this.forget();
+  }
+  /** Odaya yazar; söz ekrana kapıdan dönünce düşer. Boşsa, oda yoksa ya da çok sıksa `false`. */
+  say(raw: string): boolean {
+    const text = cleanSay(raw); if (!text || !this.inRoom || !this.voice.spend(this.now)) return false;
+    this.send({ k: 'say', text } as unknown as Out); return true;
   }
   update(now: number, dt: number): void {
     this.now = now; if (!this.link || !this.inRoom) return;
@@ -84,9 +93,10 @@ export abstract class Speaker<Out extends { k: string }, In extends { k: string 
     }
     this.received = m.seq;
     if (m.k === 'pong') { const { t, now } = m as unknown as { t: number; now: number }; this.sync(t, now); return; }
+    if (m.k === 'say') { const { from, name, text } = m as unknown as SaidMsg; this.talk.hear(from === this.self, name, text); return; }
     if (m.k !== 'room') { this.take(said); return; }
     const room = m as unknown as RoomMsg; if (room.key !== this.key) this.shots = 0;
-    this.code = room.code; this.seed = room.seed; this.key = room.key; this.inRoom = true; this.offset = this.aim = room.now - this.now;
+    this.code = room.code; this.seed = room.seed; this.key = room.key; this.self = room.seat; this.inRoom = true; this.offset = this.aim = room.now - this.now;
     this.seated(room);
   }
   private sync(sent: number, server: number): void {

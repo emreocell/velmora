@@ -69,9 +69,10 @@ export class Journey {
     return { quest, step, when, have: this.state.count[quest.id] ?? 0, count: 'count' in when ? when.count ?? 1 : 1 };
   }
   private tell(event: StoryEvent): void {
-    const { state, cues } = advance(this.state, event);
+    const waited = this.needs, { state, cues } = advance(this.state, event);
     this.state = state;
     this.version++;
+    for (const { quest: { id }, step } of waited) if (isDone(state, id) || (state.step[id] ?? 0) > step) this.events.emit('story:step', { step: `${id}.${step}` });
     this.play(cues);
   }
   private play(cues: readonly Cue[]): void {

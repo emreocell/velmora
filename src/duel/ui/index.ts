@@ -6,6 +6,7 @@ import { Gauge } from '../../ui/gauge';
 import { Hud } from '../../ui/hud';
 import type { Seat } from '../rules';
 import './salon.css';
+import type { Party } from './chat';
 import { CupScreen } from './cup';
 import { CupsScreen } from './cups';
 import { EntryScreen } from './entry';
@@ -27,6 +28,8 @@ const SAVOUR = 2;
 /** Hikâyeye ait işler ve ayarlar düelloda yoktur. */
 const ABSENT = { commands: new Set(['interact', 'steed', 'goal', 'bag', 'map', 'photo'] as const), rows: new Set(['tiring', 'slowHold'] as const) };
 
+/** Yazışılan ekranlar. */
+const TALKS: readonly Screen[] = [DUEL.room, 'play', DUEL.end];
 const PAGES: Record<Page, Screen> = { entry: DUEL.entry, vow: DUEL.vow, find: DUEL.find, rooms: DUEL.rooms, cups: DUEL.cups, cup: DUEL.cup };
 
 export class DuelUi extends Frame {
@@ -53,12 +56,13 @@ export class DuelUi extends Frame {
   protected screens(options: Panel): Panel[] {
     const { front, front: { meet } } = this;
     const entry = new EntryScreen(this, front, {
-      screen: DUEL.entry, title: WORDS.duel, lead: SALON.lead, spar: SALON.spar, sparring: WORDS.sparring,
+      screen: DUEL.entry, title: WORDS.duel, lead: SALON.lead, spar: SALON.spar, sparring: WORDS.sparring, picture: 'img/arena/halka.avif',
       go: (way, _name, code) => { const { terms } = front.profile; if (way === 'open') meet.open(terms); else if (way === 'enter') meet.enter(code); else meet.spar(terms); },
       hall: { shut: () => meet.shut, count: (path) => (path === 'find' ? 0 : meet.salon.view[path].length), go: (path) => meet[path](), summon: (code) => meet.summon(code) },
     });
     return [new Hud(this), this.score = new Score(this, front), entry, new VowScreen(this, front), new FindScreen(this, front), new RoomsScreen(this, front), new CupsScreen(this, front), new CupScreen(this, front), new RoomScreen(this, front), new ResultScreen(this, front), new MenuScreen(this, { session: front.session, leave: () => meet.leave(), cost: () => (meet.kind === 'cup' && !front.session.practice ? SALON.leaveSure : null) }), options, new SeekPanel(this, front), new Gauge(this)];
   }
+  protected override party(): Party { const { session: { client, practice } } = this.front; return { client, practice, company: client.rival?.present === true, screens: TALKS }; }
   /** Geri tuşu bu ekranlarda dövüşe değil, önceki sayfaya götürür. */
   override go(s: Screen): void { if (s === 'play' && this.wanted !== 'play') { if (Object.values(PAGES).includes(this.wanted)) this.front.meet.back(); return; } super.go(s); }
   /** Ayarlar açıkken de süren maç; robot bekler. */

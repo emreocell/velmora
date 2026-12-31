@@ -52,10 +52,10 @@ const SITES: readonly SiteData[] = [
       // Güverte: ocak başı, çamaşır, fıçılar; burası bir ev.
       ...aboard([
         ['koy/fener', 2.6, -9.4, 200, { up: 0.5, s: 0.9 }], ['koy/fener', -3.6, 9.6, 20, { up: 0.6, s: 0.9 }], ['bolge/ashcrown/ocak', 1.6, 6, 0, { s: 0.75, up: 0.2 }], ['koy/sandik', -0.6, 7.6, 30, { s: [1.5, 0.5, 0.6], up: 0.3 }], ['koy/sandik', 3.6, 7.8, 110, { s: [1.3, 0.5, 0.6], up: 0.3 }],
-        ['koy/fici', 4.4, -4.4, 0, { up: 0.05 }], ['koy/fici', 4.7, -5.8, 40, { up: 0.1, s: 0.9 }], ['koy/sandik', -4.4, -5.4, 80, { up: 0.1 }], ['koy/sandik', -4.2, -7, 95, { up: 0.15, s: 0.85 }], ['bolge/rootlibrary/kitaplar', -4.4, -5.4, 20, { up: 0.95, s: 0.7 }],
+        ['koy/fici', 4.4, -4.4, 0, { up: 0.05 }], ['koy/fici', 4.7, -5.8, 40, { up: 0.1, s: 0.9 }], ['koy/sandik', -4.4, -5.4, 80, { up: 0.1 }], ['koy/sandik', -4.3, -3.6, 95, { up: 0.04, s: 0.85 }], ['bolge/rootlibrary/kitaplar', -4.4, -5.4, 20, { up: 0.95, s: 0.7 }],
         ['koy/camasir', 0.4, 11.4, 4, { up: 0.9, s: 0.95 }], ['bolge/windteeth/serit', 1.3, 4, 90, { up: 30.4, s: 2 }],
       ]),
-      ...beacon(GANG.foot[0] - 1.6, GANG.foot[1] - 2.6, 60), ...beacon(GANG.foot[0] + 1.2, GANG.foot[1] + 3.4, 120),
+      ...beacon(GANG.foot[0] - 3.6, GANG.foot[1] - 1.6, 60), ...beacon(GANG.foot[0] + 1.2, GANG.foot[1] + 3.4, 120),
       ['koy/sandik', GANG.foot[0] + 2.8, GANG.foot[1] + 5.2, 20], ['koy/fici', GANG.foot[0] + 4.4, GANG.foot[1] + 5.4], ['bolge/mirrorcove/tekne-3', 634.6, -520.4, 70, { roll: 10, up: 0.05 }],
       // Buz, teknenin karnına yığılmış.
       ...heave(670.4, -497.4, 1.4, 20), ...heave(674.6, -516.4, 1.7, 100, 1), ...heave(645.6, -515, 1.5, 200, 2), ...heave(631.4, -499.4, 1.2, 280), ...heave(662.6, -519.4, 1.3, 160, 1), ...keep(684, -498.6, 1.2, 1.3, 60),

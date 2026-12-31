@@ -33,13 +33,14 @@ interface Plane { n: number; data: Uint8Array; full: number }
 export class GroundMaps {
   /** a: buğday, toprak, kaya, kum. b: kar, kül, yosun, basılmış yer (tarla değil). land: ıslaklık, açıklık, kıyı uzaklığı, derinlik. */
   readonly textures: LandTextures;
-  readonly roads = new RoadField();
+  readonly roads: RoadField;
   private readonly regions: Plane[];
   private readonly planes = new Map<string, Plane>();
   /** Son sorulan noktanın ızgara yeri; aynı noktanın katmanları art arda sorulur. */
   private readonly at = { x: NaN, z: NaN, n: 0, k: 0, a: 0, b: 0, c: 0, d: 0 };
 
-  constructor(file: Packed) {
+  constructor(file: Packed, roads?: Uint8Array<ArrayBuffer>) {
+    this.roads = new RoadField(roads);
     for (const [name, p] of Object.entries(file.planes)) this.planes.set(name, { n: p.n, data: p.data as Uint8Array, full: (LAYERS as readonly string[]).includes(name) ? FULL : 255 });
     this.regions = REGION_IDS.map((id) => this.planes.get(id)!);
     const trod = this.tread();

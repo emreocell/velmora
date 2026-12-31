@@ -16,7 +16,7 @@ export const ALTINOVA: SiteData = {
     // Meydanın gölgesi, kapının servileri, evlerin arkasını kapatan uzunlar.
     ['oak', -28.4, 552, 0.62], ['oakLean', 15.6, 568, 0.52], ['cypress', -11.6, 503, 0.8], ['cypressSlim', 1.4, 501.6, 0.85], ['cypressSlim', -13, 568.6, 0.62], ['cypress', -2.6, 569.6, 0.6],
     ['poplar', 24, 541, 0.75], ['poplar', 30.6, 543.8, 0.62], ['cypress', 31.6, 556.4, 0.72], ['poplar', -46.4, 546, 0.7], ['oakTall', -50, 533, 0.7], ['cypress', -37.6, 562.4, 0.7], ['cypressSlim', -40, 576.6, 0.7],
-    ['oak', -42, 601, 0.7], ['poplar', 14.4, 579.6, 0.55], ['cypress', 40.4, 588, 0.75], ['oakTall', 17.4, 612, 0.66], ['cypressSlim', -21.6, 604.4, 0.7], ['oak', 35, 520, 0.68], ['oakLean', -66, 578, 0.66], ['poplar', -64, 594, 0.72],
+    ['oak', -42, 601, 0.7], ['poplar', 14.4, 581.4, 0.55], ['cypress', 40.4, 588, 0.75], ['oakTall', 17.4, 612, 0.66], ['cypressSlim', -21.6, 604.4, 0.7], ['oak', 35, 520, 0.68], ['oakLean', -66, 578, 0.66], ['poplar', -64, 594, 0.72],
     ['fruit', -29, 518.4, 0.8], ['fruit', -34.4, 522.6, 0.7], ['fruit', 16, 520, 0.8], ['fruit', 0.8, 533.6, 0.62], ['fruit', -25.6, 540, 0.7], ['fruit', 29.6, 571.4, 0.7], ['fruit', -25, 579.6, 0.7], ['fruit', -40, 588.6, 0.8], ['fruit', -45, 593, 0.75], ['fruit', 14.6, 598, 0.7],
     // Duvar dibi çalıları.
     ['bush', 11, 541.8, 0.55], ['bush', 22.4, 553.6, 0.6], ['bush', 11, 577.6, 0.5], ['bush', 24.6, 573.6, 0.6], ['bush', 1.8, 581, 0.55], ['bush', -4.2, 595.6, 0.5], ['bush', -15.8, 593.6, 0.55], ['bush', -23.6, 581.6, 0.6], ['bush', -25.4, 558.8, 0.5],
@@ -28,11 +28,11 @@ export const ALTINOVA: SiteData = {
     ['harabe-kemer', -5.8, 505.4, [0, 489], { s: [1.5, 1.35, 1.3] }],
     ['koy2/ev', -18.6, 522.6, [-7, 525], { tones: ['#ffffff'], with: [['sandik', 2.4, 4.4, 12], ['camasir', -1, -6.4, 4], ['fener', 5.4, 5.6, 160]] }],
     ['koy2/kucuk', 5.2, 524.4, [-6, 527], { s: 0.96, tones: ['#eaf0cf', '#e9a23c'], with: [['kovanlar', -1, -6.4, 180]] }],
-    ['koy2/kucuk', -34, 512, [-22, 517], { tones: ['#cfd8d6', '#d8607a'], with: [['saman-arabasi', -6.6, 1.5, 78]] }],
+    ['koy2/kucuk', -34, 512, [-22, 517], { tones: ['#cfd8d6', '#d8607a'], with: [['saman-arabasi', -7.2, 1.3, 78]] }],
     ['koy2/ev', 25, 526, [14, 536], { s: 0.95, tones: ['#d9c3a4', '#f0e6d2'], with: [['sandik', -3.6, 5.2, 25], ['camasir', -7, -1.5, 86]] }],
     // Meydanı saran evler: han yolun karşısında, atölye akşam güneşinde.
     ['koy2/han', -13, 583.4, [-9.4, 558], { with: [['sandik', -4.9, 4.6, 30]] }],
-    ['koy2/atolye', 16.4, 549.6, [0, 557], { with: [['sandik', -2.8, 4.6, -8], ['sandik', -3.6, 4.2, 30, { s: 0.8 }]] }],
+    ['koy2/atolye', 16.4, 549.6, [0, 557], { with: [['sandik', -2.8, 4.6, -8], ['sandik', -4.2, 4.2, 30, { s: 0.8 }]] }],
     ['koy2/ev', 18, 576.4, [5, 567], { s: 1.04, tones: ['#e8ded6', '#6f8fe0'], with: [['sandik', 2.7, 4.6, 9], ['camasir', -1, -6.2, 0]] }],
     ['koy2/kucuk', 8.6, 588, [-3, 575], { s: 1.02, tones: ['#f2f4d2'], with: [['fener', -5, 5.4, 175]] }],
     ['koy2/ev', -31, 588, [-16, 576], { tones: ['#c9b9b0', '#e88a4a'], with: [['sandik', -3.4, 4.6, 24], ['kovanlar', -1, -6.4, 178], ['fener', 5.6, 5.2, 170]] }],

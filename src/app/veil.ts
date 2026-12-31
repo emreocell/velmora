@@ -10,8 +10,8 @@ export class Veil {
     this.el.style.cssText = `position:absolute;inset:0;background:${COLOR};opacity:0;pointer-events:none`;
     parent.append(this.el);
   }
-  /** `ready` verilirse perde o doğru olana, en çok `patience` saniye kapalı kalır. */
-  over(work: () => void, ready: () => boolean = () => true): void { this.work = work; this.ready = ready; }
+  /** `ready` verilirse perde o doğru olana, en çok `patience` saniye kapalı kalır. `now`: solmadan, ilk karede iner. */
+  over(work: () => void, ready: () => boolean = () => true, now = false): void { this.work = work; this.ready = ready; if (now) { this.shade = 0.999; this.el.style.opacity = '1'; } }
   /** Perde birden iner ve hemen açılmaya başlar: herkes yer değiştirirken. */
   dip(): void { this.shade = 1; this.wait = 0; }
   private ready: () => boolean = () => true;

@@ -13,9 +13,9 @@ export class VowScreen extends Page {
   constructor(shell: Shell, private readonly front: Front) {
     super(shell, DUEL.vow); this.el.classList.add('hall'); const { text } = shell, column = this.column = h('div', 'column', '', this.el), { meet } = front;
     this.write(h('h1', 'display chalky', text(SALON.vow), column), 0.03);
-    [SALON.vowLead, SALON.vowName].forEach((line, i) => this.write(h('p', 'say', text(line), column), 0.12 + i * 0.1));
+    [SALON.vowLead, SALON.vowName, SALON.vowChat].forEach((line, i) => this.write(h('p', 'say', text(line), column), 0.12 + i * 0.1));
     const menu = h('nav', 'menu', '', column), button = (key: string, label: string, act: () => void, delay: number, look = ''): void => { const b = this.write(h('button', look, label, menu), delay); b.dataset.key = key; b.onclick = act; };
-    button('agree', text(SALON.agree), () => meet.agree(), 0.3, 'display large'); button('back', text(SALON.cancel), () => meet.back(), 0.36);
+    button('agree', text(SALON.agree), () => meet.agree(), 0.4, 'display large'); button('back', text(SALON.cancel), () => meet.back(), 0.46);
   }
   protected compose(v: View): void { if (this.back.fit(v.w, v.h)) sideWash(this.back, v, WASH); }
   protected override opened(): void { this.front.clear(0); }

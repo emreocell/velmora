@@ -5,7 +5,7 @@ import { Sheet, h } from './ink';
 import { TEXT } from './metin';
 import { Page, wash } from './page';
 import { download, fileName } from './photo';
-import { POSTER_H, POSTER_W, drawPoster } from './poster';
+import { POSTER_H, POSTER_W, type Portrait, drawPoster, stockPortrait } from './poster';
 
 export class PosterScreen extends Page {
   private readonly back = new Sheet(this.el, 'wash');
@@ -19,7 +19,12 @@ export class PosterScreen extends Page {
     this.write(h('p', '', text(TEXT.posterHint), words), 0.6);
     const menu = this.write(h('nav', 'menu', '', words), 0.8), save = h('button', '', text(TEXT.posterSave), menu), leave = h('button', '', text(TEXT.freeRoam), menu);
     save.dataset.key = 'save'; leave.dataset.key = 'leave'; leave.onclick = shell.back;
-    save.onclick = () => this.poster.toBlob((blob) => { if (blob && this.drawn) download(blob, fileName('afis', this.drawn.date)); }, 'image/png');
+    save.onclick = () => this.png((file) => download(file, file.name));
+    // Dosya paylaşabilen aygıtta (çoğunlukla telefon) paylaşmak ilk düğmedir.
+    if (navigator.canShare?.({ files: [new File([], 'a.png', { type: 'image/png' })] })) {
+      const share = h('button', '', text(TEXT.posterShare)); menu.prepend(share); share.dataset.key = 'share';
+      share.onclick = () => this.png((file) => { navigator.share({ files: [file] }).catch((e: Error) => { if (e.name !== 'AbortError') download(file, file.name); }); });
+    }
     const author = this.write(h('a', 'author', fill('{{author}}'), words), 1);
     author.href = GAME.authorUrl; author.target = '_blank'; author.rel = 'noopener'; author.dataset.key = 'author';
   }
@@ -30,7 +35,14 @@ export class PosterScreen extends Page {
     this.poster.style.height = `${height}px`; this.poster.style.width = `${(height * POSTER_W) / POSTER_H}px`;
   }
   protected override opened(): void {
-    const { finale, settings } = this.shell.model;
-    if (finale && finale !== this.drawn) { this.drawn = finale; drawPoster(this.poster, finale, settings.lang); }
+    const { model } = this.shell, { finale, portrait } = model;
+    if (!finale || finale === this.drawn) return;
+    this.drawn = finale; model.portrait = null;
+    const print = (from: Portrait | null): void => drawPoster(this.poster, finale, model.settings.lang, from);
+    print(portrait ?? null);
+    if (!portrait) void stockPortrait().then((stock) => { if (stock && this.drawn === finale) print(stock); });
+  }
+  private png(use: (file: File) => void): void {
+    this.poster.toBlob((blob) => { if (blob && this.drawn) use(new File([blob], fileName('afis', this.drawn.date), { type: 'image/png' })); }, 'image/png');
   }
 }

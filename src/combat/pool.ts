@@ -10,14 +10,16 @@ const LAMP_DECAY = 1.7;
 const TO_PAINT = 1 / Math.PI;
 const WIND_SPEED = 1.2;
 
-interface Slot { key: string; part: Part; busy: boolean }
+interface Slot { part: Part; busy: boolean; disc: boolean }
+const free = (s: Slot): boolean => !s.busy;
 interface Lamp { light: THREE.PointLight; busy: boolean }
 
 export class Pool {
   readonly group = new THREE.Group();
   readonly quality: Quality;
   readonly air: Air = { sun: new THREE.Color(), sky: new THREE.Color(), sunDir: new THREE.Vector3(0, 1, 0), wind: new THREE.Vector3() };
-  private readonly slots: Slot[] = [];
+  private readonly byKey = new Map<string, Slot[]>();
+  private readonly slots = new Map<Part, Slot>();
   private readonly lamps: Lamp[];
   private readonly spare = new THREE.PointLight();
   private sun: THREE.DirectionalLight | null = null;
@@ -29,14 +31,26 @@ export class Pool {
     this.group.add(...this.lamps.map((l) => l.light)); ctx.scene.add(this.group);
   }
 
-  get idle(): boolean { return this.slots.every((s) => !s.busy); }
+  get idle(): boolean { for (const s of this.slots.values()) if (s.busy) return false; return true; }
 
   take<T extends Part>(key: string, make: () => T): T {
-    let slot = this.slots.find((s) => !s.busy && s.key === key);
-    if (!slot) { slot = { key, part: make(), busy: false }; this.slots.push(slot); this.group.add(slot.part.object); }
+    let row = this.byKey.get(key);
+    if (!row) this.byKey.set(key, row = []);
+    // Aynı türün ilk boş parçası: üst üste gelen atışların çizim sırası değişmez.
+    let slot = row.find(free);
+    if (!slot) {
+      slot = { part: make(), busy: false, disc: key.startsWith('ground-') || key.startsWith('sigil-') };
+      row.push(slot); this.slots.set(slot.part, slot);
+      this.group.add(slot.part.object);
+    }
     slot.busy = true; slot.part.object.visible = true; slot.part.clear(); return slot.part as T;
   }
-  give(part: Part): void { const slot = this.slots.find((s) => s.part === part); if (slot) { slot.busy = false; part.object.visible = false; } }
+  give(part: Part): void {
+    const slot = this.slots.get(part); if (!slot) return;
+    slot.busy = false; part.object.visible = false;
+    // Ustalık yer diskini büyütür. Sonraki atış aynı ağı kendi boyunda kullanır.
+    if (slot.disc) part.object.scale.setScalar(1);
+  }
 
   takeLamp(): THREE.PointLight { const l = this.lamps.find((x) => !x.busy); if (!l) return this.spare; l.busy = true; return l.light; }
   giveLamp(light: THREE.PointLight): void { light.intensity = 0; const l = this.lamps.find((x) => x.light === light); if (l) l.busy = false; }
@@ -58,7 +72,7 @@ export class Pool {
     });
   }
 
-  dispose(): void { for (const s of this.slots) s.part.dispose(); for (const l of this.lamps) l.light.dispose(); this.spare.dispose(); this.group.removeFromParent(); }
+  dispose(): void { for (const part of this.slots.keys()) part.dispose(); this.slots.clear(); this.byKey.clear(); for (const l of this.lamps) l.light.dispose(); this.spare.dispose(); this.group.removeFromParent(); }
 }
 
 const pools = new WeakMap<THREE.Scene, Pool[]>();

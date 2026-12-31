@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Scene, Texture } from 'three';
+import { DirectionalLight, Light, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Scene, Texture } from 'three';
 import { expect, test, vi } from 'vitest';
 import { reveal } from '../fx/warm';
 import type { Game } from '../core/game';
@@ -105,4 +105,23 @@ test('gizli duran ağ hazırlıktan sonra yine gizlidir', () => {
   house.visible = false;
   reveal(scene)(); reveal(root)();
   expect(house.visible).toBe(false);
+});
+
+test('ışık içeren hazırlıkta sahne bir kez taranır, ışık ikinci kez sayılmaz', async () => {
+  const scene = new Scene(), a = new Mesh(), b = new Mesh();
+  const root = new Group().add(a, new Group().add(b, new DirectionalLight()));
+  scene.add(root);
+  const batches: Mesh[][] = [];
+  const renderer = {
+    info: { programs: [] }, getContext: () => ({ getExtension() {}, flush() {} }),
+    getRenderTarget() {}, setRenderTarget() {},
+    compile(batch: Group) {
+      const meshes: Mesh[] = [];
+      batch.traverse((o) => { expect(o).not.toBeInstanceOf(Light); if (o instanceof Mesh) meshes.push(o); });
+      batches.push(meshes);
+    },
+  };
+  await compile({ scene, renderer } as unknown as Game['ctx'], root, () => {});
+  expect(batches).toHaveLength(1); expect(batches[0]).toEqual([a, b]);
+  expect(a.parent).toBe(root);
 });

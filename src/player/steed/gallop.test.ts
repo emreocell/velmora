@@ -152,3 +152,13 @@ describe('atın bedeni', () => {
   });
   it('konumu sayı kalır', () => { const { g, go } = ride({ floor: (x, z) => Math.sin(x) + Math.cos(z) }); go(20, { moveX: 0.3 }); expect(new Vector3().copy(g.pos).toArray().every(Number.isFinite)).toBe(true); });
 });
+
+it('kalkışta toynak gövdenin aldığı yola uyar, dönüşte yan kaymayı saymaz', () => {
+  const { go } = ride();
+  const g = go(0.4);
+  expect(g.speed - g.strideSpeed).toBeGreaterThan(0.5);
+  expect(g.strideSpeed).toBeCloseTo((g.prev.pos.z - g.pos.z) / STEP);
+  go(0.4, { moveX: 1 });
+  const forward = -(g.vel.x * Math.sin(g.yaw) + g.vel.z * Math.cos(g.yaw));
+  expect(g.strideSpeed).toBeCloseTo(forward);
+});

@@ -1,3 +1,4 @@
+import { painted } from '../bildir/frame';
 /** Görüntünün tek girişi: gökyüzü, ışık, gölge, ot eğilme alanı ve son işleme. Döngü `update` sonra `render` çağırır. */
 import { Color, HemisphereLight, NoToneMapping, type PerspectiveCamera, type Texture, Vector3 } from 'three';
 import type { GameContext, Quality, System } from '../contracts';
@@ -197,6 +198,7 @@ export class Painter implements System {
     this.drawnAt = this.time;
     this.shadows.update(camera, U.uSunDir.value, U.uSunColor.value, 1);
     this.post.render(this.ctx.scene, camera, this.sunDisc, (1 - this.air.darken * 0.75) * Math.min(1, Math.max(0, this.sunDisc.y * 12 + 0.6)));
+    painted(this.ctx.renderer.domElement);
     return true;
   }
 

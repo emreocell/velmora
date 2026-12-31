@@ -18,6 +18,11 @@ const ODDS: readonly (readonly [Border, number])[] = [['wall', 0.36], ['fence', 
 const STRETCH = [14, 34] as const, GAP = [4.5, 9] as const;
 /** Yol kenarından uzaklık. */
 const OFFSET = 1.25;
+/** Yol başından metre. Kavşakta duvar çitin arkasından, keskin virajda çit dıştan geçer. */
+const BENDS: Record<string, { side: number; start: number; end: number; ease: number; extra: number }> = {
+  'ruin-path': { side: 1, start: 18, end: 54, ease: 8, extra: 1 },
+  'mill-path': { side: -1, start: 150, end: 166, ease: 6, extra: 1 },
+};
 /** Duvar, çit ve çalı her yolun kenarından en az bu kadar uzaktadır; yol parçaları FAR_SEGMENT metreden kısadır. */
 const ROOM = 0.8, FAR_SEGMENT = 24;
 /** Bir örneğin boyu; yerde çarpılan yarı kalınlık ve boy. */
@@ -45,26 +50,34 @@ export function planRoadside(terrain: Terrain, maps: LandMaps, keep: (x: number,
     const at = tracer(road.pts), half = road.width / 2;
     [-1, 1].forEach((side, n) => {
       const dice = rng.fork(`${road.id}${side}`), spot = (s: number, off: number): { x: number; z: number; yaw: number } => { const p = at.point(s), d = half + off; return { x: p.x - p.dz * side * d, z: p.z + p.dx * side * d, yaw: Math.atan2(-p.dz, p.dx) }; };
+      const bend = BENDS[road.id];
+      const offset = (s: number): number => bend?.side === side
+        ? OFFSET + bend.extra * Math.max(0, Math.min(1, (s - bend.start) / bend.ease, (bend.end - s) / bend.ease))
+        : OFFSET;
+      const edge = (s: number) => spot(s, offset(s));
       let border = first[n]!, left: number = STRETCH[1], begun = false;
       for (let s = STEP / 2; s < at.length; s += STEP) {
         if (dice.next() < PEBBLE * STEP) { const p = spot(s + dice.range(-1, 1), dice.range(-0.35, 0.95)), r = 0.07 + 0.3 * dice.next() ** 2.2; if (keep(p.x, p.z) >= 1 && maps.sample('goldenfield', p.x, p.z) > 0.3) out.rocks.push({ x: p.x, z: p.z, size: [r * dice.range(1, 1.5), r * 0.75, r], turn: dice.next() * TAU, tilt: dice.range(-0.2, 0.2), sink: 0.36 }); }
-        const p = spot(s, OFFSET), y = terrain.heightAt(p.x, p.z);
+        const p = edge(s);
         // Öteki yolun ağzını ve yolun kendi virajını kapatmaz.
-        const a = spot(s - STEP / 2, OFFSET), b = spot(s + STEP / 2, OFFSET), ok = fits(p.x, p.z) && [a, p, b].every((q) => offRoad(q.x, q.z));
+        const a = edge(s - STEP / 2), b = edge(s + STEP / 2), ok = fits(p.x, p.z) && [a, p, b].every((q) => offRoad(q.x, q.z));
         if (ok && dice.next() < ROOT * STEP) out.roots.push(new Matrix4().makeRotationY(p.yaw + dice.range(-0.7, 0.7) + (side > 0 ? 0 : Math.PI)).setPosition(p.x + (p.x - spot(s, 0).x) * -0.4, terrain.heightAt(p.x, p.z), p.z + (p.z - spot(s, 0).z) * -0.4));
         begun ||= ok; if (!begun) continue;
         left -= STEP;
         if (left < 0) { if (left > -dice.range(...GAP)) continue; border = pick(dice.next()); left = dice.range(...STRETCH); }
         if (!ok || border === 'open') continue;
-        if (border === 'hedge') { for (let k = 0; k < 2; k++) { const q = spot(s + k - 0.5 + dice.range(-0.2, 0.2), OFFSET + dice.range(0, 0.5)); out.trees.push({ kind: dice.next() < 0.16 ? 'lilac' : 'bush', x: q.x, z: q.z, y: terrain.heightAt(q.x, q.z), scale: dice.range(0.5, 0.85), turn: dice.next() * TAU }); } continue; }
-        // Örnek yere yatık değil, yokuşa kayık durur: direk ve taş sırası dik kalır.
-        const rise = (terrain.heightAt(b.x, b.z) - terrain.heightAt(a.x, a.z)) / STEP, long = Math.hypot(b.x - a.x, b.z - a.z) / STEP, turned = dice.next() < 0.5 && border === 'wall' ? -1 : 1, body = BODY[border];
-        const m = new Matrix4().set(Math.cos(p.yaw) * long * turned, 0, Math.sin(p.yaw) * turned, p.x, rise * turned, 1, 0, y, -Math.sin(p.yaw) * long * turned, 0, Math.cos(p.yaw) * turned, p.z, 0, 0, 0, 1);
+        if (border === 'hedge') { for (let k = 0; k < 2; k++) { const q = spot(s + k - 0.5 + dice.range(-0.2, 0.2), offset(s) + dice.range(0, 0.5)); out.trees.push({ kind: dice.next() < 0.16 ? 'lilac' : 'bush', x: q.x, z: q.z, y: terrain.heightAt(q.x, q.z), scale: dice.range(0.5, 0.85), turn: dice.next() * TAU }); } continue; }
+        // Ortak uçlardan hem merkezi hem yönü çıkar. Direkler yokuşta dik kalır.
+        const dx = b.x - a.x, dz = b.z - a.z, yaw = Math.atan2(-dz, dx), body = BODY[border];
+        const ya = terrain.heightAt(a.x, a.z), yb = terrain.heightAt(b.x, b.z);
+        const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, centre = (ya + yb) / 2;
+        const flip = dice.next() < 0.5 && border === 'wall' ? -1 : 1, along = flip / STEP;
+        const m = new Matrix4().set(dx * along, 0, Math.sin(yaw) * flip, x, (yb - ya) * along, 1, 0, centre, dz * along, 0, Math.cos(yaw) * flip, z, 0, 0, 0, 1);
         (border === 'wall' ? out.walls : out.fences).push(m);
-        out.solids.push({ x: p.x, z: p.z, bottom: y - 0.6, top: y + body.tall, halfX: (STEP / 2) * long + 0.06, halfZ: body.thick, yaw: p.yaw });
+        out.solids.push({ x, z, bottom: centre - 0.6, top: centre + body.tall, halfX: Math.hypot(dx, dz) / 2 + 0.06, halfZ: body.thick, yaw });
         for (const q of [a, p, b]) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (border === 'wall' || (i === 0 && j === 0)) cells.add(cell(q.x + i * 0.45, q.z + j * 0.45));
         // Duvarın tarla yüzüne yaslanan çalı.
-        if (dice.next() < 0.36) { const q = spot(s, OFFSET + (dice.next() < 0.3 ? -0.55 : 0.7)); out.trees.push({ kind: dice.next() < 0.2 ? 'lilac' : 'bush', x: q.x, z: q.z, y: terrain.heightAt(q.x, q.z), scale: dice.range(0.4, 0.72), turn: dice.next() * TAU }); }
+        if (dice.next() < 0.36) { const q = spot(s, offset(s) + (dice.next() < 0.3 ? -0.55 : 0.7)); out.trees.push({ kind: dice.next() < 0.2 ? 'lilac' : 'bush', x: q.x, z: q.z, y: terrain.heightAt(q.x, q.z), scale: dice.range(0.4, 0.72), turn: dice.next() * TAU }); }
       }
     });
   }

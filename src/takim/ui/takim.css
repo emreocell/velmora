@@ -1,0 +1,61 @@
+/* Takım oyununun ekranları; oda dili src/duel/ui/duel.css'ten, ortak dil src/ui/ui.css'ten gelir. */
+.team-ui .camps { display: grid; grid-template-columns: repeat(2, minmax(9.5em, max-content)); gap: 0 2.6em; margin: 0.1em 0 0.3em; }
+.team-ui .camp h2 { margin: 0; font-size: calc(32px * max(0.9, var(--k))); padding-bottom: 0.1em; }
+.team-ui .camp p { display: flex; gap: 0.5em; margin: 0; line-height: 1.35; }
+.team-ui .camp p[hidden] { display: none; }
+.team-ui .camp .me b { text-decoration: underline; text-underline-offset: 0.2em; }
+.team-ui .camp .faint { opacity: 0.65; }
+.team-ui .camp button { min-height: 32px; }
+.team-ui .duel-room .rules { min-height: 38px; }
+.team-ui .duel-room .pane { min-height: 216px; }
+.team-ui .duel-room .line { min-height: 1.5em; margin-top: 0.3em; }
+.team-ui .tag h2 { font-size: calc(28px * max(0.9, var(--k))); }
+
+/* Sonuç */
+.team-ui .duel-end h1 { font-size: calc(108px * var(--k)); }
+.team-ui .total { margin: -0.2em 0 0.1em; font-size: calc(62px * max(0.8, var(--k))); line-height: 1.1; }
+.team-ui .deeds { border-collapse: collapse; margin: 0 0 0.8em; font-variant-numeric: tabular-nums; }
+.team-ui .deeds thead th { font-weight: 500; font-size: 0.92em; opacity: 0.85; text-align: right; padding: 0 0 0.1em 1.3em; }
+.team-ui .deeds tbody th { text-align: left; font-size: calc(29px * max(0.9, var(--k))); padding: 0 0 0.1em; }
+.team-ui .deeds td { text-align: right; padding: 0 0 0 1.3em; font-weight: 700; }
+.team-ui .deeds .first > * { padding-top: 0.55em; }
+.team-ui .deeds .me th { text-decoration: underline; text-underline-offset: 0.16em; }
+.team-ui .deeds:not(.sealed) :is(th, td):last-child:not(:first-child) { display: none; }
+
+/* Dövüş */
+.score.team .tally { top: calc(16px * var(--k)); }
+.score.team .seal { position: absolute; left: 0; right: 0; top: calc(94px * var(--k)); margin: 0; font-weight: 700; text-align: center; }
+.score.team .under { top: calc(130px * var(--k)); }
+.score.team .news { position: absolute; right: calc(34px * var(--k)); top: calc(24px * var(--k)); text-align: right; }
+.score.team .news p { margin: 0; line-height: 1.4; }
+.mates { position: absolute; inset: 0; pointer-events: none; }
+.mate { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+.mate h3 { margin: 0; font-size: calc(22px * max(0.9, var(--k))); line-height: 1; padding: 0 0.1em 0.12em; }
+.mate p { margin: 0; font-size: 0.95em; line-height: 1.1; }
+.mate .arrow { order: -1; }
+.mate.down { opacity: 0.8; }
+
+/* Dar kap */
+.narrow .score.team .tally { top: 118px; }
+.narrow .score.team .seal { top: 186px; }
+.narrow .score.team .under { top: 214px; padding-inline: 20px; }
+.narrow .score.team .news { top: 250px; right: 16px; font-size: 0.9em; }
+.team-ui.narrow .camps { grid-template-columns: 1fr 1fr; gap: 0 1em; }
+.team-ui.narrow .duel-room .pane { min-height: 0; }
+.narrow .deeds thead th, .narrow .deeds td { padding-left: 0.7em; }
+
+/* Alçak pencerede Hazırım kodun yanındadır; kaydırmadan görünür. */
+@container (max-height: 620px) and (min-width: 560px) {
+  .team-ui .duel-room .column { display: grid; grid-template-columns: auto 1fr; column-gap: 1.6em; justify-items: start; }
+  .team-ui .duel-room .column > * { grid-column: 1 / -1; }
+  .team-ui .duel-room .column > .over { display: none; }
+  .team-ui .duel-room .column > .head { grid-area: 1 / 1; }
+  .team-ui .duel-room .column > .go { grid-area: 1 / 2; align-self: center; }
+}
+/* Yan tutulan telefon */
+@container (max-height: 470px) and (min-width: 560px) {
+  .team-ui .camp p { line-height: 1.15; }
+  .team-ui .camp button { min-height: 30px; }
+  .team-ui .duel-room .pane { min-height: 0; }
+  .team-ui .door .spoiler { display: none; }
+}

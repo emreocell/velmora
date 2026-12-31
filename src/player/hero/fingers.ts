@@ -27,13 +27,13 @@ export class Fingers {
     if (this.radius && this.radius !== this.wrapped) this.wrap(this.radius);
     const k = ease(GRIP_RATE, dt); this.grip = lerp(this.grip, this.radius ? 1 : 0, k); this.shift = lerp(this.shift, Math.max(0, this.radius - PALM), k);
     this.hold.position.copy(this.seat).addScaledVector(this.inward, this.shift);
-    FINGERS.forEach((f, i) => {
-      const stir = STIR.size * Math.sin(time * STIR.rate + i * 0.8 + this.phase);
+    for (let i = 0; i < FINGERS.length; i++) {
+      const f = FINGERS[i]!, stir = STIR.size * Math.sin(time * STIR.rate + i * 0.8 + this.phase);
       for (let j = 0; j < 3; j++) {
         const n = i * 3 + j, loose = (f.loose + stir) * (j ? 0.7 : 1);
         this.bones[n]!.quaternion.identity().slerp((j ? this.fing2 : this.fing).quaternion, Math.min(1, KNUCKLE[j]! * f.share)).multiply(q.setFromAxisAngle(this.axis, loose)).slerp(q.setFromAxisAngle(this.axis, this.curl[n]!), this.grip);
       }
-    });
+    }
     this.thumb2.quaternion.identity().slerp(this.thumb.quaternion, 0.35 + 0.35 * this.grip);
   }
   /** Kökten uca her boğumu, ortası ya da ucu sapa değene dek kapatır. */

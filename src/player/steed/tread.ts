@@ -29,7 +29,7 @@ export class Tread {
   constructor(private readonly on: Ground) {}
 
   /** Kare başına, at çizildikten sonra. */
-  update(steed: Steed): void { this.hooves.update(steed.current, steed.phase, this.strike); }
+  update(steed: Steed): void { this.hooves.update(steed.current, steed.contacts, this.strike); }
 
   private readonly strike = (b: Beat): void => {
     const { gallop: g, ctx, track, wake, rng } = this.on, sin = Math.sin(g.yaw), cos = Math.cos(g.yaw), quick = smooth(PACE.from, PACE.to, g.speed);

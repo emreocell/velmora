@@ -36,6 +36,7 @@ const lab: Lab = {
     }
     frame(query.get('cam') ?? 'yan');
     const clip = (query.get('klip') ?? 'dinlenme') as SteedClip, speed = query.has('hiz') ? Number(query.get('hiz')) : undefined, stage = Number(query.get('evre') ?? 5) as Stage;
+    const motion = { speed, turn: Number(query.get('donus') ?? 0) };
     const natural = query.has('saat');
     let shown = -1;
     function pose(dt: number, t: number) {
@@ -55,7 +56,7 @@ const lab: Lab = {
           if (series === 'evre') steed.setStage(Math.max(1, Math.min(5, step)) as Stage, true);
           steed.hold(clip, series === 'kare' ? step / STEPS : 0);
         }
-      } else steed.update(dt, speed === undefined ? {} : { speed, turn: Number(query.get('donus') ?? 0) });
+      } else steed.update(dt, motion);
       cam.position.set(Math.sin(angle) * Math.cos(pitch), Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch)).multiplyScalar(RANGE).add(center);
       cam.fov = (2 * Math.atan(tall / (2 * RANGE))) / DEG;
       cam.near = 4; cam.far = 600;
@@ -84,7 +85,7 @@ const lab: Lab = {
         console.warn(`${gait} ${steed.duration(gait).toFixed(3)}sn: ${text.join(' | ')}`);
       }
     }
-    function reset() { shown = -1; steed.setStage(stage, true); steed.play(clip, 0); painter.reset(); update(0, 0); }
+    function reset() { shown = -1; steed.resetMotion(); steed.setStage(stage, true); steed.play(clip, 0); painter.reset(); update(0, 0); }
     if (query.has('basis')) steps();
     reset();
     return { reset, update, render() { painter.render(); } };

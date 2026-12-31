@@ -1,3 +1,5 @@
+import { visit } from '../olcum/site';
+import { feedbackLinks } from './bag';
 import { Meadow } from './altlik';
 import { Horses } from './at';
 import { media } from '../media';
@@ -14,6 +16,8 @@ import { Weapons } from './silahlar';
 const one = <T extends HTMLElement = HTMLElement>(q: string, from: ParentNode = document): T => from.querySelector<T>(q)!, all = <T extends HTMLElement = HTMLElement>(q: string, from: ParentNode = document): T[] => [...from.querySelectorAll<T>(q)];
 const root = document.documentElement, quiet = matchMedia('(prefers-reduced-motion: reduce)'), base = import.meta.env.BASE_URL;
 translate();
+feedbackLinks();
+visit();
 
 let still = quiet.matches; const calm = (): boolean => still, sound = new Sound(), projector = new Projector();
 

@@ -239,7 +239,13 @@ The horse was changed: the body was simplified and reproportioned, the textures 
 
 The story films, the music, the voices and part of the drawings were made with AI models.
 
-There is no licence file for the game's own code and art yet.
+## Licence
+
+Take the code, change it, build your own thing with it, also commercially. The main condition: keep the [NOTICE](NOTICE) with it, the one that names [Emre Öcel](https://emreocel.com). The full text is the [Apache License 2.0](LICENSE).
+
+The music, voices, sounds and films are not covered, and neither are the game's name and logo. [NOTICE](NOTICE) lists them.
+
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <p align="center">
   <br>

@@ -2,11 +2,15 @@
 import { isCode } from '../src/duel/protocol';
 import { MEET_PATH, isKim, networkOf } from '../src/net/signal';
 import { SALON_PATH } from '../src/salon/protocol';
+import { metrics, type MetricsEnv } from './olcum';
+import { BEGIN, clean, FORM } from './bildirim';
+import { summarize } from './depo';
+import { forget, hafta } from './hafta';
 export { Bulusma } from './bulusma';
 export { Salon } from './salon';
 
 interface Room { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } }
-interface Env { SALON: Room; BULUSMA: Room; TURN_ID: string; TURN_KEY: string; KOKLER: string; SINIR: { limit(o: { key: string }): Promise<{ success: boolean }> } }
+interface Env extends MetricsEnv { HAFTA_ANAHTARI?: string; SALON: Room; BULUSMA: Room; TURN_ID: string; TURN_KEY: string }
 interface Ice { urls: string | string[]; username?: string; credential?: string }
 
 /** Aktarma bilgisinin ömrü, sn: uzun bir maç akşamına yeter, sızan bilgi işe yaramaz. */
@@ -23,8 +27,20 @@ function roomOf(address: string): string | null {
 }
 
 export default {
+  async scheduled(event: { scheduledTime: number }, env: Env): Promise<void> {
+    if (!env.OLCUM) return;
+    try { await summarize(env.OLCUM, event.scheduledTime); }
+    finally {
+      try { await clean(env.OLCUM, env, event.scheduledTime); }
+      finally { await forget(env.OLCUM, event.scheduledTime); }
+    }
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname === '/hat/hafta' || pathname.startsWith('/hat/hafta/') || pathname === '/hat/panel/hafta') return hafta(request, env);
+    if (pathname === BEGIN || pathname === FORM || pathname === '/hat/olcum' || pathname === '/hat/panel' || pathname.startsWith('/hat/panel/')) {
+      try { return await metrics(request, env); } catch { return reply({ hata: 'ölçüm' }, 503); }
+    }
     const salon = pathname === SALON_PATH, room = roomOf(request.url), socket = salon || room !== null;
     if (!socket && pathname !== '/hat/buz') return reply({ hata: 'yok' }, 404);
     if (socket ? request.headers.get('upgrade')?.toLowerCase() !== 'websocket' : request.method !== 'POST') return reply({ hata: 'yöntem' }, 405);

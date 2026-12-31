@@ -9,9 +9,10 @@
 <script>if(!navigator.language.startsWith("tr")){document.documentElement.lang="en";document.title=document.querySelector("title").dataset.en;(function(m){m.content=m.dataset.en})(document.querySelector("[name=description]"))}</script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#2b3158}
-#app{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 108%,#d98a5a 0,#9a5f6c 26%,#51497a 55%,#2b3158 100%)}
+#app,#perde{position:fixed;inset:0}#perde{background:radial-gradient(120% 90% at 50% 108%,#d98a5a 0,#9a5f6c 26%,#51497a 55%,#2b3158 100%)}
+#perde>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#perde>video{opacity:0;transition:opacity .8s}#perde>video.acik{opacity:1}
 #app>canvas{display:block;opacity:0;transition:opacity 1.8s ease-out}#app>canvas.hazir{opacity:1}
-#bekle{position:fixed;left:50%;top:45%;width:calc(2*min(38.5vh,41vw));transform:translate(-50%,-50%);pointer-events:none}#bekle path{fill:none;stroke:#FFF3C9;stroke-width:1.5px;stroke-opacity:.42;stroke-dasharray:.2137 .7863;stroke-dashoffset:-.5;vector-effect:non-scaling-stroke}#bekle svg{display:block;overflow:visible}
+#bekle{position:fixed;left:50%;top:37%;width:calc(2*min(34.5vh,41vw));transform:translate(-50%,-50%);pointer-events:none}#bekle path{fill:none;stroke:#FFF3C9;stroke-width:1.5px;stroke-opacity:.42;stroke-dasharray:.2137 .7863;stroke-dashoffset:-.5;vector-effect:non-scaling-stroke}#bekle svg{display:block;overflow:visible}
 body>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 @media(prefers-reduced-motion:reduce){#app>canvas{transition:none}}
@@ -27,7 +28,10 @@ body>h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(5
 <script>/* Dünyanın ilk dosyaları betiği beklemesin. Düello dünyayı indirmez. */
 if(!/[?&]duello/.test(location.search))document.head.append(document.getElementById("ilk").content.cloneNode(true))</script>
 </head>
-<body><h1 lang="en">%GAME_NAME%</h1><div id="app"></div><div id="bekle"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path pathLength="46" d="M71.93 -69.47A100 100 0 0 1 -24.19 97.03"/></svg></div>
+<body><h1 lang="en">%GAME_NAME%</h1><div id="perde"><img alt="" fetchpriority="high"></div>
+<script>/* Perde: sahnenin kendisi kurulana dek onun resmi. Birlikte'de kayıttaki koruyucu seçilir; listede olmayan ad kullanılmaz. Düellonun girişi hep aynı meydandır. */
+(function(){var s=location.search,n="baslik",a=["frost-stag","stone-sentinel","cliff-crane","root-mother","last-guardian-storm"],k;if(/[?&]duello/.test(s))n="duello";else if(/[?&]birlikte/.test(s)){try{k=JSON.parse(localStorage.getItem("birlikte")).slices.kisi.kind}catch(e){}n="birlikte-"+(a.indexOf(k)<0?a[0]:k)}document.querySelector("#perde>img").src="img/perde/"+n+".avif"})()</script>
+<div id="app"></div><div id="bekle"><svg viewBox="-100 -100 200 200" aria-hidden="true"><path pathLength="46" d="M71.93 -69.47A100 100 0 0 1 -24.19 97.03"/></svg></div>
 <script>/* Sayfanın bıraktığı çember, oyun kendi çemberini çizene dek durur; düelloda ve birlikte dövüşte çember yoktur. */
 (function(){var c=document.getElementById("bekle");if(/[?&](duello|birlikte)/.test(location.search)){c.remove();return}new MutationObserver(function(_,m){if(document.querySelector("#app .halo")){m.disconnect();c.remove()}}).observe(document.getElementById("app"),{childList:true,subtree:true})})()</script>
 <script type="module" src="/src/main.ts"></script></body>

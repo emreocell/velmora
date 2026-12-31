@@ -4,6 +4,7 @@ import type { BufferGeometry } from 'three';
 import type { GameContext, Quality, RegionId, Rng, Solid, System } from '../../contracts';
 import { breath } from '../../core/assets';
 import { REGION_IDS } from '../../render/mood';
+import type { Forest } from './forest';
 import { Field } from './field';
 import { FLORA, GIANT, WILD_REGION } from './flora';
 import { bindRegionTints, type LandMaps } from './land';
@@ -13,7 +14,7 @@ import { type TreeKind, type TreePlace, Trees } from './trees';
 import { SHAPES } from './treeShape';
 
 export interface ScatterOptions {
-  maps: LandMaps;
+  maps: LandMaps; forest?: Promise<Forest | undefined>;
   /** Ortak çözünürlüklü bölge katmanlarını tek adresle okur. */
   pickRegion?(x: number, z: number, roll: number): RegionId | undefined;
   /** Kare alan: sol üst köşe ve kenar (m). */ area: { x: number; z: number; size: number };
@@ -194,8 +195,9 @@ export class Scatter implements System {
     const props = [prop('duvar', wallGeometry, side.walls, { moss: 1 }, true, 'far'), prop('çit', fenceGeometry, side.fences, { moss: 0.35, brush: 0.7, brushScale: 0.5 }, false, 'near'), prop('kök', rootGeometry, side.roots, { moss: 0.5, brush: 0.7, brushScale: 0.5 }, false, 'none')];
     this.unbind = bindRegionTints(maps, area.x, area.z, area.size);
     for (const s of plan.solids) { const key = this.chunk(Math.floor(s.x / CHUNK), Math.floor(s.z / CHUNK)), list = this.waiting.get(key); if (list) list.push(s); else this.waiting.set(key, [s]); }
-    this.trees = new Trees(ctx, plan.trees); this.rocks = new Rocks(ctx, plan.rocks, props);
+    this.rocks = new Rocks(ctx, plan.rocks, props);
     this.rocks.init();
+    this.trees = new Trees(ctx, plan.trees, await options.forest);
     await this.trees.init();
   }
 
@@ -217,5 +219,6 @@ export class Scatter implements System {
   setQuality(q: Quality): void { this.field.setQuality(q); this.trees.setQuality(q); this.rocks.setQuality(q); }
   /** Ağır işler ayrı karelere düşer: ağaç listesi, kaya listesi ya da ot karoları. */
   update(): void { this.settle(); if (this.trees.update() || this.rocks.update()) this.field.update(REST_MS); else this.field.update(); }
+  /** Çevredeki ekin tamam. */ get grown(): boolean { return this.field.grown; }
   dispose(): void { this.field.dispose(); this.trees.dispose(); this.rocks.dispose(); this.unbind(); }
 }

@@ -85,6 +85,7 @@ export const LANDMARKS: Record<RegionId, Drawing> = {
 export const SIGNS = {
   star: { path: 'M50 2 C53 40 60 47 98 50 C60 53 53 60 50 98 C47 60 40 53 2 50 C40 47 47 40 50 2' },
   next: { path: 'M18 30 L50 66 L82 30' },
+  chat: { path: 'M50 12 C78 12 94 26 94 45 C94 64 76 76 52 76 C46 76 41 75 36 74 L16 92 L20 67 C11 61 6 53 6 45 C6 26 22 12 50 12 M30 45 L31 45 M50 45 L51 45 M70 45 L71 45' },
   pause: { path: 'M34 14 L34 86 M66 14 L66 86' },
   map: { path: 'M6 22 L36 10 L64 24 L94 12 L94 78 L64 90 L36 76 L6 88 L6 22 M36 10 L36 76 M64 24 L64 90' },
   jump: { path: 'M12 88 C40 84 52 60 50 10 M28 32 L50 8 L72 32 M62 88 C72 84 80 78 86 68' },

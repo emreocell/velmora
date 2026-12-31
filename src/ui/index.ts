@@ -1,3 +1,4 @@
+import { ReportPanel } from '../bildir';
 /**
  * Arayüzün dışa açılan yüzü. Oyun `UiModel`i her karede günceller, `Ui.update` onu okur; oyuncunun istekleri `actions` ile döner.
  * Ekran geçişleri (`screen`), konuşmanın bitişi (`talk`) ve ayarlar arayüzce yazılır.
@@ -24,6 +25,7 @@ import { Talking } from './dialogue';
 import { BagScreen } from './bag';
 import { Gauge, type GaugeMode, type Probe } from './gauge';
 import { Hud } from './hud';
+import type { Portrait } from './poster';
 import { dustMask, grainMask, h, prepareInk } from './ink';
 import { WorldMap, markVisited, newVisited } from './map';
 import { MasteryScreen } from './mastery';
@@ -45,7 +47,7 @@ export interface Settings {
   lang: Lang; quality: Quality;
   /** 0..1 */ music: number; effects: number; ambience: number; mouse: number;
   shake: boolean; reducedMotion: boolean; /** Uçuş soluk harcar; eksikse açıktır. */ tiring?: boolean; /** Küçük harita; dokunulmadıysa açık. */ minimap?: boolean; /** Hasar sayıları; dokunulmadıysa açık. */ numbers?: boolean; /** Basılı tutunca dünya yavaşlar; dokunulmadıysa açık. */ slowHold?: boolean;
-  /** Değiştirilen tuşlar: iş → kod. */ keys?: Record<string, string>; /** Klavyeden öğrenilen harfler: kod → harf. */ keyNames?: Record<string, string>; /** Performans göstergesi; dokunulmadıysa kapalı. */ gauge?: GaugeMode; /** Yazı boyu; dokunulmadıysa normal. */ textSize?: TextSize;
+  /** Değiştirilen tuşlar: iş → kod. */ keys?: Record<string, string>; /** Klavyeden öğrenilen harfler: kod → harf. */ keyNames?: Record<string, string>; /** Performans göstergesi; dokunulmadıysa kapalı. */ gauge?: GaugeMode; /** Yazı boyu; dokunulmadıysa normal. */ textSize?: TextSize; /** Kimliksiz oyun ölçümü; dokunulmadıysa açık. */ stats?: boolean;
 }
 export interface Talk {
   lines: Dialogue;
@@ -109,7 +111,7 @@ export interface UiModel {
   /** Süren sahne ve ilerlemesi 0..1. */ scene: { kind: 'tear' | 'match' | 'draw' | 'lamp'; progress: number } | null;
   /** Asa elde mi, üstünde mi; gösterilecek tuş dersi. */ canFly: boolean; flying: boolean; lesson: Lesson | null; /** Adımda takılana ipucu. */ hint?: Localized | null;
   /** Kamera açılıştan süzülürken gösterge bekler. */ quiet: boolean;
-  finale: Finale | null;
+  finale: Finale | null; /** Afişin çekilen resmi; basılınca bırakılır. */ portrait?: Portrait | null;
   /** Silah kademeleri, kuşanılanlar ve süren ödül töreni. */ gear?: GearState; award: AwardView | null;
   /** Haritada mürekkeplenen hücreler; kayda yazılır. */ visited: Uint8Array;
   settings: Settings;
@@ -175,6 +177,7 @@ export class Ui implements System, Shell {
   private talking!: Talking;
   private readonly view: View = { w: 0, h: 0, k: 1, narrow: false, touch: false };
   private readonly nav: Nav;
+  private report!: ReportPanel;
   private readonly watch = new ResizeObserver(() => this.measure());
   private readonly stop = new AbortController();
   private lang: Lang | null = null;
@@ -208,7 +211,7 @@ export class Ui implements System, Shell {
     if (this.view.touch !== model.touch || this.spelt !== keysVersion()) this.measure();
     if (model.screen === 'play') markVisited(model.visited, model.player.x, model.player.z);
     for (const p of this.panels) p.update(dt, this.view);
-    this.nav.update(dt);
+    if (!this.report.active) this.nav.update(dt);
   }
 
   /** Ekranda konuşan kişinin kimliği. */
@@ -244,7 +247,7 @@ export class Ui implements System, Shell {
     this.root.classList.toggle('still', settings.reducedMotion);
     this.hud = new Hud(this);
     const cue = new Cue(this);
-    this.panels = [this.hud, cue, new Touch(this, (x, y) => this.hud.hit(x, y), () => cue.usable), this.talking = new Talking(this), new AwardPanel(this), new RisePanel(this), new AgainPanel(this), new WorldMap(this), new TitleScreen(this), new PauseScreen(this), new BagScreen(this), new MasteryScreen(this), new SettingsScreen(this), new PhotoScreen(this), new PosterScreen(this), new Gauge(this), this.nav.mark()];
+    this.panels = [this.hud, cue, new Touch(this, (x, y) => this.hud.hit(x, y), () => cue.usable), this.talking = new Talking(this), new AwardPanel(this), new RisePanel(this), new AgainPanel(this), new WorldMap(this), new TitleScreen(this), new PauseScreen(this), new BagScreen(this), new MasteryScreen(this), new SettingsScreen(this), new PhotoScreen(this), new PosterScreen(this), new Gauge(this), this.report = new ReportPanel(this), this.nav.mark()];
     this.measure();
   }
   private measure(): void {

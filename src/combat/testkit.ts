@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import type { Combatant, Damage, GameContext, GameEvents, MarkInput } from '../contracts';
 import { createRng } from '../core/rng';
+import { stubCanvas } from '../core/screenless';
 import { Solids } from '../core/solids';
 
-const inert = (): unknown => new Proxy(function none() { /* çizim yok */ }, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : inert()), apply: () => inert(), set: () => true });
-export const stubCanvas = (): void => { Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height: 0, getContext: inert }) } }); };
+export { stubCanvas };
 
 export class Puppet implements Combatant {
   readonly team = 'enemy'; readonly radius = 0.5; readonly height = 1.8; readonly maxHp = 1e6; hp = 1e6; taken = 0; readonly alive = true;
@@ -48,7 +48,7 @@ type Disposable = THREE.EventDispatcher<{ dispose: object }>;
 const isTexture = (v: unknown): v is THREE.Texture => v instanceof THREE.Texture;
 
 /** Sahnedeki bütün geometri, malzeme ve dokuları izler; dönen işlev bırakılmayanların sayısını verir. */
-export const watchLeaks = (scene: THREE.Scene): (() => number) => {
+export const watchLeaks = (scene: THREE.Scene, shared?: ReadonlySet<unknown>): (() => number) => {
   const open = new Set<Disposable>();
   const watch = (o: Disposable): void => { if (open.has(o)) return; open.add(o); o.addEventListener('dispose', () => open.delete(o)); };
   scene.traverse((o) => {
@@ -56,7 +56,7 @@ export const watchLeaks = (scene: THREE.Scene): (() => number) => {
     watch(o.geometry as unknown as Disposable);
     for (const m of [o.material].flat() as THREE.Material[]) {
       watch(m as unknown as Disposable);
-      for (const v of [...Object.values(m), ...Object.values(m instanceof THREE.ShaderMaterial ? m.uniforms : {}).map((u) => (u as THREE.IUniform).value as unknown)]) if (isTexture(v)) watch((v.renderTarget ?? v) as unknown as Disposable);
+      for (const v of [...Object.values(m), ...Object.values(m instanceof THREE.ShaderMaterial ? m.uniforms : {}).map((u) => (u as THREE.IUniform).value as unknown)]) if (isTexture(v) && !shared?.has(v)) watch((v.renderTarget ?? v) as unknown as Disposable);
     }
   });
   return () => open.size;

@@ -1,6 +1,6 @@
 /** Yakın bulutlar: açılışta üç boyutlu dokuya pişen kütleler, kutularının içinde adım adım boyanır. İndirme yoktur. */
 import {
-  BackSide, BoxGeometry, InstancedBufferAttribute, InstancedBufferGeometry, type IUniform, LinearFilter, Mesh, RepeatWrapping, type Scene, ShaderMaterial, Vector3, Vector4, WebGL3DRenderTarget, type WebGLRenderer,
+  BackSide, BoxGeometry, InstancedBufferAttribute, InstancedBufferGeometry, type IUniform, LinearFilter, Mesh, RedFormat, RepeatWrapping, RGFormat, type Scene, ShaderMaterial, Vector3, Vector4, WebGL3DRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { Quality, Rng } from '../contracts';
 import { BLOBS, BOX_HEIGHT, CloudField, FLOOR, MAX_CLOUDS, SHAPES } from './cloudField';
@@ -97,7 +97,7 @@ void main(){
   float t = max(max(lo.x, max(lo.y, lo.z)), NEAR_CLEAR / vAt.w), end = min(hi.x, min(hi.y, hi.z)), shape = vLook.x;
   float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   float left = 1., first = -1., erode = (1. - vLook.y) * .1; vec3 sum = vec3(0), drift = vec3(uTime * .012, uTime * -.02, uTime * .008);
-  float toSun = max(0., dot(rd, uSunDisc)); bool touched = false; float coarse = uCoarse * (1. + INSIDE_COARSE * uMilk.w), was = -1., before = 1.;
+  float toSun = max(0., dot(rd, uSunDisc)), back = pow(toSun, 7.); bool touched = false; float coarse = uCoarse * (1. + INSIDE_COARSE * uMilk.w), was = -1., before = 1.;
   for (int i = 0; i < uSteps; i++) {
     if (t > end || left < .05) break;
     vec3 p = ro + rd * t; float stride = clamp(t * .01, .018, .03) * coarse, d = crust(p, shape, drift) + erode;
@@ -115,23 +115,25 @@ void main(){
       float face = clamp(.5 + (bodyAt(p + uSunDir * .05, shape) - skin) * 11., 0., 1.), crease = mass.g;
       float stroke = uCheap > 1 ? 0. : textureLod(uBrush, p.xy * 2.1 + p.z * 1.3, 1.).r - .5;
       float lit = light.r * (.2 + .8 * face) + (crease - .5) * .3 + stroke * .2 + (.42 - grain) * .8;
-      sum += left * veil * cloudPaint(lit, clamp(light.g * (.6 + .8 * crease) + (crease - .45) * .7 + (.42 - grain) * .7, 0., 1.), pow(toSun, 7.) * light.r * (1. - dense * .7) * .5, rd);
+      sum += left * veil * cloudPaint(lit, clamp(light.g * (.6 + .8 * crease) + (crease - .45) * .7 + (.42 - grain) * .7, 0., 1.), back * light.r * (1. - dense * .7) * .5, rd);
       if (first < 0. && left < .93) first = t;
       left *= 1. - veil;
     }
     t += stride;
   }
   float cover = 1. - left; if (cover < .012) discard;
-  float lump = textureLod(uGrain, cameraPosition / 260. + rd * .3 + drift * .5, 0.).r * .65 + textureLod(uGrain, cameraPosition / 90. + rd * .75, 0.).r * .35;
   vec3 c = cloudMood(sum / cover) + uFlash.rgb * uFlash.a * .5, at = cameraPosition + rd * (first < 0. ? t : first) * vAt.w;
-  vec3 milk = mix(uMilk.rgb * vec3(.62, .57, .8), uMilk.rgb, smoothstep(0., 1., .5 + rd.y * .5 + toSun * toSun * .4 + (.42 - lump) * 2.4)); c = mix(c, milk, uMilk.w * .85);
+  if (uMilk.w > 0.) {
+    float lump = textureLod(uGrain, cameraPosition / 260. + rd * .3 + drift * .5, 0.).r * .65 + textureLod(uGrain, cameraPosition / 90. + rd * .75, 0.).r * .35;
+    vec3 milk = mix(uMilk.rgb * vec3(.62, .57, .8), uMilk.rgb, smoothstep(0., 1., .5 + rd.y * .5 + toSun * toSun * .4 + (.42 - lump) * 2.4)); c = mix(c, milk, uMilk.w * .85);
+  }
   vec4 clip = projectionMatrix * viewMatrix * vec4(at, 1.);
   gl_FragDepth = clip.z / clip.w * .5 + .5;
   gl_FragColor = vec4(mix(paintFog(c, at), c, uMilk.w * .8), min(1., cover * 1.04) * mix(1., sealGap(rd), smoothstep(80., 420., distance(at, cameraPosition))) * smoothstep(0., .5, vLook.y));
 }`;
 
-const volume = (size: { x: number; y: number; z: number }): WebGL3DRenderTarget => {
-  const t = new WebGL3DRenderTarget(size.x, size.y, size.z, { depthBuffer: false });
+const volume = (size: { x: number; y: number; z: number }, format: typeof RGFormat | typeof RedFormat = RGFormat): WebGL3DRenderTarget => {
+  const t = new WebGL3DRenderTarget(size.x, size.y, size.z, { format, depthBuffer: false });
   t.texture.minFilter = t.texture.magFilter = LinearFilter; t.texture.generateMipmaps = false;
   return t;
 };
@@ -140,7 +142,7 @@ export class CloudVolume {
   readonly field: CloudField;
   private readonly body = volume({ ...BODY, z: BODY.z * SHAPES });
   private readonly light = volume({ ...LIGHT, z: LIGHT.z * SHAPES });
-  private readonly grain = volume({ x: GRAIN, y: GRAIN, z: GRAIN });
+  private readonly grain = volume({ x: GRAIN, y: GRAIN, z: GRAIN }, RedFormat);
   private readonly bakeLight: Pass<{ uToSun: { value: Vector3 }; uSlice: { value: number }; uShape: { value: number }; uBody: IUniform }>;
   private readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly sun = new Vector3();

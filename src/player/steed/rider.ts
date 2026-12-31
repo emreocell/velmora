@@ -19,7 +19,7 @@ const LEAN = { calm: 0.05, rush: 0.5, steep: 0.3, spine: 0.55, chest: 0.45, neck
 /** Silahını kaldıran doğrulur; öne yatışın bu payı silinir. */
 const UPRIGHT = 0.8;
 /** Dörtnalda üzengide kalkış, m; eyerin sarsıntısını bel ve diz emer. */
-const RISE = 0.07, SOAK = 0.55, NOD = 1.1;
+const RISE = 0.07, SOAK = 0.55, ROCK = 0.32, NOD = 1.1;
 /** Binişte öne eğilmenin leğene düşen payı. */
 const STOOP = 0.4;
 /** Diz öne ve dışa, dirsek geri ve dışa bakar. Kahraman uzayı: sağ +x, ön -z. */
@@ -69,7 +69,7 @@ export class Rider extends Stance {
     this.sit(body, saddle);
     this.root.updateWorldMatrix(true, false);
     for (const limb of this.legs) this.leg(limb, saddle);
-    for (const [i, limb] of this.arms.entries()) this.hold(limb, i, saddle);
+    for (let i = 0; i < this.arms.length; i++) this.hold(this.arms[i]!, i, saddle);
   }
 
   private find(body: Skeleton): Limb[] {
@@ -83,7 +83,7 @@ export class Rider extends Stance {
   private sit(body: Skeleton, s: SaddleView): void {
     const k = clamp(s.share, 0, 1), { hips } = body.bone, { vault } = s, seated = vault ? vault.seated : 1, bent = vault ? vault.lean : 0;
     const soak = clamp(-s.bounce * SOAK, -0.06, 0.06) * seated, rush = s.rush * seated;
-    hips.position.lerp(at.set(0, HIP + RISE * rush + soak, 0.02 - 0.07 * rush), k);
+    hips.position.lerp(at.set(0, HIP + RISE * rush + soak, 0.02 - (0.07 + ROCK * soak) * rush), k);
     hips.quaternion.slerp(turn.setFromAxisAngle(SIDE, -(LEAN.calm + LEAN.rush * 0.35 * rush + bent * STOOP)), k);
     const lean = ((LEAN.calm + LEAN.rush * rush * (1 - UPRIGHT * this.raised) + s.bounce * NOD + clamp(s.pitch, 0, LEAN.steep) * 0.5) * seated + bent * (1 - STOOP)) * k;
     body.turn('spine', -lean * LEAN.spine, s.twist * 0.45 * k, 0);

@@ -25,7 +25,7 @@ export function slider(parent: Element, key: string, name: string, value: number
 }
 
 type Levels = 'music' | 'effects' | 'ambience' | 'mouse';
-type Flags = 'shake' | 'reducedMotion' | 'numbers' | 'tiring' | 'slowHold';
+type Flags = 'shake' | 'reducedMotion' | 'numbers' | 'tiring' | 'slowHold' | 'stats';
 
 export class Controls {
   private readonly toggles: { sheet: Sheet; value: () => boolean; p: number }[] = [];

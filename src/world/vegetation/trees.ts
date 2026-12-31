@@ -1,7 +1,7 @@
 /** Ağaçlar: yakında dal ucu kartları, uzakta açılışta iki yönden pişirilen tek kart. İkisi benekli geçişle yer değiştirir.
  *  Uzak kartlar yalnız atlas boyu değişince yenilenir; bu yüzden hızlı uçuşta da ufukta boşluk olmaz. */
 import {
-  Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, type MeshLambertMaterial, Object3D, OrthographicCamera, type PerspectiveCamera,
+  Color, DoubleSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, type MeshLambertMaterial, Object3D, OrthographicCamera, type PerspectiveCamera,
   PlaneGeometry, Quaternion, Scene, ShaderMaterial, Texture, Vector3, WebGLRenderTarget,
 } from 'three';
 import type { GameContext, Quality, System } from '../../contracts';
@@ -11,6 +11,7 @@ import { paintMaterial } from '../../render/paintMaterial';
 import { paintUniforms } from '../../render/uniforms';
 import { Buckets, RESORT, ViewGate } from './nearby';
 import { SIGHTLINE, sightline } from './sightline';
+import { restoreTree, type Forest } from './forest';
 import { growTree, SHAPES, type TreeGeometry, type TreeKind } from './treeShape';
 
 export type { TreeKind } from './treeShape';
@@ -144,15 +145,19 @@ const LEAF_DEPTH = /* glsl */`
 ${LEAF_PARS}
 void main(){ if (texture2D(uLeaves, vUv2).a < .5 || hash12(gl_FragCoord.xy) > smoothstep(uFade.y, uFade.x, vFar)) discard; gl_FragColor = vec4(1.); }`;
 
-/** Pişirme: PASS 0 renk (karekök) ve örtme, PASS 1 normal ile açıklık. */
+// Aynı derinlik ve örtme sınamasıyla renk ve normal bir kerede yazılır.
+const OUTPUTS = /* glsl */`layout(location=0) out vec4 atlasColor; layout(location=1) out vec4 atlasNormal;`;
 const LEAF_BAKE = /* glsl */`
+${OUTPUTS}
 ${LEAF_PARS}
 void main(){
   vec4 x = texture2D(uLeaves, vUv2); if (x.a < .45) discard;
-  gl_FragColor = PASS == 0 ? vec4(sqrt(leafColor(x, vInfo.w)), 1.) : vec4(normalize(vN) * .5 + .5, vInfo.y);
+  atlasColor = vec4(sqrt(leafColor(x, vInfo.w)), 1.);
+  atlasNormal = vec4(normalize(vN) * .5 + .5, vInfo.y);
 }`;
 const WOOD_BAKE = { vertex: /* glsl */`attribute vec3 color; varying vec3 vN, vTone; varying vec2 vUv2; void main(){ vTone = color; vUv2 = uv; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
-  fragment: /* glsl */`varying vec3 vN, vTone; varying vec2 vUv2; uniform sampler2D uGrain; uniform vec3 uBark, uCoat; void main(){ gl_FragColor = PASS == 0 ? vec4(sqrt(mix(mix(uBark * vTone * texture2D(uGrain, vUv2).rgb, vec3(.13, .16, .035), smoothstep(.2, .8, vN.y) * uCoat.x), vec3(.82, .87, .98), smoothstep(.2, .6, vN.y) * uCoat.y)), 1.) : vec4(normalize(vN) * .5 + .5, .5); }` };
+  fragment: /* glsl */`${OUTPUTS}
+varying vec3 vN, vTone; varying vec2 vUv2; uniform sampler2D uGrain; uniform vec3 uBark, uCoat; void main(){ atlasColor = vec4(sqrt(mix(mix(uBark * vTone * texture2D(uGrain, vUv2).rgb, vec3(.13, .16, .035), smoothstep(.2, .8, vN.y) * uCoat.x), vec3(.82, .87, .98), smoothstep(.2, .6, vN.y) * uCoat.y)), 1.); atlasNormal = vec4(normalize(vN) * .5 + .5, .5); }` };
 
 const FAR_VERTEX = /* glsl */`
 attribute vec4 aRoot; attribute vec3 aCard;
@@ -236,17 +241,17 @@ export class Trees implements System {
   private far!: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly fade = { value: [NEAR.high - FADE.high, NEAR.high] };
   private readonly eye = { value: new Vector3() };
-  private targets: WebGLRenderTarget[];
-  private pending?: { targets: WebGLRenderTarget[]; spent: Material[]; next: number };
-  private makeTargets(tile: number): WebGLRenderTarget[] {
-    return [0, 1].map(() => new WebGLRenderTarget(tile * COLUMNS, tile * ROWS, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: true }));
+  private atlas: WebGLRenderTarget;
+  private pending?: { atlas: WebGLRenderTarget; spent: Material[]; next: number };
+  private makeAtlas(tile: number): WebGLRenderTarget {
+    return new WebGLRenderTarget(tile * COLUMNS, tile * ROWS, { count: 2, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: true });
   }
   private leaves!: Texture;
   private grain!: Texture;
   private quality: Quality;
   private readonly gate = new ViewGate();
 
-  constructor(private readonly ctx: GameContext, private readonly places: readonly TreePlace[]) { this.quality = ctx.quality; this.targets = this.makeTargets(TILE[ctx.quality]); }
+  constructor(private readonly ctx: GameContext, private readonly places: readonly TreePlace[], private readonly forest?: Forest) { this.quality = ctx.quality; this.atlas = this.makeAtlas(TILE[ctx.quality]); }
 
   static samples(): MeshLambertMaterial[] {
     const shared = { fade: { value: [0, 1] }, eye: { value: new Vector3() } };
@@ -265,7 +270,7 @@ export class Trees implements System {
     for (const p of this.places) { const list = byKind.get(p.kind); if (list) list.push(p); else byKind.set(p.kind, [p]); }
     let slot = 0, rested = performance.now(); const spent: Material[] = [];
     for (const [kind, list] of byKind) {
-      const s = this.makeSpecies(kind, list, slot);
+      const s = this.makeSpecies(kind, list, slot, this.forest);
       if (this.quality === 'ultra' && !slot) await new Promise((done) => setTimeout(done));
       this.species.push(s); this.bake(s, spent, this.species.length === byKind.size); slot += 2;
       // Ana iş parçacığı arada nefes alır.
@@ -289,8 +294,8 @@ export class Trees implements System {
     });
   }
 
-  private makeSpecies(kind: TreeKind, list: readonly TreePlace[], slot: number): Species {
-    const shape = growTree(kind, this.ctx.rng.fork(`agac-${kind}`)), near = reach(shape.frame), places = new Float32Array(list.length * STRIDE), buckets = new Buckets();
+  private makeSpecies(kind: TreeKind, list: readonly TreePlace[], slot: number, forest?: Forest): Species {
+    const shape = forest ? restoreTree(forest[kind]) : growTree(kind, this.ctx.rng.fork(`agac-${kind}`)), near = reach(shape.frame), places = new Float32Array(list.length * STRIDE), buckets = new Buckets();
     list.forEach((p, i) => {
       places.set([p.x, (p.y ?? this.ctx.terrain.heightAt(p.x, p.z)) - 0.05, p.z, p.scale, p.turn], i * STRIDE);
       buckets.add(p.x, p.z, i, near);
@@ -306,30 +311,34 @@ export class Trees implements System {
   }
 
   /** Türü iki yönden iki dokuya çizer; uzak kart bunları ışıklandırır. */
-  private bake(s: Species, spent: Material[], last: boolean, targets = this.targets): void {
+  private bake(s: Species, spent: Material[], last: boolean, atlas = this.atlas): void {
     const { renderer } = this.ctx, look = LOOKS[s.kind], { frame } = s.shape, scene = new Scene(), pivot = new Object3D(), camera = new OrthographicCamera(-frame / 2, frame / 2, frame, 0, 0.1, frame * BAKE_AWAY * 2);
     // Kartlar kameranın yerine döner; uzaktan bakılınca hepsi aynı yöne bakar.
     camera.position.set(0, 0, frame * BAKE_AWAY); camera.updateMatrixWorld(); scene.add(pivot);
     const clear = new Color(CLEAR), old = renderer.getClearColor(new Color()), oldAlpha = renderer.getClearAlpha(), eye = this.eye.value.clone();
     this.eye.value.set(0, 0, 0);
-    targets.forEach((target, pass) => {
-      const leaf = this.leafMaterial(s.kind, s.near, LEAF_BAKE, { FLAT: 1, PASS: pass });
-      const wood = new ShaderMaterial({ vertexShader: WOOD_BAKE.vertex, fragmentShader: WOOD_BAKE.fragment, defines: { PASS: pass }, uniforms: { uBark: { value: new Color(look.bark) }, uGrain: { value: this.grain }, uCoat: { value: [look.moss ?? 0.35, look.snow ?? 0, 0] } } });
-      pivot.clear(); pivot.add(new Mesh(s.shape.leaves, leaf));
-      if (s.shape.wood) pivot.add(new Mesh(s.shape.wood, wood));
-      pivot.children.forEach((c) => { c.frustumCulled = false; });
-      renderer.setClearColor(pass === 0 ? new Color(Math.sqrt(clear.r), Math.sqrt(clear.g), Math.sqrt(clear.b)) : new Color(0.5, 0.7, 0.8), 0);
-      for (let view = 0; view < 2; view++) {
-        const tile = TILE[this.quality], slot = s.slot + view, x = (slot % COLUMNS) * tile, y = Math.floor(slot / COLUMNS) * tile;
-        pivot.rotation.y = -view * Math.PI * 0.5; pivot.updateMatrixWorld(true);
-        target.viewport.set(x, y, tile, tile); target.scissor.set(x, y, tile, tile); target.scissorTest = true;
-        renderer.setRenderTarget(target);
-        // İki atlasın da mip zinciri, son karo doldurulunca bir kez üretilir.
-        target.texture.generateMipmaps = last && view === 1;
-        renderer.clear(); renderer.render(scene, camera);
-      }
-      spent.push(leaf, wood);
-    });
+    const leaf = this.leafMaterial(s.kind, s.near, LEAF_BAKE, { FLAT: 1 });
+    leaf.glslVersion = GLSL3;
+    const wood = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: WOOD_BAKE.vertex, fragmentShader: WOOD_BAKE.fragment, uniforms: { uBark: { value: new Color(look.bark) }, uGrain: { value: this.grain }, uCoat: { value: [look.moss ?? 0.35, look.snow ?? 0, 0] } } });
+    pivot.add(new Mesh(s.shape.leaves, leaf));
+    if (s.shape.wood) pivot.add(new Mesh(s.shape.wood, wood));
+    pivot.children.forEach((c) => { c.frustumCulled = false; });
+    const auto = renderer.autoClear, gl = renderer.getContext() as WebGL2RenderingContext;
+    renderer.autoClear = false;
+    renderer.setClearColor(new Color(Math.sqrt(clear.r), Math.sqrt(clear.g), Math.sqrt(clear.b)), 0);
+    for (let view = 0; view < 2; view++) {
+      const tile = TILE[this.quality], slot = s.slot + view, x = (slot % COLUMNS) * tile, y = Math.floor(slot / COLUMNS) * tile;
+      pivot.rotation.y = -view * Math.PI * 0.5; pivot.updateMatrixWorld(true);
+      atlas.viewport.set(x, y, tile, tile); atlas.scissor.set(x, y, tile, tile); atlas.scissorTest = true;
+      renderer.setRenderTarget(atlas);
+      for (const t of atlas.textures) t.generateMipmaps = last && view === 1;
+      renderer.clear();
+      // Ön çarpımlı alfada iki saydam arka plan da sıfırdır.
+      if (!renderer.getContextAttributes().premultipliedAlpha) gl.clearBufferfv(gl.COLOR, 1, [0.5, 0.7, 0.8, 0]);
+      renderer.render(scene, camera);
+    }
+    renderer.autoClear = auto;
+    spent.push(leaf, wood);
     this.eye.value.copy(eye);
     renderer.setClearColor(old, oldAlpha);
   }
@@ -339,7 +348,7 @@ export class Trees implements System {
     let k = 0;
     for (const s of this.species) for (let i = 0; i < s.places.length; i += STRIDE, k++) { root.set(s.places.subarray(i, i + 4), k * 4); card.set([s.slot, s.shape.frame, s.places[i + 4]!], k * 3); }
     g.setAttribute('aRoot', new InstancedBufferAttribute(root, 4)); g.setAttribute('aCard', new InstancedBufferAttribute(card, 3)); g.instanceCount = n;
-    const uniforms = { ...paintUniforms, uColor: { value: this.targets[0]!.texture }, uNormal: { value: this.targets[1]!.texture }, uFade: this.fade, uEye: this.eye };
+    const uniforms = { ...paintUniforms, uColor: { value: this.atlas.textures[0]! }, uNormal: { value: this.atlas.textures[1]! }, uFade: this.fade, uEye: this.eye };
     const mesh = new Mesh(g, new ShaderMaterial({ vertexShader: FAR_VERTEX, fragmentShader: FAR_FRAGMENT, uniforms, side: DoubleSide }));
     mesh.customDepthMaterial = new ShaderMaterial({ vertexShader: FAR_VERTEX, fragmentShader: FAR_DEPTH, uniforms, side: DoubleSide, defines: { FLAT: 1 } });
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.name = 'uzak ağaç';
@@ -352,8 +361,8 @@ export class Trees implements System {
     this.quality = q;
     if (resize) {
       this.cancelAtlas();
-      if (this.targets[0]!.width !== TILE[q] * COLUMNS && this.species.length) {
-        this.pending = { targets: this.makeTargets(TILE[q]), spent: [], next: 0 };
+      if (this.atlas.width !== TILE[q] * COLUMNS && this.species.length) {
+        this.pending = { atlas: this.makeAtlas(TILE[q]), spent: [], next: 0 };
       }
       for (const s of this.species) {
         const count = Math.min(s.places.length / STRIDE, NEAR_MOST[q]);
@@ -375,7 +384,7 @@ export class Trees implements System {
 
   private cancelAtlas(): void {
     if (!this.pending) return;
-    this.pending.targets.forEach((t) => t.dispose());
+    this.pending.atlas.dispose();
     this.pending.spent.forEach((m) => m.dispose());
     this.pending = undefined;
   }
@@ -384,13 +393,13 @@ export class Trees implements System {
   private advanceAtlas(): void {
     const job = this.pending!;
     const species = this.species[job.next++]!;
-    this.bake(species, job.spent, job.next === this.species.length, job.targets);
+    this.bake(species, job.spent, job.next === this.species.length, job.atlas);
     this.ctx.renderer.setRenderTarget(null);
     if (job.next < this.species.length) return;
-    this.targets.forEach((t) => t.dispose());
-    this.targets = job.targets;
+    this.atlas.dispose();
+    this.atlas = job.atlas;
     const u = this.far.material.uniforms;
-    u.uColor!.value = this.targets[0]!.texture; u.uNormal!.value = this.targets[1]!.texture;
+    u.uColor!.value = this.atlas.textures[0]!; u.uNormal!.value = this.atlas.textures[1]!;
     job.spent.forEach((m) => m.dispose());
     this.pending = undefined;
   }
@@ -421,6 +430,6 @@ export class Trees implements System {
       this.ctx.scene.remove(m); m.geometry.dispose(); m.customDepthMaterial?.dispose(); (m.material as Material).dispose(); m.dispose();
     }
     this.ctx.scene.remove(this.far); this.far.geometry.dispose(); this.far.material.dispose(); this.far.customDepthMaterial!.dispose();
-    this.leaves.dispose(); this.grain.dispose(); this.targets.forEach((t) => t.dispose());
+    this.leaves.dispose(); this.grain.dispose(); this.atlas.dispose();
   }
 }

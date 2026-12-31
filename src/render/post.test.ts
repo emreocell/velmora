@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector2, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { type BufferGeometry, type Mesh, type RawShaderMaterial, PerspectiveCamera, Scene, Vector2, Vector3, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { expect, it } from 'vitest';
 import { Post } from './post';
 
@@ -40,5 +40,41 @@ it.each(['low', 'mid', 'high', 'ultra'] as const)('%s ölçek taramasında aynı
   screen.set(1024, 768);
   draw(1);
   expect(seen[0]).not.toBe(original[0]);
+  post.dispose();
+});
+
+it('güneş arkaya geçince iki huzme geçişini ve önceki huzme okumasını atlar', () => {
+  const camera = new PerspectiveCamera(), scene = new Scene(), passes: string[] = [];
+  const r = {
+    info: { autoReset: true }, autoClear: true,
+    getDrawingBufferSize: (v: Vector2) => v.set(1917, 875),
+    initRenderTarget() {}, setRenderTarget() {},
+    render(s: Scene) {
+      if (s === scene) return;
+      const m = (s.children[0] as Mesh<BufferGeometry, RawShaderMaterial>).material;
+      if (m.uniforms.uSun || m.uniforms.uDepth) passes.push('huzme');
+      if (m.uniforms.uBloom) passes.push(m.defines.RAYS ? 'güneşli' : 'ton');
+    },
+  } as unknown as WebGLRenderer;
+  const post = new Post(r, 'high'), sun = new Vector3(0, 0, -1);
+  post.render(scene, camera, sun, 1);
+  post.render(scene, camera, sun.negate(), 1);
+  post.render(scene, camera, sun.negate(), 0);
+  post.render(scene, camera, sun, 1);
+  expect(passes).toEqual(['huzme', 'huzme', 'güneşli', 'ton', 'ton', 'huzme', 'huzme', 'güneşli']);
+  post.dispose();
+});
+
+it('tam ekran üçgeni renk hedefini silmeden yazar, sahnenin temizleme ayarını korur', () => {
+  const scene = new Scene(), states: boolean[] = [];
+  const r = {
+    info: { autoReset: true }, autoClear: true, getDrawingBufferSize: (v: Vector2) => v.set(960, 540),
+    initRenderTarget() {}, setRenderTarget() {}, render() { states.push(r.autoClear); },
+  } as unknown as WebGLRenderer;
+  const post = new Post(r, 'mid');
+  post.render(scene, new PerspectiveCamera(), new Vector3(0, 0, -1), 1);
+  expect(states[0]).toBe(true);
+  expect(states.slice(1).every(v => !v)).toBe(true);
+  expect(r.autoClear).toBe(true);
   post.dispose();
 });

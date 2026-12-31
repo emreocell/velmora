@@ -128,3 +128,34 @@ it('köprü uçları tutar', () => {
 it('aynı veri aynı yerleşimi kurar', () => {
   for (const { site, placed } of built) expect(planSite(field, site)).toEqual(placed);
 });
+
+it('fener burnunda korkuluğun iki ayağı da zemini izler', () => {
+  const { placed, ground } = built.find(({ site }) => site.id === 'fener-burnu')!;
+  const rails = placed.filter((p) => p.part.endsWith('/korkuluk'));
+  expect(rails).toHaveLength(8);
+  for (const p of rails) for (const c of base(p, 3)) expect(ground(c.x, c.z) - c.y, label(p)).toBeLessThan(0.2);
+});
+
+it('su değirmeninin sandığı kuru ve düz yerde durur', () => {
+  const { placed, ground } = built.find(({ site }) => site.id === 'dere')!;
+  const crate = placed.find((p) => p.part === 'koy/sandik' && p.x > 80)!;
+  for (const c of base(crate, 3)) {
+    expect(c.y).toBeGreaterThan(field.waterAt(c.x, c.z));
+    expect(ground(c.x, c.z) - c.y).toBeLessThan(0.2);
+  }
+});
+
+it('kütüphane duraklarında döşeme ayakları örtmez', () => {
+  for (const a of ANCHORS.filter((p) => p.region === 'rootlibrary' && p.use === 'npc' && !p.lift)) {
+    const floor = placeY(field, a);
+    for (const s of near(a.x, a.z)) if (name(s).includes('/avlu-tasi') && over(s, a.x, a.z, BODY))
+      expect(s.top - floor, a.id).toBeLessThan(0.05);
+  }
+});
+
+it('batı kulübesinin basamakları çan meydanına taşmaz', () => {
+  const { site, placed } = built.find(({ site }) => site.id === 'canlar')!;
+  const [x, z, radius] = site.arena![0]!;
+  const hut = placed.find((p) => p.part === 'koy3/dis-ev' && p.x < x)!;
+  for (const foot of base(hut, 3)) expect(Math.hypot(foot.x - x, foot.z - z)).toBeGreaterThan(radius);
+});

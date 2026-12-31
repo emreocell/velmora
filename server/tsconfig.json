@@ -1,1 +1,1 @@
-{ "extends": "../tsconfig.json", "compilerOptions": { "types": ["node"], "erasableSyntaxOnly": true, "verbatimModuleSyntax": true }, "include": ["."] }
+{ "extends": "../tsconfig.json", "compilerOptions": { "types": ["node", "vite/client"], "verbatimModuleSyntax": true }, "include": ["."] }

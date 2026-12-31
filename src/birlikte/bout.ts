@@ -42,7 +42,8 @@ export class Bout implements System {
   /** Koltuk sırasıyla kahramanlar. */ readonly crowd: (Combatant | undefined)[] = [];
   /** Ekranların dinlediği haberler; Bout kendi işini bitirince çağırır. */ hooks: CoopEvents = {};
   /** Kaldırılabilecek kadar yakındaki düşen. */ near: Seat | -1 = -1;
-  /** Koruyucu iniyor. */ loading = false;
+  private travelling = false;
+  get loading(): boolean { return this.client.busy || this.travelling; }
   private readonly herald: Herald;
   private readonly gestures = new Gestures();
   private readonly toll = new Toll();
@@ -72,8 +73,8 @@ export class Bout implements System {
       ctx.events.on('combat:death', ({ target }) => { if (target === player) this.fall(); }),
     ];
     client.events = {
-      room: () => { this.player.dyed = client.seat; this.hooks.room?.(); }, crew: () => { this.mates.muster(); void this.travel(client.kind); this.hooks.crew?.(); },
-      match: (phase, was) => { this.turn(phase, was); this.hooks.match?.(phase, was); }, tally: () => this.hooks.tally?.(),
+      room: () => { this.player.dyed = client.seat; this.hooks.room?.(); }, crew: () => { if (!client.busy) { this.mates.muster(); void this.travel(client.kind); } this.hooks.crew?.(); },
+      match: (phase, was) => { if (!client.busy) { this.turn(phase, was); this.hooks.match?.(phase, was); } }, tally: () => this.hooks.tally?.(),
       cast: (seat, c) => { this.mates.at(seat).spells?.begin(c, client.server - c.t); this.hooks.cast?.(seat, c); }, drop: (seat, n) => this.mates.at(seat).spells?.drop(n),
       react: (m) => { if (m.seat === client.seat) this.answer(m.id, new Vector3(...m.p), new Vector3(...m.d)); this.hooks.react?.(m); },
       guard: (g) => this.mirror.hear(g, client.server), act: (a) => this.mirror.act(a), erupt: (e) => this.mirror.erupt(e),
@@ -81,8 +82,8 @@ export class Bout implements System {
       no: (why) => this.hooks.no?.(why), lost: () => this.hooks.lost?.(),
     };
   }
-  /** Kahramanlar yan yana, hazırlıkta. */ get meeting(): boolean { return this.client.phase === 'lobby'; }
-  get fighting(): boolean { return this.client.phase === 'fight'; }
+  /** Kahramanlar yan yana, hazırlıkta. */ get meeting(): boolean { return this.client.busy || this.client.phase === 'lobby'; }
+  get fighting(): boolean { return !this.client.busy && this.client.phase === 'fight'; }
   /** Koruyucunun baktığı koltuk. */ get watched(): number { return !this.fighting ? -1 : this.hosting() ? this.keeper.heed.who : this.mirror.who; }
 
   get world(): GameContext { return this.game.ctx; }
@@ -95,12 +96,29 @@ export class Bout implements System {
 
   /** Yolculuğu perde örter; yeni yerin yapıları yerleşince söz biter. */
   moving: (go: () => void) => Promise<void> = (go) => { go(); return Promise.resolve(); };
-  /** Seçilen koruyucunun yerine gidilir. */
-  async travel(kind: Kind): Promise<void> {
-    const { lair } = this; if (this.bound === kind) return; this.bound = kind; this.loading = true;
+  /** İlk yerleşim ve ısınma sırasında değişmiş olabilecek son oda. */
+  arrange(fallback: Kind): Promise<void> {
+    this.mates.muster();
+    return this.journey(this.client.code ? this.client.kind : fallback);
+  }
+  /** Isınma sırasında duyulan son evreyi bir kez işle. */
+  beginScene(): void {
+    const { client } = this;
+    client.building(false);
+    if (client.phase === 'lobby') return;
+    if (this.fighting) this.begin();
+    this.turn(client.phase, 'lobby'); this.hooks.match?.(client.phase, 'lobby');
+  }
+  travel(kind: Kind): Promise<void> { return this.client.busy ? Promise.resolve() : this.journey(kind); }
+  private async journey(kind: Kind): Promise<void> {
+    const { lair, client } = this; if (this.bound === kind) return;
+    this.bound = kind; this.travelling = true; client.departing();
     await this.moving(() => { this.mates.face(null); lair.go(kind); this.gather(); }); if (this.bound !== kind) return;
-    const pack = await lair.call(); if (!pack) return;
-    this.loading = false; this.mates.face(pack.foe); this.client.loaded(kind); this.gather();
+    const pack = await lair.call(); if (!pack || this.bound !== kind) return;
+    this.travelling = false; this.mates.face(pack.foe); this.gather();
+    // Sürmekte olan dövüşe gelen konuk izleyerek katılır.
+    if (!client.busy && !this.hosting() && client.playing) this.mirror.own(lair.raise());
+    client.loaded(kind);
   }
   /** Herkes yayda, kameraya dönük. */
   private gather(): void { this.stand(true); this.player.hp = this.player.maxHp; }

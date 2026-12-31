@@ -1,0 +1,23 @@
+{{name}}
+Copyright 2026 {{author}}
+{{authorUrl}}
+
+This product includes {{name}} by {{author}} ({{authorUrl}}), {{adres}}
+
+If you publish this project or something built from it, keep this notice with it.
+A line like the one above in your credits or README is enough.
+
+The licence in LICENSE covers the code and the artwork made for this project.
+It does not cover:
+
+- The name {{name}} and its logo. Give your own version its own name.
+- Music, voices and sounds (public/audio) and the films (public/film,
+  public/site/anime, public/site/film). They were made with AI services whose own
+  terms may apply. Replace them in anything you publish.
+- Work by other people, which keeps its own licence:
+  - Horse model: "Akhal-Teke Stallion - Rigged & Animated 3D Model" by Animal
+    Animator (https://sketchfab.com/animalanimator), CC BY 4.0, modified.
+  - Hero movement: Universal Animation Library 1 and 2 by Quaternius, CC0 1.0.
+  - Typefaces: Grenze Gotisch, Faculty Glyphic, Hanken Grotesk and Alegreya Sans,
+    SIL Open Font License 1.1 (texts in public/ui/yazi).
+  - three.js and Trystero, MIT.

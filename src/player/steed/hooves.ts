@@ -1,9 +1,9 @@
-/** Nal evresi: sesi, tozu, çiçeği ve kameranın salınımını klibin gerçek basışlarına bağlar. Evreler `lab=at&basis=1` ile ölçülür. */
-import { GAITS, type Gait } from '../../creatures/at/gait';
+/** Nal evresi: sesi, tozu, çiçeği ve kameranın salınımını klibin gerçek basışlarına bağlar. Sabit evreleri ses labı kullanır. */
+import type { Gait } from '../../creatures/at/gait';
 
-interface Beat { /** Nalın yere değdiği evre, 0..1. */ at: number; /** Gövdenin ortasından ileri ve sağa, m. */ fore: number; side: number; gain: number }
+interface Beat { /** Nalın yere değdiği evre, 0..1. */ at: number; foot: number; /** Gövdenin ortasından ileri ve sağa, m. */ fore: number; side: number; gain: number }
 const FORE = 1.31, HIND = 0.02, SIDE = 0.17;
-const beat = (at: number, end: number, side: number, gain: number): Beat => ({ at, fore: end, side: side * SIDE, gain });
+const beat = (at: number, end: number, side: number, gain: number): Beat => ({ at, foot: (end === FORE ? 0 : 2) + Number(side > 0), fore: end, side: side * SIDE, gain });
 /** Yürüyüş dört eşit, tırıs iki çapraz, eşkin üç, dörtnal dört kümeli vuruş; en ağırı gövdeyi taşıyan ayak. */
 export const BEATS: Record<Gait, readonly Beat[]> = {
   yuruyus: [beat(0.215, FORE, -1, 0.5), beat(0.435, HIND, 1, 0.4), beat(0.715, FORE, 1, 0.5), beat(0.96, HIND, -1, 0.4)],
@@ -14,16 +14,19 @@ export const BEATS: Record<Gait, readonly Beat[]> = {
 };
 
 export class Hooves {
-  private phase = 0;
-  private clip = '';
+  private readonly previous = new Float64Array(4);
+  private known = false;
 
-  /** `phase` çalan klibin evresi; geçilen vuruşlarda `strike` çağrılır. */
-  update(clip: string, phase: number, strike: (b: Beat) => void): void {
-    const beats = BEATS[clip as Gait] as readonly Beat[] | undefined, known = this.clip in GAITS, from = this.phase;
-    this.clip = clip; this.phase = phase;
-    if (!beats || !known || phase === from) return;
-    const to = phase < from ? phase + 1 : phase;
-    for (const b of beats) if ((b.at > from && b.at <= to) || (b.at + 1 > from && b.at + 1 <= to)) strike(b);
+  /** Karışımda da aynı nalı izle. Uzayan uçuşta basış biraz gecikir. */
+  update(clip: string, contacts: ArrayLike<number> | null, strike: (b: Beat) => void): void {
+    const beats = BEATS[clip as Gait];
+    if (!contacts || !beats) { this.known = false; return; }
+    if (this.known) for (const b of beats) {
+      const was = this.previous[b.foot]!, now = contacts[b.foot]!;
+      if (was < 0 && now >= 0 && now - was < 0.5) strike(b);
+    }
+    this.previous.set(contacts);
+    this.known = true;
   }
 }
 export type { Beat };

@@ -26,16 +26,19 @@ export class GameAudio implements System, AudioBus {
   readonly id = 'audio';
   private live: { ctx: AudioContext; engine: Engine; speech: Speech } | null = null;
   private buffers?: Bank;
+  private closed = false;
+  private hiding?: ReturnType<typeof setTimeout>;
 
   /** Örnekler sessiz bir bağlamda hazırlanır. Canlı çıkış yine ilk dokunuşta açılır. */
   async prepare(): Promise<void> {
-    if (this.live || typeof OfflineAudioContext === 'undefined') return;
+    if (this.closed || this.live || typeof OfflineAudioContext === 'undefined') return;
     let bank: Bank;
     try { bank = new Bank(new OfflineAudioContext(2, 1, BUFFER_RATE)); }
     catch { return; }
     for (const color of ['white', 'pink', 'brown', 'dust'] as const) {
       bank.noise(color, false); bank.noise(color, true);
       await new Promise((done) => { setTimeout(done); });
+      if (this.closed || this.live) return;
     }
     bank.impulse('open');
     if (!this.live) this.buffers = bank;
@@ -102,6 +105,7 @@ export class GameAudio implements System, AudioBus {
     const { voices } = engine;
     try {
       const { files, music = {} } = await (await fetch(MANIFEST)).json() as Manifest;
+      if (this.live?.ctx !== ctx) return;
       engine.score = new Score(music, streaming(ctx, engine.mixer.buses.music, 'audio/'));
       await Promise.all(Object.entries(files).filter(([id]) => !lookup(id)?.sound.own).map(async ([id, f]) => { voices.files.set(id, { buffer: await ctx.decodeAudioData(await (await fetch(`audio/${f.src}`)).arrayBuffer()), gain: f.gain, from: f.from }); }));
     } catch (e) { console.warn('ses kaydı okunamadı, üretilen ses çalacak', e); }
@@ -126,11 +130,18 @@ export class GameAudio implements System, AudioBus {
   }
 
   private readonly onVisibility = (): void => {
+    clearTimeout(this.hiding);
     if (!this.live) return; const { ctx, engine } = this.live;
-    if (!document.hidden) { void ctx.resume().then(() => engine.mixer.setVolume('master', this.volumes.get('master') ?? 1)); return; }
-    engine.mixer.setVolume('master', 0); setTimeout(() => { if (document.hidden) void ctx.suspend(); }, HIDE_FADE * 4000);
+    if (!document.hidden) { void ctx.resume().then(() => { if (this.live?.ctx === ctx && !document.hidden) engine.mixer.setVolume('master', this.volumes.get('master') ?? 1); }); return; }
+    engine.mixer.setVolume('master', 0); this.hiding = setTimeout(() => { if (document.hidden) void ctx.suspend(); }, HIDE_FADE * 4000);
   };
-  dispose(): void { this.buffers = undefined; for (const f of this.off) f(); this.off.length = 0; this.live?.engine.score?.dispose(); void this.live?.ctx.close(); this.live = null; }
+  dispose(): void {
+    this.closed = true; clearTimeout(this.hiding); this.buffers = undefined; this.game = null;
+    for (const f of this.off) f(); this.off.length = 0;
+    if (!this.live) return;
+    const { speech, engine, ctx } = this.live; this.live = null;
+    speech.say([]); engine.score?.dispose(); engine.mixer.dispose(); void ctx.close();
+  }
 }
 
 export const createAudio = (): GameAudio => new GameAudio();

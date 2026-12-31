@@ -1,11 +1,12 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SpellCast, SpellDef } from '../contracts';
-import { warmActs } from './act';
+import { Act, warmActs } from './act';
 import { ATTACK_ACTS, HELD_ACTS, STRIKE_ACTS } from './attacks';
-import { PLUNGES, REACTIONS } from './balance';
+import { PLUNGES, REACTIONS, SPELLS } from './balance';
 import { ACTS, REACTION_CASTS, REACTION_IDS } from './book';
-import { disposePools } from './pool';
+import { disposePools, poolOf } from './pool';
+import { atRank } from './spells/mastery';
 import { GATHERING, HELD_SPELLS } from './spells/held';
 import { disposeStorm } from './spells/staff-storm';
 import { Puppet, fingerprint, stubCanvas, testWorld, watchLeaks } from './testkit';
@@ -33,6 +34,34 @@ const run = (s: Subject, seed: number) => {
 
 describe('büyüler, mühürler, tepkimeler ve temel saldırılar', () => {
   beforeAll(stubCanvas);
+  it('ilk usta atışı hazır diskleri kullanır, boyu üst üste ya da sonraki atışa geçmez', () => {
+    const { ctx } = world(12), fire = ACTS.find(d => d.id === 'staff-fire')!;
+    const cast = (rank: number) => atRank(fire, rank).cast(ctx, aimAt(12, 3));
+    warmActs(ctx, [fire], false);
+    const parts = poolOf(ctx).group.children, count = parts.length;
+    const wide = cast(4), discs = parts.filter(o => o.scale.x === 1.16);
+    expect(discs).toHaveLength(2);
+    expect(parts).toHaveLength(count);
+    const top = cast(5);
+    expect(parts.filter(o => o.scale.x === 1.38)).toHaveLength(2);
+    expect(discs.every(o => o.scale.x === 1.16)).toBe(true);
+    wide.dispose();
+    const plain = cast(1);
+    expect(discs.every(o => o.scale.equals(new Vector3(1, 1, 1)))).toBe(true);
+    plain.dispose(); top.dispose(); disposePools(ctx);
+  });
+  it('alan sorgusu kendi listesini yeniler, iç içe vuruşlar hedef atlamaz', () => {
+    const { ctx, units } = world(2), aim = aimAt(2, 3), one = () => new Act(ctx, aim, 'staff-fire', SPELLS['staff-fire'], () => () => {});
+    const a = one(), b = one(), seen: string[] = [];
+    const first = a.around(aim.target);
+    expect(first).toEqual(units); expect(b.around(aim.target)).not.toBe(first);
+    units[0]!.hit = () => { seen.push('a'); b.around(aim.target); };
+    units[1]!.hit = () => { seen.push('b'); };
+    a.blast(aim.target); expect(seen).toEqual(['a', 'b']);
+    units.pop(); const next = a.around(aim.target);
+    expect(next).toEqual(units); expect(next === first).toBe(true);
+    a.dispose(); b.dispose(); disposePools(ctx);
+  });
   it.each(SUBJECTS)('$id: aynı tohum aynı sonuç, başka tohum başka resim', (s) => {
     const a = run(s, 5), b = run(s, 5), c = run(s, 6);
     expect(a.log).toEqual(b.log); expect(a.print).toBe(b.print); expect(a.print).not.toBe(c.print);

@@ -1,0 +1,44 @@
+name: Bug report / Hata bildirimi
+description: Something in the game or on the site does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. English or Turkish, both are fine.
+        For a security problem, do not file an issue: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+      description: What did you see, and what did you expect? A screenshot or a short video helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we repeat it? / Nasıl tekrarlanır?
+      placeholder: |
+        1. ...
+        2. ...
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where? / Nerede?
+      options:
+        - Story / Hikâye
+        - Duel / Düello
+        - Teams / Takım
+        - Together against a guardian / Birlikte
+        - Weekly guardian / Haftanın koruyucusu
+        - Website / Site
+        - Running the code / Kodu çalıştırırken
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser, device and graphics card / Tarayıcı, cihaz ve ekran kartı
+      placeholder: Chrome 150, Windows 11, RTX 3060
+    validations:
+      required: true

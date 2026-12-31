@@ -8,9 +8,9 @@ export const WORDS = {
   lead: t('İki, üç ya da dört gezgin, tek koruyucu. Kalabalık arttıkça o da güçlenir.', 'Two, three or four wanderers, one guardian. The more you are, the stronger it grows.'),
   spar: t('Robotla dene', 'Try it with a robot'),
   sparring: t('Robot yola çıktı…', 'The robot is on its way…'),
-  guardian: t('Koruyucu', 'Guardian'),
+  guardian: t('Koruyucu', 'Guardian'), pick: t('Koruyucunu seç', 'Choose your guardian'),
   spoiler: t('Bu koruyucuları hikâyeden önce görmek istemeyebilirsin.', 'You may not want to meet these guardians before the story does.'),
-  hostPicks: t('Koruyucuyu odayı kuran seçer.', 'Whoever opened the room picks the guardian.'),
+  hostPicks: t('Koruyucuyu odanın ilk oyuncusu seçer.', 'The first player in the room picks the guardian.'),
   share: t('Bu kodu ya da bağlantıyı arkadaşlarına gönder. Dört kişiye kadar yer var.', 'Send this code or the link to your friends. There is room for four.'),
   coming: t('Koruyucu yerine geliyor…', 'The guardian is settling in…'),
   toss: t('Herkes hazır olunca dövüş başlar.', 'The fight starts once everyone is ready.'),
@@ -46,6 +46,11 @@ export const WORDS = {
   giveUp: t('Dövüşten ayrıl', 'Leave the fight'),
 } satisfies Record<string, Localized>;
 
+/** Oda sunucudaysa giden kişi değil, odanın kendisidir. */
+export const SERVED: Partial<Record<Trouble, Localized>> = {
+  closed: t('Oda kapandı. Yeni bir oda açıp yeniden deneyebilirsin.', 'The room has closed. Open a new one and try again.'),
+  lost: t('Odaya yeniden ulaşılamadı. Dövüş burada bitti.', 'Could not reach the room again. The fight ends here.'),
+};
 /** Ev sahibi giderse dövüş biter; söz bunu açık açık söyler. */
 export const TROUBLE: Partial<Record<Trouble, Localized>> = {
   closed: t('Odayı kuran ayrıldı. Koruyucu onun oyununda yaşıyordu, dövüş burada bitti.', 'The one who opened the room has left. The guardian lived in their game, so the fight ends here.'),

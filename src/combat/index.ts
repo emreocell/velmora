@@ -49,7 +49,6 @@ const BOOK = new Map<string, SpellDef>([...ALL, ...HELD_SPELLS].map((s) => [s.id
 const BLOWS: Record<string, Row> = { ...ATTACKS, ...CHARGED, ...PLUNGES, ...MOUNTED };
 const rows: Record<string, Row> = { ...SPELLS, ...HELD, ...SEALS, ...BLOWS };
 const way = new THREE.Vector3();
-const found: Combatant[] = [];
 
 /** `hold`: yükleme, ikinci kademe dolunca 1. `tier`: dolan kademe. `loading`: süren yükleme, saldırı ya da büyü. */
 export interface CombatSystemState { weapon: Weapon; mana: number; readonly draw: number; readonly hold: number; readonly tier: 0 | 1 | 2; readonly loading: Hold | null; readonly plunging: PlungePhase | null; ready(id: string): number }
@@ -86,7 +85,8 @@ export class CombatSystem implements System, CombatSystemState {
 
   constructor(private readonly host: CombatHost) {}
 
-  private get hero(): Combatant | undefined { return heroIn(this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', found)); }
+  private readonly found: Combatant[] = [];
+  private get hero(): Combatant | undefined { return heroIn(this.ctx.combat.query(this.host.focus, HERO_NEAR, 'player', this.found)); }
   get loading(): Hold | null { return this.charging; }
   /** El dolu: yeni vuruş bekler. */ get busy(): boolean { return this.now < this.busyUntil; }
   get hold(): number { return this.charging?.load.share ?? 0; }
@@ -121,12 +121,12 @@ export class CombatSystem implements System, CombatSystemState {
     const hero = this.hero; if (!hero) this.rest(); else if (this.drop) this.follow(realDt, hero); else this.listen(hero);
     for (let i = 0; i < this.live.length; i++) this.live[i]!.update(realDt);
     for (let i = this.live.length; i--;) if (this.live[i]!.done) this.live.splice(i, 1);
-    for (const r of this.due.splice(0)) this.live.push(castReaction(this.ctx, r.id, r.point, r.dir, ++this.casts, r.power));
-    for (const e of this.echoes.splice(0)) this.live.push(castEcho(this.ctx, e.element, e.rank, e.point, e.dir, e.radius, ++this.casts, mightOf(e.rank)));
+    if (this.due.length) for (const r of this.due.splice(0)) this.live.push(castReaction(this.ctx, r.id, r.point, r.dir, ++this.casts, r.power));
+    if (this.echoes.length) for (const e of this.echoes.splice(0)) this.live.push(castEcho(this.ctx, e.element, e.rank, e.point, e.dir, e.radius, ++this.casts, mightOf(e.rank)));
     feelOf(this.ctx).update(realDt);
   }
 
-  dispose(): void { for (const s of this.stops) s(); for (const s of this.live) s.dispose(); this.live.length = this.due.length = this.echoes.length = 0; this.reactions.clear(); feelOf(this.ctx).reset(); disposePools(this.ctx); disposeStorm(this.ctx); }
+  dispose(): void { this.found.length = 0; for (const s of this.stops) s(); for (const s of this.live) s.dispose(); this.live.length = this.due.length = this.echoes.length = 0; this.reactions.clear(); feelOf(this.ctx).reset(); disposePools(this.ctx); disposeStorm(this.ctx); }
 
   /** Yarım kalan her büyü ve vuruş söner; beklemeler sürer. */
   clear(): void { this.rest(); for (const s of this.live) s.dispose(); this.live.length = this.due.length = this.echoes.length = 0; this.rising = this.pledge = null; this.trading = false; this.reactions.clear(); this.busyUntil = this.now; feelOf(this.ctx).reset(); }

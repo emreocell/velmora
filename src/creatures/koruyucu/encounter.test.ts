@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { paintUniforms } from '../../render/uniforms';
+import { watchLeaks } from '../../combat/testkit';
 import type { Damage } from '../../contracts';
 import { CliffCrane } from '../cliff-crane';
 import { FrostStag } from '../frost-stag';
@@ -27,6 +29,15 @@ async function arena(unit: Guardian, at = new Vector3(0, 0, -11)) {
 }
 
 describe.each(Object.keys(KINDS))('%s', (kind) => {
+  it('dövüş ortasında kapanınca ağları, dokuları ve savaş kaydını bırakır', async () => {
+    const unit = KINDS[kind]!(), { scene, step, ctx } = await arena(unit);
+    step(.5);
+    const left = watchLeaks(scene, new Set(Object.values(paintUniforms).map(u => u.value)));
+    unit.dispose();
+    expect(ctx.combat.query(unit.position, 60, 'enemy', [])).not.toContain(unit);
+    expect(scene.children).toHaveLength(0);
+    expect(left()).toBe(0);
+  });
   it('dağarcığı geniş, hazırlığı okunur, modeli bütçede', async () => {
     const unit = KINDS[kind]!(), { faces } = await arena(unit);
     expect(unit.moves.length).toBeGreaterThanOrEqual(6);

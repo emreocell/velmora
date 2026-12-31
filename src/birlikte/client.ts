@@ -22,6 +22,8 @@ export class CoopClient extends Speaker<ClientMsg, ServerMsg> {
   gear: Gear = { ...DEFAULT_GEAR };
   ready = false;
   kind: Kind = KINDS[0];
+  /** Açılacak odanın koruyucusu. */ wish: Kind | null = null;
+  /** Koruyucuyu seçen koltuk. */ private lead: Seat = OWNER;
   crew: (Member | null)[] = SEATS.map(() => null);
   stands: (Stand | null)[] = SEATS.map(() => null);
   /** Son duyurunun oda saati; düşenin süresi ondan akar. */ private bandAt = 0;
@@ -31,9 +33,12 @@ export class CoopClient extends Speaker<ClientMsg, ServerMsg> {
   result: { seconds: number; rows: Row[] } | null = null;
   events: CoopEvents = {};
   private set = '';
+  private buildingScene = false;
+  get busy(): boolean { return this.buildingScene; }
+  private get pending(): boolean { return this.busy || this.set !== this.kind; }
   private fallen = false;
 
-  /** Odayı kuran: koruyucuyu o seçer. */ get owner(): boolean { return this.seat === OWNER; }
+  /** Koruyucuyu o seçer: odayı kuran; sunucudaki odada o giderse sıradaki. */ get owner(): boolean { return this.seat === this.lead; }
   get stand(): Stand['s'] { return this.stands[this.seat]?.s ?? 'up'; }
   get left(): number { return this.until === Infinity ? -1 : Math.max(0, this.until - this.server); }
   /** Düşenin kalan süresi, sn; kaldırılırken durur. */ remain(seat: number): number { const s = this.stands[seat]; return s?.s !== 'down' ? 0 : s.by === -1 ? Math.max(0, s.left - (this.server - this.bandAt)) : s.left; }
@@ -42,19 +47,29 @@ export class CoopClient extends Speaker<ClientMsg, ServerMsg> {
   /** Odadaki başkaları. */ get company(): number { return this.crew.filter((m, s) => m && s !== this.seat).length; }
 
   protected readonly parse = parseServer;
-  protected knock(code: string, name: string, key: string): ClientMsg { return { k: 'join', v: VERSION, code, name, key }; }
+  protected knock(code: string, name: string, key: string): ClientMsg { return { k: 'join', v: VERSION, code, name, key, ...(!code && this.wish && { kind: this.wish }) }; }
   protected entering(): void {}
   protected seated(m: RoomMsg): void { this.seat = m.seat as Seat; this.wear(this.gear, this.ready); if (this.fallen) this.send({ k: 'fell' }); this.events.room?.(); }
   protected renewed(): void { for (const m of this.mates) { m.track.clear(); m.hp = 1; } this.fallen = false; }
   protected refused(why: Refusal): void { this.events.no?.(why); }
   protected dropped(): void { this.events.lost?.(); }
-  protected forget(): void { this.ready = this.fallen = false; this.seat = OWNER; this.crew.fill(null); this.stands.fill(null); this.phase = 'lobby'; this.until = Infinity; this.result = null; for (const m of this.mates) m.track.clear(); }
+  protected forget(): void { this.ready = this.fallen = false; this.seat = this.lead = OWNER; this.crew.fill(null); this.stands.fill(null); this.phase = 'lobby'; this.until = Infinity; this.result = null; for (const m of this.mates) m.track.clear(); }
 
-  wear(gear: Gear, ready: boolean): void { this.gear = readGear(gear); this.ready = ready; this.send({ k: 'gear', gear: this.gear, ready, set: this.set }); }
+  /** Seçim yerelde kalır. Sahne ve seçilen koruyucu gelince aynı iletiyle duyurulur. */
+  building(on: boolean): void {
+    if (on === this.busy) return;
+    this.buildingScene = on;
+    if (this.inRoom) this.wear(this.gear, this.ready);
+  }
+  wear(gear: Gear, ready: boolean): void {
+    this.gear = readGear(gear); this.ready = ready;
+    this.send({ k: 'gear', gear: this.gear, ready: ready && !this.pending, set: this.busy ? '' : this.set });
+  }
+  departing(): void { this.set = ''; }
   /** Koruyucunun modeli bu ekranda hazır. */
-  loaded(kind: Kind): void { if (this.set === kind) return; this.set = kind; if (this.inRoom) this.wear(this.gear, this.ready); }
+  loaded(kind: Kind): void { if (this.set === kind) return; this.set = kind; if (this.inRoom && !this.busy) this.wear(this.gear, this.ready); }
   choose(kind: Kind): void { if (this.inRoom) this.send({ k: 'kind', kind }); }
-  again(): void { this.ready = true; this.send({ k: 'again' }); }
+  again(): void { this.ready = true; if (!this.pending) this.send({ k: 'again' }); }
   pose(p: Omit<Bearing, 't'>): void { this.send({ k: 'pose', t: this.stamp(), ...p }); }
   cast(c: Omit<Cast, 'n' | 't'>): number { const n = ++this.shots; this.send({ k: 'cast', n, t: this.server, ...c }); return n; }
   drop(n: number): void { this.send({ k: 'drop', n }); }
@@ -65,7 +80,9 @@ export class CoopClient extends Speaker<ClientMsg, ServerMsg> {
   protected take(m: ServerMsg): void {
     const { events } = this;
     switch (m.k) {
-      case 'crew': this.crew = m.seats; this.kind = m.kind; this.ready = m.seats[this.seat]?.ready ?? false; events.crew?.(); return;
+      case 'crew':
+        if (this.kind !== m.kind || !this.pending) this.ready = m.seats[this.seat]?.ready ?? false;
+        this.crew = m.seats; this.kind = m.kind; this.lead = m.lead; events.crew?.(); return;
       case 'match': { const was = this.phase; this.phase = m.phase; this.until = m.left < 0 ? Infinity : m.now + m.left; if (was !== m.phase) { if (m.phase === 'count') this.result = null; events.match?.(m.phase, was); } return; }
       case 'band': this.bandAt = m.now; this.muster(m.stands); return;
       case 'tally': this.result = { seconds: m.seconds, rows: m.rows }; events.tally?.(); return;

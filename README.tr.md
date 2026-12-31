@@ -239,7 +239,13 @@ At değiştirildi: gövdesi sadeleştirildi ve yeniden oranlandı, dokuları ba�
 
 Hikâye filmleri, müzik, seslendirme ve çizimlerin bir kısmı yapay zekâ modelleriyle üretildi.
 
-Oyunun kendi kodu ve çizimleri için henüz lisans dosyası yok.
+## Lisans
+
+Kodu al, değiştir, kendi işini kur, para da kazanabilirsin. Başlıca şart: [Emre Öcel](https://emreocel.com) adını taşıyan [NOTICE](NOTICE) dosyası yanında kalsın. Tam metin [Apache License 2.0](LICENSE).
+
+Müzik, konuşmalar, sesler ve filmler bunun dışında. Oyunun adı ve logosu da öyle. Listesi [NOTICE](NOTICE) içinde.
+
+Yardım etmek istersen [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md) ile başla.
 
 <p align="center">
   <br>

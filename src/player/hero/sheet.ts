@@ -64,7 +64,7 @@ export class Sheet {
   /** Bağlanma duruşunda, bir kez: her düğümün kapsüllerden kendi uzaklığı. */
   measure(): void {
     this.skin(); this.place();
-    for (const c of this.bodies) for (let i = 0; i < this.count; i++) { const t = along(this.goal, i, c.from, c.to), r = lerp(c.r0, c.r1, t); c.own[i] = Math.min(1, (gap / r) * 0.985); }
+    for (const c of this.bodies) for (let i = 0; i < this.count; i++) { const t = along(this.goal, i, c.from, c.to), r = lerp(c.r0, c.r1, t); c.own[i] = Math.min(1, (off.length() / r) * 0.985); }
   }
   /** Dikili hâlde en alçak düğümün yüksekliği, m. */ get hem(): number { let low = Infinity; for (let i = 1; i < this.rest.length; i += 3) low = Math.min(low, this.rest[i]!); return low; }
   reset(): void { this.fresh = true; this.carry = 0; }
@@ -85,11 +85,12 @@ export class Sheet {
 
   /** Dünya matrisleri güncelken. */
   update(dt: number, w: Weather): void {
-    this.skin(); this.place(); this.pace(dt);
-    if (this.fresh) { this.pos.set(this.goal); this.prev.set(this.goal); this.fresh = false; for (let s = 0; s < SETTLE; s++) this.step(w, 1); }
+    this.pace(dt);
     this.carry = Math.min(this.carry + dt, this.h * MOST_STEPS); const steps = Math.floor(this.carry / this.h + SLACK); this.carry -= steps * this.h;
+    if (!this.fresh && !steps) { this.follow(this.pinned); return; }
+    this.skin(); this.place();
+    if (this.fresh) { this.pos.set(this.goal); this.prev.set(this.goal); this.fresh = false; for (let s = 0; s < SETTLE; s++) this.step(w, 1); }
     for (let s = 0; s < steps; s++) this.step(w, (s + 1) / steps);
-    if (steps === 0) for (let i = 0; i < this.pinned * 3; i++) this.pos[i] = this.goal[i]!;
     this.flush();
   }
   /** Kare süresine göre adımı seçer; adım değişirse düğümlerin hızı korunur. */
@@ -100,15 +101,22 @@ export class Sheet {
     this.h = h;
   }
   /** Savrulmadan iskelete uyar: uzaktaki bedenin küçük kumaşları. */
-  sew(): void { this.skin(); this.pos.set(this.goal); this.prev.set(this.goal); this.flush(); }
+  sew(): void { this.follow(this.count); this.prev.set(this.goal); }
+  /** Fizik adımı yoksa yalnız dikili kısım hareket eder. */
+  private follow(count: number): void {
+    this.skin(count);
+    let moved = false;
+    for (let k = 0; k < count * 3; k++) if (this.pos[k] !== this.goal[k]) { this.pos[k] = this.goal[k]!; moved = true; }
+    if (moved) this.flush();
+  }
   /** Düğümleri ekran kartına yollar. */
   flush(): void { const { texels, pos } = this; for (let i = 0, k = 0; k < pos.length; i += 4, k += 3) { texels[i] = pos[k]!; texels[i + 1] = pos[k + 1]!; texels[i + 2] = pos[k + 2]!; } this.uniforms.uNodes.value.needsUpdate = true; }
   /** Düğümlerin iskelete dikili yeri. */
-  private skin(): void {
+  private skin(count = this.count): void {
     const { bones, boneInverses } = this.skeleton; inverse.copy(this.root.matrixWorld).invert();
     for (const b of this.used) this.mats[b]!.multiplyMatrices(inverse, bones[b]!.matrixWorld).multiply(boneInverses[b]!);
     const { rest, goal, joints, weights } = this;
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0; i < count; i++) {
       const k = i * 3, x = rest[k]!, y = rest[k + 1]!, z = rest[k + 2]!; let ox = 0, oy = 0, oz = 0;
       for (let q = i * 4; q < i * 4 + 4; q++) { const w = weights[q]!; if (w === 0) continue; const m = this.mats[joints[q]!]!.elements; ox += w * (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!); oy += w * (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!); oz += w * (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!); }
       goal[k] = ox; goal[k + 1] = oy; goal[k + 2] = oz;
@@ -152,36 +160,41 @@ export class Sheet {
       const { from, to } = c, radius = Math.max(c.r0, c.r1);
       const low = Math.min(from.y, to.y) - radius, high = Math.max(from.y, to.y) + radius;
       const left = Math.min(from.x, to.x) - radius, right = Math.max(from.x, to.x) + radius;
+      const back = Math.min(from.z, to.z) - radius, front = Math.max(from.z, to.z) + radius;
       for (let i = pinned; i < count; i++) {
         const k = i * 3, y = pos[k + 1]!, x = pos[k]!;
-        if (y < low || y > high || x < left || x > right) continue;
+        if (y < low || y > high || x < left || x > right || pos[k + 2]! < back || pos[k + 2]! > front) continue;
         const t = along(pos, i, from, to), r = lerp(c.r0, c.r1, t) * c.own[i]!;
-        if (gap < r && gap >= 1e-5) this.shove(k, (r - gap) / gap);
+        this.shove(k, r);
       }
     }
     const loose = lerp(1, CROUP.free, saddled), croup = CROUP.radius * saddled;
     for (let i = pinned; i < count; i++) {
       const k = i * 3;
-      if (croup > 0) { along(pos, i, CROUP.from, CROUP.to); if (gap < croup && gap > 1e-5) this.shove(k, (croup - gap) / gap); }
-      if (stray < Infinity) { const x = pos[k]! - goal[k]!, y = pos[k + 1]! - goal[k + 1]!, z = pos[k + 2]! - goal[k + 2]!, d = Math.hypot(x, y, z), most = stray * loose * Math.floor(i / this.cols) / (this.rows - 1) + 0.004; if (d > most) { const s = most / d; pos[k] = goal[k]! + x * s; pos[k + 1] = goal[k + 1]! + y * s; pos[k + 2] = goal[k + 2]! + z * s; } }
+      if (croup > 0) { along(pos, i, CROUP.from, CROUP.to); this.shove(k, croup); }
+      if (stray < Infinity) { const x = pos[k]! - goal[k]!, y = pos[k + 1]! - goal[k + 1]!, z = pos[k + 2]! - goal[k + 2]!, d2 = x * x + y * y + z * z, most = stray * loose * Math.floor(i / this.cols) / (this.rows - 1) + 0.004; if (d2 > most * most) { const s = most / Math.sqrt(d2); pos[k] = goal[k]! + x * s; pos[k + 1] = goal[k + 1]! + y * s; pos[k + 2] = goal[k + 2]! + z * s; } }
       if (pos[k + 1]! < floor + clear) { pos[k + 1] = floor + clear; prev[k] = lerp(prev[k]!, pos[k]!, 0.4); prev[k + 2] = lerp(prev[k + 2]!, pos[k + 2]!, 0.4); }
     }
   }
   /** `off` boyunca iter; hızının çoğu söner. */
-  private shove(k: number, s: number): void { for (let a = 0; a < 3; a++) { const m = off.getComponent(a) * s; this.pos[k + a]! += m; this.prev[k + a]! += m * 0.7; } }
+  private shove(k: number, radius: number): void {
+    const d2 = off.lengthSq();
+    if (!(d2 < radius * radius && d2 >= 1e-10)) return;
+    const gap = Math.sqrt(d2), s = (radius - gap) / gap;
+    for (let a = 0; a < 3; a++) { const m = off.getComponent(a) * s; this.pos[k + a]! += m; this.prev[k + a]! += m * 0.7; }
+  }
   private normals(): void {
     const { pos, nrm, rows, cols } = this, side = this.uniforms.uGrid.value.z;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    for (let r = this.pinned / cols; r < rows; r++) for (let c = 0; c < cols; c++) {
       const k = (r * cols + c) * 3, l = (r * cols + Math.max(0, c - 1)) * 3, m = (r * cols + Math.min(cols - 1, c + 1)) * 3, u = (Math.max(0, r - 1) * cols + c) * 3, d = (Math.min(rows - 1, r + 1) * cols + c) * 3;
       const ax = pos[m]! - pos[l]!, ay = pos[m + 1]! - pos[l + 1]!, az = pos[m + 2]! - pos[l + 2]!, bx = pos[d]! - pos[u]!, by = pos[d + 1]! - pos[u + 1]!, bz = pos[d + 2]! - pos[u + 2]!;
-      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, s = side / (Math.hypot(x, y, z) || 1); nrm[k] = x * s; nrm[k + 1] = y * s; nrm[k + 2] = z * s;
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, s = side / (Math.sqrt(x * x + y * y + z * z) || 1); nrm[k] = x * s; nrm[k + 1] = y * s; nrm[k + 2] = z * s;
     }
   }
 }
-/** Düğümün kapsül eksenindeki payı; uzaklığı `gap`e, yönü `off`a yazılır. */
+/** Düğümün kapsül eksenindeki payı; eksenden farkı `off`a yazılır. */
 function along(p: Float32Array, i: number, a: Vector3, b: Vector3): number {
   const k = i * 3, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, x = p[k]! - a.x, y = p[k + 1]! - a.y, z = p[k + 2]! - a.z, t = clamp((x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
-  off.set(x - dx * t, y - dy * t, z - dz * t); gap = off.length(); return t;
+  off.set(x - dx * t, y - dy * t, z - dz * t); return t;
 }
-let gap = 0;
 const off = new Vector3(), air = new Vector3(), push = new Vector3(), inverse = new Matrix4();

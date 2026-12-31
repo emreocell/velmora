@@ -21,7 +21,7 @@ export const WORDS = {
   joining: t('Odaya giriliyor…', 'Joining the room…'),
   sparring: t('Robot halkaya geliyor…', 'The robot is on its way…'),
   settings: t('Ayarlar', 'Settings'),
-  home: t('Ana ekrana dön', 'Back to the main screen'),
+  home: t('Ana ekrana dön', 'Back to the main screen'), back: t('‹ Ana ekran', '‹ Main menu'),
   room: t('Oda', 'Room'),
   practice: t('Deneme', 'Practice'),
   share: t('Bu kodu ya da bağlantıyı arkadaşına gönder.', 'Send this code or the link to your friend.'),

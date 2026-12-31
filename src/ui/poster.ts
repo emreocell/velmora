@@ -1,131 +1,18 @@
-/** Final afişi: oyuncunun son çizgisi kişisel mühre döner, fırça fırça boyanmış göğe asılır. Aynı çizgi hep aynı afişi verir. */
+/** Final afişi: kahramanın buğday tarlasındaki gerçek fotoğrafı. Oyuncunun son çizgisi, silahının ucundan göğe ince bir ışık mührü olarak açılır. Aynı çizgi hep aynı mührü verir. */
 import { GAME, fill } from '../config';
-import type { Element, Lang, Weapon } from '../contracts';
+import type { Element, Lang } from '../contracts';
 import { QUESTS, REGION_NAMES } from '../story/quests';
 import type { Finale } from '.';
-import { SIGNS, SPELLS, glyph } from './glyphs';
-import { CHALK, ELEMENT_COLOR, SHADE, TAU, clamp01, dab, hash, label, mix, noise, pen, sequence, smooth } from './ink';
+import { ELEMENT_COLOR, TAU, h, sequence, smooth } from './ink';
+import { drawName } from './logo';
 import { TEXT } from './metin';
 
 export const POSTER_W = 1080, POSTER_H = 1350;
-const CX = 540, CY = 468, R = 352, HORIZON = 868, SUN_X = 800, HERO_X = 452, HERO_H = 158;
+type Picture = HTMLCanvasElement | HTMLImageElement;
+/** Oyunun çektiği resim. `sky`: göğün göründüğü yer beyaz, önünü kapatan her şey siyah. `tip`: silahın ucu, 0..1. */
+export interface Portrait { picture: Picture; sky: Picture; tip: { x: number; y: number } }
 type Ctx = CanvasRenderingContext2D;
 type Point = { x: number; y: number };
-type Rgb = [number, number, number];
-
-const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
-const blendRgb = (a: Rgb, b: Rgb, t: number): Rgb => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
-const css = ([r, g, b]: Rgb, light = 1): string => `rgb(${Math.min(255, r * light) | 0} ${Math.min(255, g * light) | 0} ${Math.min(255, b * light) | 0})`;
-const ramp = (stops: [number, string][]): ((t: number) => Rgb) => {
-  const list = stops.map(([at, hex]) => [at, rgb(hex)] as const);
-  return (t) => {
-    const i = Math.max(1, list.findIndex(([at]) => at >= t)), [a, from] = list[i - 1]!, [b, to] = list[i]!;
-    return blendRgb(from, to, clamp01((t - a) / (b - a)));
-  };
-};
-const SKY = ramp([[0, '#1D2350'], [0.3, '#30376F'], [0.52, '#5C4C86'], [0.7, '#A9687F'], [0.84, '#EDA268'], [1, '#FFE2A3'], [2, '#FFE2A3']]);
-const FIELD = ramp([[0, '#F2C766'], [0.1, '#C98F3C'], [0.3, '#6E5248'], [0.6, '#3A3560'], [1, '#262C55'], [2, '#262C55']]);
-const RIDGES = [{ y: 806, tall: 84, far: '#9C7FA6', seed: 3 }, { y: 838, tall: 74, far: '#6D659B', seed: 8 }, { y: 872, tall: 52, far: '#474C86', seed: 14 }];
-const HAIRS = 5;
-
-/** Kıllı fırça darbesi: yan yana ince, hafif farklı tonda çizgiler. */
-function stroke(c: Ctx, x: number, y: number, angle: number, length: number, width: number, color: Rgb, bend: number, next: () => number): void {
-  const dx = Math.cos(angle), dy = Math.sin(angle), hair = width / HAIRS;
-  c.lineWidth = hair * 1.5;
-  for (let i = 0; i < HAIRS; i++) {
-    const off = (i - (HAIRS - 1) / 2) * hair, a = -length / 2 + next() * length * 0.22, b = length / 2 - next() * length * 0.22;
-    c.strokeStyle = css(color, 0.93 + next() * 0.14);
-    c.beginPath();
-    c.moveTo(x + dx * a - dy * off, y + dy * a + dx * off);
-    c.quadraticCurveTo(x - dy * (off + bend), y + dx * (off + bend), x + dx * b - dy * off, y + dy * b + dx * off);
-    c.stroke();
-  }
-}
-
-const skyAt = (x: number, y: number): Rgb => SKY(y / HORIZON + noise(x / 170, 3) * 0.05 + noise(y / 60, 5) * 0.03 + 0.14 * Math.exp(-(((x - SUN_X) / 330) ** 2)) * smooth(y / HORIZON - 0.2));
-
-/** Gök, mührün çevresinde dönen darbelerle boyanır; ufka yaklaştıkça yatışır. */
-function sky(c: Ctx, next: () => number): void {
-  for (const [count, long, wide] of [[1500, 190, 40], [5200, 96, 15], [3000, 58, 7]] as const) for (let i = 0; i < count; i++) {
-    const x = next() * (POSTER_W + 80) - 40, y = next() * (HORIZON + 40), d = Math.hypot(x - CX, y - CY), calm = smooth((y - 560) / 240);
-    const around = Math.atan2(y - CY, x - CX) + TAU / 4 + (next() - 0.5) * 0.3, turn = Math.sin(around) * (1 - calm), angle = Math.atan2(turn, Math.cos(around) * (1 - calm) + (Math.cos(around) < 0 ? -calm : calm));
-    const light = 1 + 0.2 * Math.exp(-(((d - R) / 90) ** 2)) + (next() - 0.5) * 0.16;
-    c.globalAlpha = 0.5 + next() * 0.4;
-    const color = skyAt(x + (next() - 0.5) * 60, y + (next() - 0.5) * 60);
-    stroke(c, x, y, angle, long * (0.6 + next() * 0.7), wide * (0.6 + next() * 0.6), [color[0] * light, color[1] * light, color[2] * light], ((-long * long) / (8 * Math.max(120, d))) * (1 - calm), next);
-  }
-  c.globalAlpha = 1;
-}
-
-const LIT = rgb('#FFE9BC'), WARM = rgb('#E79A7C'), DUSK = rgb('#6A5289');
-/** Bulut kümesi: güneşe bakan yanı aydınlık, altı mor. */
-function cloud(c: Ctx, x: number, y: number, size: number, next: () => number): void {
-  const toSun = Math.sign(SUN_X - x) || 1;
-  for (let i = 0; i < 17; i++) {
-    const u = next() * 2 - 1, r = size * (0.2 + 0.26 * next()) * (1.1 - Math.abs(u) * 0.7), px = x + u * size * 1.35, py = y - (1 - u * u) * size * 0.42 * next();
-    for (let j = 0; j < 46; j++) {
-      const a = next() * TAU, d = Math.sqrt(next()) * r, sx = px + Math.cos(a) * d, sy = py + Math.sin(a) * d * 0.62, facing = (Math.cos(a) * toSun * 0.75 - Math.sin(a) * 0.6) * (d / r);
-      const color = facing > 0 ? blendRgb(WARM, LIT, clamp01(facing * 1.5)) : blendRgb(WARM, DUSK, clamp01(-facing * 1.7));
-      c.globalAlpha = 0.34 + next() * 0.3;
-      stroke(c, sx, sy, a + TAU / 4, r * 0.62, r * 0.17, color, -r * 0.09, next);
-    }
-  }
-  c.globalAlpha = 1;
-}
-
-function ridge(c: Ctx, { y, tall, far, seed }: (typeof RIDGES)[number], next: () => number): void {
-  const body = rgb(far), top = (x: number): number => y - tall * (0.55 + 0.7 * noise(x / 150, seed) + 0.28 * noise(x / 47, seed + 1) + 0.09 * noise(x / 13, seed + 2));
-  c.beginPath(); c.moveTo(0, POSTER_H);
-  for (let x = 0; x <= POSTER_W; x += 3) c.lineTo(x, top(x));
-  c.lineTo(POSTER_W, POSTER_H); c.fillStyle = far; c.fill();
-  c.save(); c.clip();
-  for (let i = 0; i < 1500; i++) {
-    const x = next() * POSTER_W, slope = top(x + 9) - top(x - 9), lit = slope * Math.sign(SUN_X - x) > 0, depth = next() ** 1.6;
-    c.globalAlpha = (1 - depth) * 0.55;
-    stroke(c, x, top(x) + depth * 120, Math.atan2(slope, 18) + (lit ? 0.5 : -0.5), 34, 8, lit ? blendRgb(body, LIT, 0.42) : blendRgb(body, rgb(SHADE), 0.4), 2, next);
-  }
-  c.restore(); c.globalAlpha = 1;
-}
-
-const hill = (x: number): number => 906 - 46 * Math.exp(-(((x - HERO_X) / 250) ** 2)) + noise(x / 120, 21) * 9 + (x / POSTER_W) * 16;
-/** Başak tepesi; yazının durduğu yere doğru koyulaşır. */
-function field(c: Ctx, next: () => number): void {
-  c.beginPath(); c.moveTo(0, POSTER_H);
-  for (let x = 0; x <= POSTER_W; x += 4) c.lineTo(x, hill(x));
-  c.lineTo(POSTER_W, POSTER_H); c.fillStyle = css(FIELD(0.5)); c.fill();
-  const rows = 9000;
-  for (let i = 0; i < rows; i++) {
-    const depth = i / rows, x = next() * POSTER_W, y = hill(x) + depth * (POSTER_H - 880) + 8, sway = noise(x / 90 + depth * 6, 31) * 0.35, tall = 16 + depth * 50;
-    const sun = Math.exp(-(((x - SUN_X) / 380) ** 2)), color = FIELD(clamp01(depth * 1.25 + (1 - sun) * 0.07 + (next() - 0.5) * 0.12));
-    c.globalAlpha = 0.75; c.lineWidth = 1.5 + depth * 4.5; c.strokeStyle = css(color, 0.85 + next() * 0.35);
-    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + sway * tall * 0.3, y - tall * 0.6, x + sway * tall + (next() - 0.5) * 8, y - tall); c.stroke();
-  }
-  c.globalAlpha = 1;
-}
-
-/** Sırtı dönük kahraman; güneş yanından ince ışık. Kutu 100 birim boy, ayak y=0. */
-const FIGURE: [path: string, color: string][] = [
-  ['M-8 -36 L-11 -2 L-13 1 L-4 1 L-2 -34 Z M1 -34 L5 -1 L4 1 L14 1 L11 -3 L10 -36 Z', '#2A2348'],
-  ['M-13 -70 C-20 -58 -23 -48 -20 -38 L-16 -38 C-16 -48 -13 -56 -8 -64 Z', '#5A4038'],
-  ['M-11 -74 C-15 -58 -15 -46 -13 -32 L13 -31 C15 -46 15 -60 11 -74 Z', '#6B4A34'],
-  ['M-5 -81 C-14 -77 -17 -66 -19 -47 C-12 -42 -4 -45 3 -41 C13 -36 23 -41 33 -35 C25 -50 17 -72 7 -80 Z', '#31573A'],
-  ['M-7 -92 C-9 -103 8 -105 10 -93 C12 -87 9 -80 4 -79 C-2 -78 -7 -82 -7 -92 Z', '#3B2A34'],
-];
-function figure(c: Ctx): Point {
-  const k = HERO_H / 100, x = HERO_X, y = hill(HERO_X) + 10;
-  c.save(); c.translate(x, y); c.scale(k, k);
-  for (const [d, color] of FIGURE) {
-    const path = new Path2D(d);
-    c.fillStyle = color; c.fill(path);
-    c.save(); c.clip(path); c.translate(-1.5, 1); c.strokeStyle = '#FFD890'; c.lineWidth = 2.4; c.globalAlpha = 0.85; c.stroke(path);
-    c.translate(-7, 3); c.strokeStyle = color; c.globalAlpha = 0.9; c.lineWidth = 11; c.stroke(path); c.restore();
-  }
-  c.lineCap = 'round'; c.lineWidth = 2.6; c.strokeStyle = '#2E2136'; c.beginPath(); c.moveTo(-19, 2); c.quadraticCurveTo(-22, -50, -18, -104); c.stroke();
-  c.lineWidth = 0.9; c.strokeStyle = '#FFD890'; c.beginPath(); c.moveTo(-18, 0); c.quadraticCurveTo(-21, -50, -17.4, -102); c.stroke();
-  c.lineWidth = 3; c.strokeStyle = CHALK; c.shadowColor = CHALK; c.shadowBlur = 26; c.beginPath(); c.arc(-17, -114, 9.5, 2, 6.4); c.stroke();
-  c.restore();
-  return { x: x - 17 * k, y: y - 116 * k };
-}
 
 /** Çizgiyi kendi ana yönüne yatırır: u 0..1 boyunca, v aynı ölçekte enine. */
 export function straighten(line: readonly Point[]): { u: number; v: number }[] {
@@ -139,58 +26,103 @@ export function straighten(line: readonly Point[]): { u: number; v: number }[] {
 }
 const seedOf = (line: readonly Point[]): number => straighten(line).reduce((s, p) => (Math.imul(s, 31) + Math.round(p.u * 400) + Math.round(p.v * 400) * 7) >>> 0, 17) % 100000;
 
-const PETAL_FROM = 0.2, PETAL_TO = 0.9, FOLDS_MIN = 5, FOLDS_SPREAD = 4;
-function seal(c: Ctx, finale: Finale, seed: number, next: () => number): void {
-  const petal = straighten(finale.line), folds = FOLDS_MIN + (seed % FOLDS_SPREAD), reach = PETAL_TO - PETAL_FROM, wide = Math.min(1.25, 0.62 / Math.max(0.05, ...petal.map((p) => Math.abs(p.v))));
-  const copy = (turn: number, mirror: number, scale: number, width: number): void => {
-    const cos = Math.cos(turn), sin = Math.sin(turn), last = petal.length - 1;
-    petal.forEach((p, i) => {
-      const r = (PETAL_FROM + p.u * reach) * R * scale, v = p.v * mirror * wide * reach * R * scale;
-      pen.to(CX + cos * r - sin * v, CY + sin * r + cos * v, width * (0.3 + 0.7 * smooth(Math.min(i, last - i) / (last * 0.12))));
-    });
-    pen.lift();
-  };
-  const glow = (blur: number, alpha: number, shade: number): void => { c.save(); c.shadowColor = '#FFDf9A'; c.shadowBlur = blur; pen.ink(c, CHALK, alpha, shade); c.restore(); };
+/** Mührün göğe asıldığı yer ve yarıçapı; yaprak sayısı ve en çok açıldığı pay. */
+const SEAL = { x: 540, y: 618, r: 300, folds: 6, spread: 4, wide: 0.3 };
+/** Adın taban çizgisi ve eni. */
+const NAME = { y: 283, wide: 700 };
+const GLOW = '#FFCF7A';
 
-  for (let i = 0; i < folds; i++) copy(-TAU / 4 + ((i + 0.5) / folds) * TAU, -1, 0.74, 1.8);
-  pen.ink(c, CHALK, 0.5, 0.4);
-  for (let i = 0; i < folds; i++) { copy(-TAU / 4 + (i / folds) * TAU, -1, 1, 2); }
-  pen.ink(c, CHALK, 0.62, 0.5);
-  for (let i = 1; i < folds; i++) copy(-TAU / 4 + (i / folds) * TAU, 1, 1, 3.4);
-  glow(12, 0.95, 0.8);
-  copy(-TAU / 4, 1, 1, 6.5); glow(30, 1, 1);
-
-  pen.circle(CX, CY, R, 4.4, 3); pen.circle(CX, CY, R - 11, 1.8, 5); pen.circle(CX, CY, R + 26, 1.6, 7); pen.circle(CX, CY, R * PETAL_FROM * 0.86, 2.4, 9); pen.circle(CX, CY, R * PETAL_FROM * 0.7, 1.4, 11);
-  for (let i = 0; i < folds * 24; i++) { const a = (i / (folds * 24)) * TAU, long = i % 24 === 0 ? 26 : i % 4 === 0 ? 15 : 8; pen.line(CX + Math.cos(a) * R, CY + Math.sin(a) * R, CX + Math.cos(a) * (R + long), CY + Math.sin(a) * (R + long), 1.7, i, 0); }
-  pen.glyph(glyph(SIGNS.star), CX, CY, R * 0.19, 3); glow(16, 1, 0.8);
-
-  finale.spells.forEach((id, i) => {
-    const [weapon, element] = id.split('.') as [Weapon, Element], a = TAU / 8 + (i / finale.spells.length) * TAU, x = CX + Math.cos(a) * (R + 13), y = CY + Math.sin(a) * (R + 13);
-    dab(c, x, y, 55, 1, i); dab(c, x, y, 48, 1, i + 1);
-    pen.circle(x, y, 45, 2.8, 20 + i); pen.circle(x, y, 51, 1.3, 30 + i); pen.ink(c);
-    pen.glyph(glyph(SPELLS[weapon][element]), x, y, 58, 3.6); pen.ink(c, ELEMENT_COLOR[element]);
-  });
-  for (let i = 0; i < 90; i++) { const x = next() * POSTER_W, y = next() * 640, far = Math.hypot(x - CX, y - CY); if (far > R + 60) pen.glyph(glyph(SIGNS.star), x, y, 6 + next() ** 4 * 34, 1.8); }
-  pen.ink(c, CHALK, 0.85, 0);
+function star(c: Ctx, x: number, y: number, r: number, color: string, alpha = 1): void {
+  const halo = c.createRadialGradient(x, y, 0, x, y, r * 2.4);
+  halo.addColorStop(0, `${color}aa`); halo.addColorStop(0.3, `${color}33`); halo.addColorStop(1, `${color}00`);
+  c.globalAlpha = alpha; c.fillStyle = halo; c.beginPath(); c.arc(x, y, r * 2.4, 0, TAU); c.fill();
+  c.fillStyle = '#FFFDF2'; c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, d = i % 2 ? r * 0.1 : r * (i % 4 ? 0.6 : 1); c[i ? 'lineTo' : 'moveTo'](x + Math.sin(a) * d, y - Math.cos(a) * d); }
+  c.fill();
 }
 
-export function drawPoster(canvas: HTMLCanvasElement, finale: Finale, lang: Lang): void {
-  canvas.width = POSTER_W; canvas.height = POSTER_H;
-  const c = canvas.getContext('2d')!, seed = seedOf(finale.line), next = sequence(seed + 1);
-  c.lineCap = 'butt';
-  sky(c, next);
-  for (const [x, y, size] of [[90, 742, 120], [985, 700, 150], [330, 790, 80], [690, 800, 92], [1010, 500, 64], [40, 560, 58]] as const) cloud(c, x, y, size, next);
-  for (const r of RIDGES) ridge(c, r, next);
-  c.lineCap = 'round'; seal(c, finale, seed, next); c.lineCap = 'butt';
-  field(c, next);
-  const tip = figure(c);
-  for (let i = 0; i < 60; i++) { const t = hash(seed + i), y = mix(tip.y, CY + R + 30, t); pen.circle(tip.x + noise(t * 5, 2) * 16 + (next() - 0.5) * 14, y, 0.8 + next() * 1.6, 1.2, i); }
-  pen.ink(c, CHALK, 0.9, 0);
+/** Çizgi ve aynadaki eşi bir yaprak olur, yapraklar ortadan açılır. Siyah üstüne ışık olarak çizilir; resme perde kipinde eklenince parlak bulutun arkasında kalmış gibi erir. */
+function seal(c: Ctx, finale: Finale, tip: Point | null): void {
+  const seed = seedOf(finale.line), next = sequence(seed + 1), folds = SEAL.folds + (seed % SEAL.spread), { r: R } = SEAL, line = straighten(finale.line);
+  // Yaprağın iki ucu eksene oturur ki eşiyle buluşsun.
+  const first = line[0]!, last = line[line.length - 1]!, run = last.u - first.u || 1, petal = line.map((p) => ({ u: p.u, v: p.v - first.v - ((last.v - first.v) * (p.u - first.u)) / run }));
+  const wide = Math.min(1.6, SEAL.wide / Math.max(0.05, ...petal.map((p) => Math.abs(p.v))));
+  const trace = (turn: number, mirror: 1 | -1, scale: number): void => {
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    petal.forEach((p, i) => { const u = p.u * R * scale, v = p.v * mirror * wide * R * scale; c[i ? 'lineTo' : 'moveTo'](cos * u - sin * v, sin * u + cos * v); });
+  };
+  const all = (mirror: 1 | -1, scale: number, off = 0): void => { for (let k = 0; k < folds; k++) trace(-TAU / 4 + ((k + off) / folds) * TAU, mirror, scale); };
+  const ray = c.createRadialGradient(0, 0, 0, 0, 0, R); ray.addColorStop(0, '#FFF3C9'); ray.addColorStop(0.45, '#FFE9B8a0'); ray.addColorStop(1, '#FFF8E0');
+  const ink = (width: number, alpha: number, blur: number, path: () => void): void => {
+    c.globalAlpha = alpha; c.lineWidth = width; c.strokeStyle = ray; c.shadowColor = GLOW; c.shadowBlur = blur; c.beginPath(); path(); c.stroke();
+  };
+  c.save(); c.translate(SEAL.x, SEAL.y); c.lineJoin = c.lineCap = 'round'; c.globalCompositeOperation = 'lighter';
+  const haze = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.25); haze.addColorStop(0, '#FFCF7A40'); haze.addColorStop(0.6, '#FFCF7A16'); haze.addColorStop(1, '#FFCF7A00');
+  c.fillStyle = haze; c.fillRect(-R * 1.3, -R * 1.3, R * 2.6, R * 2.6);
+  ink(5, 0.16, 34, () => { all(1, 1); all(-1, 1); });
+  ink(1.1, 0.5, 5, () => { all(1, 0.6, 0.5); all(-1, 0.6, 0.5); });
+  ink(1.5, 0.75, 8, () => all(-1, 1));
+  ink(2.1, 1, 12, () => all(1, 1));
+  // Uçları bağlayan ince yaylar yıldız haritası gibi yer yer kesiktir.
+  ink(1.1, 0.55, 5, () => { for (let k = 0; k < folds; k++) { const a = -TAU / 4 + (k / folds) * TAU, open = 0.1 + next() * 0.12; c.moveTo(Math.cos(a + open) * R, Math.sin(a + open) * R); c.arc(0, 0, R, a + open, a + TAU / folds - 0.1 - next() * 0.12); } });
+  // Silahın ucundan mührün ortasına giden iplik: çizgiyi o çekmiştir.
+  const x = (tip?.x ?? 0) - SEAL.x, y = (tip?.y ?? 0) - SEAL.y;
+  if (tip) ink(1.8, 0.9, 12, () => { c.moveTo(x, y); c.quadraticCurveTo(x * 0.62 + y * 0.3, y * 0.62 - x * 0.3 - 40, 0, 0); });
+  c.shadowBlur = 0;
+  // En çok kullanılan büyüler: yaprak uçlarında elementinin renginde birer yıldız.
+  for (let k = 0; k < folds; k++) {
+    const a = -TAU / 4 + (k / folds) * TAU, element = finale.spells[k]?.split('.')[1] as Element | undefined;
+    star(c, Math.cos(a) * R, Math.sin(a) * R, element ? 24 : 13, element ? ELEMENT_COLOR[element] : GLOW);
+  }
+  for (let i = 0; i < 54; i++) { const a = next() * TAU, d = R * (0.2 + next() * 1.35); star(c, Math.cos(a) * d, Math.sin(a) * d, 2 + next() ** 5 * 11, GLOW, 0.9); }
+  star(c, 0, 0, 20, GLOW);
+  c.restore();
+}
 
+/** Resmi, oranını bozmadan kâğıdı dolduracak kadar büyütür. */
+function cover(c: Ctx, from: Picture): void {
+  const { width: w, height: t } = from, k = Math.max(POSTER_W / w, POSTER_H / t);
+  c.drawImage(from, (POSTER_W - w * k) / 2, (POSTER_H - t * k) / 2, w * k, t * k);
+}
+const CREAM = '#FFF6DC', DUSK = '38 22 44';
+/** Yazının altında başakların karardığı yer, yukarıdan pay. */
+const SHADE_FROM = 0.72;
+
+/** `portrait` yoksa kâğıtta yalnız akşam göğü kalır; mühür ve yazı yine basılır. */
+export function drawPoster(canvas: HTMLCanvasElement, finale: Finale, lang: Lang, portrait: Portrait | null): void {
+  canvas.width = POSTER_W; canvas.height = POSTER_H;
+  const c = canvas.getContext('2d')!, light = h('canvas'); light.width = POSTER_W; light.height = POSTER_H;
+  c.imageSmoothingQuality = 'high';
+  if (portrait) cover(c, portrait.picture);
+  else { const sky = c.createLinearGradient(0, 0, 0, POSTER_H); ['#5660C4', '#9C86CC', '#E9A9A6', '#E3B34A'].forEach((s, i) => sky.addColorStop(i / 3, s)); c.fillStyle = sky; c.fillRect(0, 0, POSTER_W, POSTER_H); }
+
+  const l = light.getContext('2d')!; l.fillStyle = '#000'; l.fillRect(0, 0, POSTER_W, POSTER_H);
+  const tip = portrait && { x: portrait.tip.x * POSTER_W, y: portrait.tip.y * POSTER_H };
+  seal(l, finale, tip);
+  if (portrait) { l.globalCompositeOperation = 'multiply'; cover(l, portrait.sky); }
+  // Silahın ucundaki yıldız dağların önündedir; maske onu kesmez.
+  if (tip) { l.globalCompositeOperation = 'lighter'; star(l, tip.x, tip.y, 40, GLOW); l.globalAlpha = 1; }
+  c.globalCompositeOperation = 'screen'; c.drawImage(light, 0, 0); c.globalCompositeOperation = 'source-over';
+
+  const dusk = c.createLinearGradient(0, POSTER_H * SHADE_FROM, 0, POSTER_H);
+  for (let i = 0; i <= 8; i++) dusk.addColorStop(i / 8, `rgb(${DUSK} / ${(smooth(i / 8) * 0.84).toFixed(3)})`);
+  c.fillStyle = dusk; c.fillRect(0, 0, POSTER_W, POSTER_H);
+
+  const say = (text: string, y: number, font: string, alpha = 1): void => { c.font = font; c.globalAlpha = alpha; c.fillText(text, POSTER_W / 2, y); };
+  drawName(c, POSTER_W / 2, NAME.y, NAME.wide);
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = CREAM;
+  c.shadowColor = `rgb(${DUSK} / 0.7)`; c.shadowBlur = 24;
   const at = QUESTS.find((q) => q.id === finale.firstLine), minutes = Math.max(1, Math.round(finale.seconds / 60));
   const facts = [new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(finale.date), `${minutes} ${TEXT.minutes[lang]}`, at && `${TEXT.firstPath[lang]}: ${REGION_NAMES[at.region][lang]}`];
-  label(c, GAME.name, CX, 1092, '600 190px "Grenze Gotisch"');
-  label(c, TEXT.posterClaim[lang], CX, 1190, '500 48px "Grenze Gotisch"');
-  label(c, facts.filter(Boolean).join('   ·   '), CX, 1246, '500 27px "Alegreya Sans"');
-  label(c, `${fill('{{author}}')}   ${GAME.authorUrl.replace('https://', '')}`, CX, 1313, '500 21px "Alegreya Sans"', 'center', 0.85);
+  say(TEXT.posterClaim[lang], 1214, '500 70px "Grenze Gotisch"');
+  say(facts.filter(Boolean).join('  ·  '), 1264, '500 27px "Alegreya Sans"', 0.9);
+  say(`${fill('{{author}}')}  ·  ${GAME.authorUrl.replace('https://', '')}`, 1310, '500 22px "Alegreya Sans"', 0.72);
+  c.globalAlpha = 1; c.shadowBlur = 0;
+}
+
+/** Oyun çizemediğinde basılan hazır fotoğraf ve silahın onun içindeki yeri. */
+const STOCK = { picture: 'afis', sky: 'afis-gok', tip: { x: 0.722, y: 0.404 } };
+export async function stockPortrait(): Promise<Portrait | null> {
+  const load = async (name: string): Promise<HTMLImageElement> => { const img = new Image(); img.src = `${import.meta.env.BASE_URL}img/perde/${name}.avif`; await img.decode(); return img; };
+  try { const [picture, sky] = await Promise.all([load(STOCK.picture), load(STOCK.sky)]); return { picture, sky, tip: STOCK.tip }; } catch { return null; }
 }

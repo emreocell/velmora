@@ -72,8 +72,9 @@ export const grow = (id: SpellId, stage: Stage, k: number): Stage => (a) => {
     return { place: (terrain: Terrain, x: number, z: number, seed: number, turn?: number) => part.place(over(terrain, { heightAt: (px: number, pz: number) => terrain.heightAt(x + (px - x) * k, z + (pz - z) * k) }), x, z, seed, turn) };
   };
   const take = <T extends Part>(key: string, make: () => T): T => {
-    const kind = key.split('-')[0]!; if (kind === 'ground' || kind === 'sigil') { const wide = a.take(`${key}@${k}`, make); return path === 'line' ? wide : over(wide, paint(wide as never) as Record<string, unknown>); }
-    const part = a.take(key, make), lift = ONES[key] ?? KINDS[kind]; return lift ? over(part, lift(part as never) as Record<string, unknown>) : part;
+    const kind = key.split('-')[0]!, part = a.take(key, make);
+    if (kind === 'ground' || kind === 'sigil') return path === 'line' ? part : over(part, paint(part as never) as Record<string, unknown>);
+    const lift = ONES[key] ?? KINDS[kind]; return lift ? over(part, lift(part as never) as Record<string, unknown>) : part;
   };
   return stage(over(a, { take }));
 };

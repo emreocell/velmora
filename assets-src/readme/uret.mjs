@@ -9,7 +9,7 @@ import { pages } from './metin.mjs';
 import { FLOW } from './sozler.mjs';
 
 const args = process.argv.slice(2), at = args.indexOf('--adres'), setting = 'assets-src/readme/ayar.json', OUT = 'docs/readme';
-if (at >= 0) { const [, given = ''] = args.splice(at, 2); if (given && !/^https:\/\/[^\s"<>]+$/.test(given)) { console.error('adres https:// ile başlamalı'); process.exit(2); } writeFileSync(setting, `${JSON.stringify({ adres: given })}\n`); }
+if (at >= 0) { const [, given = ''] = args.splice(at, 2); if (given && !/^https:\/\/[^\s"<>]+$/.test(given)) { console.error('adres https:// ile başlamalı'); process.exit(2); } writeFileSync(setting, `${JSON.stringify({ ...JSON.parse(readFileSync(setting, 'utf8')), adres: given })}\n`); }
 for (const [file, text] of Object.entries(pages())) { writeFileSync(file, text); console.log(file); }
 const only = args.filter((a) => !a.startsWith('--')); if (args.includes('--metin')) process.exit(0);
 

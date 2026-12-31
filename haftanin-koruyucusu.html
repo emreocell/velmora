@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-m="ad">Haftanın koruyucusu · %GAME_NAME%</title>
+<meta name="description" data-m="tanim" content="Her pazartesi yeni bir koruyucu ve yeni bir kural. Tek başına dövüş, süreni ilk 50’ye yazdır.">
+<meta name="theme-color" content="#131A3A">
+%SITE_META%
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/FacultyGlyphic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/ui/yazi/HankenGrotesk.woff2" crossorigin>
+<link rel="stylesheet" href="/src/site/site.css">
+<link rel="stylesheet" href="/src/site/hafta.css">
+</head>
+<body class="hafta">
+<header><a class="logo" href="%BASE_URL%" lang="en">%GAME_NAME%</a><button id="dil"></button></header>
+<main>
+  <section class="haftalik">
+    <img alt="" width="1672" height="941" fetchpriority="high">
+    <div>
+      <p data-m="baslik">Haftanın koruyucusu</p>
+      <h1></h1>
+      <p id="kural"></p>
+      <p class="kalan"><span data-m="kalan">Kalan süre</span> <strong id="saat"></strong></p>
+      <a class="oyna" href="%BASE_URL%oyun?hafta" data-m="oyna">Oyna</a>
+    </div>
+  </section>
+  <div class="defter">
+    <section><h2 data-m="liste">İlk 50</h2><p data-m="aciklama">Tek başına dövüş. En iyi sürenle sıralamaya gir.</p>
+      <div id="bu"></div>
+    </section>
+    <section><h2 data-m="gecen">Geçen haftanın ilk üçü</h2><p id="once"></p>
+      <div id="gecen"></div>
+      <p class="donus" data-m="donus">Her pazartesi İstanbul saatiyle 00.00’da koruyucu ve kural değişir.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/src/site/hafta.ts"></script>
+</body>
+</html>

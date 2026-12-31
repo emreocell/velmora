@@ -7,7 +7,9 @@ import { t, type Lesson } from '../story/types';
 export const TEXT = {
   start: t('Başla', 'Begin'), startOver: t('Kayıt silinsin mi? Bir daha bas', 'Erase your save? Press again'),
   fullMotion: { tr: 'Bu bilgisayarda animasyonlar kapalı, oyun sakin açıldı · Tam hareketi aç', en: 'Animations are off on this computer, so the game is calm · Turn on full motion' },
-  resumeSave: t('Kaldığın yerden sürdür', 'Pick up where you left off'),
+  carryOn: t('Sürdür', 'Continue'), whereLeft: t('Kaldığın yerden', 'From where you left off'), firstStep: t('Yarım kalan göğe ilk adım', 'The first step to an unfinished sky'),
+  painting: t('Dünya çiziliyor…', 'Painting the world…'), soon: t('Dünya hazır olunca başlıyor…', 'Starting once the world is ready…'),
+  story: t('Hikâye', 'Story'), fromStart: t('Baştan başla', 'Start from the beginning'), duelSaid: t('Bir rakip, tek halka', 'One rival, one ring'), coopSaid: t('2-4 gezgin, bir koruyucu', '2-4 wanderers, one guardian'), weekly: t('Haftalık', 'Weekly'), weeklySaid: t('Bu haftanın koruyucusu', 'This week’s guardian'), team: t('Takım', 'Teams'), teamSaid: t('2’ye 2, 3’e 3, mührü tut', '2v2, 3v3, hold the seal'),
   settings: t('Ayarlar', 'Settings'), duel: t('Düello', 'Duel'), coop: t('Birlikte', 'Together'),
   paused: t('Mola', 'A Pause'),
   resume: t('Yola dön', 'Back to the road'),
@@ -33,6 +35,7 @@ export const TEXT = {
   posterHint: t('Son çizgin bir mühre dönüştü. Bu mührün bir eşi daha yok.', 'Your last line became a seal. There is no other like it.'),
   posterClaim: t('Bu göğü ben tamamladım', 'I finished this sky'),
   posterSave: t('Afişi indir', 'Download the poster'),
+  posterShare: t('Paylaş', 'Share'),
   freeRoam: t('Dünyaya dön', 'Return to the world'),
   firstPath: t('ilk yol', 'first path'),
   minutes: t('dakika', 'minutes'),

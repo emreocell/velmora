@@ -1,0 +1,30 @@
+.weekly .hafta { isolation: isolate; background: #141a36; overflow: auto; touch-action: pan-y; font-size: clamp(17px, 1.38vw, 25px); }
+.weekly .portrait, .weekly .hafta::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 56% 40%; z-index: -2; }
+.weekly .hafta::before { content: ''; z-index: -1; background: linear-gradient(90deg, #101631f7, #171f42ce 30%, #1117391a 56%, #1016325c 70%, #101631eb); }
+.weekly-inner { display: flex; align-items: center; justify-content: space-between; padding: 26px 5vw; min-height: 100%; gap: 22px; }
+.weekly .intro { width: min(48vw, 650px); }
+.weekly .hafta h1.display { font-size: clamp(46px, 5.4vw, 90px); padding: .12em 0 .19em; }
+.weekly .gold { color: #ffdc87; }
+.weekly .rule { font-size: 1.18em; max-width: 32ch; }
+.weekly .remaining { margin-top: .9em; }
+.weekly .hafta form { margin-top: 1em; }
+.weekly .hafta label { display: flex; align-items: center; gap: 14px; }
+.weekly .hafta input { width: 12em; max-width: 60%; padding: .25em .6em; color: inherit; background: #0c16327a; border: none; border-bottom: 1px solid #ffdf9c; font: inherit; user-select: text; -webkit-user-select: text; cursor: text; }
+.weekly .hafta .small { margin-top: .35em; font-size: .9em; }
+.weekly .hafta .row { display: flex; align-items: center; gap: 1.35em; margin-top: 1em; }
+.weekly .hafta .begin { background: #f6c963; font-weight: 700; text-shadow: none; color: #202845; padding: .5em 1.35em; border-radius: 3px; }
+.weekly .hafta .begin:hover { background: #ffe09c; }
+.weekly .hafta aside { width: max(260px, 23vw); padding: 1em; background: #1118379e; border-block: 1px solid #ffdf9c80; }
+.weekly .hafta aside h2 { font-size: 2em; margin-bottom: .45em; }
+.weekly .hafta ol { margin: 0; padding: 0; }
+.weekly .hafta li { display: grid; grid-template-columns: 1.5em 1fr auto; gap: .35em; padding: .25em 0; font-variant-numeric: tabular-nums; }
+.weekly .hafta li:first-child { color: #ffdc87; }
+.weekly .hafta bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.weekly .race-clock { position: absolute; top: 16%; width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
+.weekly .race-clock.count { top: 30%; font: 500 72px var(--font-display); }
+@media (max-width: 730px) {
+  .weekly .weekly-inner { flex-direction: column; justify-content: start; padding-top: 25svh; }
+  .weekly .hafta .intro, .weekly .hafta aside { width: 100%; }
+  .weekly .portrait { height: 50svh; }
+  .weekly .hafta::before { background: linear-gradient(transparent 10%, #141a369c 25%, #141a36 49%); }
+}

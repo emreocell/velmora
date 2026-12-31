@@ -1,0 +1,21 @@
+name: Idea / Fikir
+description: Something you would like to see in the game.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is the idea? / Fikrin ne?
+      description: Say what the player would see or do. English or Turkish, both are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it be better? / Neden daha iyi olur?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help / Yardım
+      options:
+        - label: I would like to work on this myself. / Bunu kendim yapmak isterim.

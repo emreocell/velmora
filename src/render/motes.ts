@@ -28,6 +28,8 @@ void main(){
   p += vec3(sin(t * .9 + aSeed.x * 40.), sin(t * .63 + aSeed.y * 50.) * .5, cos(t * .77 + aSeed.z * 45.)) * uSwirl;
   p = mod(p - cameraPosition + uBox * .5, uBox) - uBox * .5;
   float near = length(p), size = mix(uSize.x, uSize.y, aSeed.w * aSeed.w);
+  // Örtme dört köşede de sıfırsa düzlemi hiç açma.
+  if (near <= .35 || near >= uBox * .5) { gl_Position = vec4(2., 2., 2., 1.); return; }
   size = max(size, near * .0016);
   float spin = t * (1.4 + aSeed.y * 2.) + aSeed.x * 6.283, flip = cos(t * 1.9 + aSeed.z * 6.283);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -55,6 +57,7 @@ void main(){
   #else
     float r = length(vQ), e = .55 + .35 * vnoise(vec2(atan(vQ.y, vQ.x) * 1.6 + vS.x * 30., vS.y * 20.)); a = smoothstep(e, e - .2, r);
   #endif
+  if (a <= 0.) discard;
   vec3 albedo = mix(uColorA, uColorB, vS.z), v = normalize(cameraPosition - vWorld);
   #if SHAPE == 1
     albedo *= .8 + .35 * smoothstep(.0, .3, abs(vQ.y)) + .2 * vFace;

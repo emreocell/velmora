@@ -25,12 +25,17 @@ export class Blend {
   }
   /** Takımdaki kliplerin payı ve hızı. */
   drive(shares: ArrayLike<number>, rates: ArrayLike<number>): void {
-    this.voice!.actions.forEach((a, i) => { this.voice!.shares[i] = shares[i]!; a.setEffectiveTimeScale(rates[i]!); });
+    const v = this.voice!;
+    for (let i = 0; i < v.actions.length; i++) { v.shares[i] = shares[i]!; v.actions[i]!.setEffectiveTimeScale(rates[i]!); }
     this.write();
   }
   pace(speed: number): void { if (this.voice) for (const a of this.voice.actions) a.setEffectiveTimeScale(speed); }
   /** Öteki yarının adımına girer. */
-  follow(other: Blend): void { this.voice?.actions.forEach((a, i) => { a.time = other.voice!.actions[i]!.time; }); }
+  follow(other: Blend): void {
+    if (!this.voice) return;
+    const { actions } = this.voice;
+    for (let i = 0; i < actions.length; i++) actions[i]!.time = other.voice!.actions[i]!.time;
+  }
 
   update(dt: number): void {
     if (this.left <= 0) return;

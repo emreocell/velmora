@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title data-m="title">Geri bildirim · %GAME_NAME%</title>
+<meta name="description" data-m="about" content="Oyunda neyi sevdin, nerede takıldın? Önerini ya da karşılaştığın sorunu bize yaz.">
+<meta name="theme-color" content="#F6ECD8">
+%SITE_META%
+<link rel="stylesheet" href="/src/site/site.css">
+<link rel="stylesheet" href="/src/site/geri.css">
+</head>
+<body class="kaynak mektup">
+<header><a class="logo" href="%BASE_URL%" lang="en">%GAME_NAME%</a><button id="dil"></button></header>
+<main>
+  <div class="resim yaprak">
+    <img src="/site/anime/kapanis.avif" alt="" width="1672" height="941">
+    <h1 data-m="head">Geri bildirim</h1>
+  </div>
+  <form method="post" action="/hat/bildirim">
+    <fieldset>
+      <legend data-m="kind">Ne paylaşmak istersin?</legend>
+      <label><input type="radio" name="tur" value="sikayet" required><span data-m="complaint">Şikâyet</span></label>
+      <label><input type="radio" name="tur" value="oneri" checked><span data-m="idea">Öneri</span></label>
+      <label><input type="radio" name="tur" value="hata"><span data-m="bug">Hata</span></label>
+      <label><input type="radio" name="tur" value="begendim"><span data-m="like">Beğendim</span></label>
+    </fieldset>
+    <label><span data-m="message">Mesajın</span> <small id="sayac">0 / 600</small>
+      <textarea required maxlength="600" rows="5" name="metin"></textarea>
+    </label>
+    <div class="yanit">
+      <label><span data-m="name">Adın (isteğe bağlı)</span><input name="ad" maxlength="80" autocomplete="name"></label>
+      <label><span data-m="email">E-posta (isteğe bağlı)</span><input name="eposta" type="email" maxlength="254" autocomplete="email"></label>
+    </div>
+    <input class="gizli" tabindex="-1" autocomplete="off" aria-hidden="true" name="web">
+    <p data-m="privacy">Adını ve e-posta adresini yalnızca yanıt vermek için kullanırız. Mesajın bize e-posta olarak da ulaşır. Sitedeki kaydını 180 gün sonra sileriz.</p>
+    <div class="gonder"><button class="oyna" type="submit" data-m="send">Gönder</button><span role="status"></span></div>
+  </form>
+</main>
+<footer><a href="%BASE_URL%kaynaklar#gizlilik" data-m="more">Gizlilik</a></footer>
+<script type="module" src="/src/site/geri.ts"></script>
+</body>
+</html>

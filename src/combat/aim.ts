@@ -46,6 +46,7 @@ export const aimAt = (ctx: GameContext, num: Row, hero: Combatant, cast: SpellCa
     let k: number; if (sword) { way.copy(u.position).sub(origin).setY(0); spot.copy(look).setY(0).normalize(); k = -way.normalize().dot(spot); } else { const gap = gapTo(u, eye, way); k = gap + LOCK.near * way.distanceTo(eye); if (gap > (steady ? LOCK.steady : LOCK.hip)) continue; }
     if (k < best) { if (!sword) spot.copy(way); if (!seen(ctx, chest, u)) continue; best = k; unit = u; if (!sword) point.copy(spot); }
   }
+  found.length = 0;
   (cast as HuntCast).prey = unit; if (unit) target.copy(flies ? point : unit.position); else {
     const land = ctx.terrain.raycast(eye, look, far, spot), free = Math.min(land ? land.distanceTo(eye) : far, ctx.solids.raycast(eye, look, far, 0.1)); target.copy(eye).addScaledVector(look, free);
   }
@@ -66,7 +67,7 @@ export const gazedAt = (ctx: GameContext, hero: THREE.Vector3, reach: number, wi
     if (!u.alive || u === turn?.from) continue; const gap = gapTo(u, eye, way), score = gap + LOCK.near * 8 * u.position.distanceTo(hero); if (gap > wide || score >= best) continue;
     if (turn && (look.x * (u.position.z - eye.z) - look.z * (u.position.x - eye.x)) * turn.side <= 0) continue; best = score; unit = u;
   }
-  return unit;
+  found.length = 0; return unit;
 };
 
 /** Gerili ok işaretin gösterdiği yere bakar, yatay değil. */
@@ -80,5 +81,5 @@ export const preyBelow = (ctx: GameContext, hero: THREE.Vector3): Combatant | nu
   const high = heightOver(ctx, hero); ctx.camera.getWorldDirection(look).setY(0).normalize(); spot.copy(hero).addScaledVector(look, Math.min(AHEAD, high * 0.5)); spot.y -= high;
   let best = Infinity, prey: Combatant | null = null;
   for (const team of TEAMS) for (const u of ctx.combat.query(spot, PLUNGE.seek, team, found)) { way.subVectors(u.position, hero).setY(0); const far = way.length(), score = far - GAZE * (far > 0 ? way.dot(look) / far : 1); if (score < best) { best = score; prey = u; } }
-  return prey;
+  found.length = 0; return prey;
 };

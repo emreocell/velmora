@@ -8,9 +8,11 @@ import { CLOUD_LEVEL, PADS, REGIONS } from '../layout';
 import { WorldTerrain } from '../terrain';
 import { EXTENT } from '../terrain/field';
 import { type LandLayer, type LandMaps, regionSampler, Scatter, type TreePlace } from '../vegetation';
+import { prepare } from '../prepare';
+import type { Forest } from '../vegetation/forest';
 import { WorldWater } from '../water';
 
-export interface RealmOptions { /** 0..1: yapıların yerinde bitkiyi keser; yapı alanları zaten boştur. */ keep?: (x: number, z: number) => number; /** Elle konmuş ağaçlar. */ landmarks?: readonly TreePlace[] }
+export interface RealmOptions { /** Tam dünyada ağaçlar planı beklemeden büyür. */ seed?: number; /** 0..1: yapıların yerinde bitkiyi keser; yapı alanları zaten boştur. */ keep?: (x: number, z: number) => number; /** Elle konmuş ağaçlar. */ landmarks?: readonly TreePlace[] }
 export interface Realm { terrain: Terrain; maps: LandMaps; parts: System[] }
 
 /** Uzak dağlar ve deniz ufka kadar görünsün. */
@@ -59,6 +61,8 @@ class WarmUp implements System {
 
 export async function openRealm(ctx: GameContext, painter: Painter, options: RealmOptions = {}): Promise<Realm> {
   const land = new WorldTerrain();
+  const forest = options.seed === undefined ? undefined : prepare<Forest>(
+    () => new Worker(new URL('../vegetation/forest.worker.ts', import.meta.url), { type: 'module' }), options.seed);
   // Şerit çözümü arazi verisini beklemez. Hata init'te yüzeye çıkar.
   void land.prepare(ctx).catch(() => {});
   const terrain = await land.load(), { maps } = land, { keep } = options;
@@ -69,7 +73,7 @@ export async function openRealm(ctx: GameContext, painter: Painter, options: Rea
   const grown: LandMaps = keep ? { sample: (layer, x, z) => maps.sample(layer, x, z) * (GROWING.has(layer) ? keep(x, z) : 1) } : maps;
   /** Bitki, çağıran `ctx.terrain`i henüz bağlamamış olsa da gerçek araziye oturur. */
   const grounded = Object.create(ctx, { terrain: { value: terrain } }) as GameContext;
-  const scatter = new Scatter(grounded, { maps: grown, pickRegion: maps.pickRegion.bind(maps), area: { x: -EXTENT / 2, z: -EXTENT / 2, size: EXTENT }, landmarks: options.landmarks ?? [], keep: (x, z) => padKeep(x, z) * (keep?.(x, z) ?? 1) });
+  const scatter = new Scatter(grounded, { forest, maps: grown, pickRegion: maps.pickRegion.bind(maps), area: { x: -EXTENT / 2, z: -EXTENT / 2, size: EXTENT }, landmarks: options.landmarks ?? [], keep: (x, z) => padKeep(x, z) * (keep?.(x, z) ?? 1) });
   const parts = [land, new Colliders(land), new WorldWater(land), scatter], warm = new WarmUp(painter, parts);
   // Arazinin ve suyun derlemesi, bitki yerleşirken arkada sürer.
   const ahead: System = { id: 'compile', init: (c) => { void warm.compile(c); } };

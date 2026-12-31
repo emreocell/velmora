@@ -68,6 +68,9 @@ async function catalogue(html, need) {
   group('models/kahraman2/', ['kin', ...values('silah')], ['.glb', '2.glb', '3.glb', '4.glb']);
   group('models/kahraman2/', values('silah'), ['.webp', '-pay.webp']);
   need('models/kahraman2/klipler.glb');
+  const curtains = ['baslik', 'duello', ...data.KINDS.map(k => 'birlikte-' + k)];
+  group('img/perde/', curtains, ['.avif']);
+  group('film/perde-', curtains, ['.mp4']);
   group('world/doga/', ['zemin', 'zemin-yukseklik', 'kaya', 'basak', 'cicek'], ['.webp']);
   group('world/', ['yukseklik', 'haritalar'], ['.bin']);
   need('audio/konusma/dizin.json');
@@ -110,9 +113,9 @@ export function references(file, text, site, media, need) {
 
 export async function audit(root, site, media) {
   const errors = [], all = new Set(), used = new Set(), sizes = {}, dependencies = new Map();
-  const queue = [], entries = ['index.html', '404.html', 'oyun.html', 'kaynaklar.html', 'robots.txt', 'sitemap.xml', '_headers'];
+  const queue = [], entries = ['index.html', '404.html', 'oyun.html', 'kaynaklar.html', 'geri-bildirim.html', 'haftanin-koruyucusu.html', 'robots.txt', 'sitemap.xml', '_headers'];
   function requireFile(path, from, origin) {
-    if (path === 'oyun' || path === 'kaynaklar') path += '.html';
+    if (['oyun', 'kaynaklar', 'geri-bildirim', 'haftanin-koruyucusu'].includes(path)) path += '.html';
     const key = (media && (origin ? origin === media : streaming(path)) ? 'medya/' : 'site/') + path;
     if (!all.has(key)) errors.push(from + ' → eksik ' + key);
     else if (!used.has(key)) { used.add(key); queue.push(key); }

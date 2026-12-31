@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GameContext, Lang, Quality } from '../contracts';
+import type { GameContext, Lang, Quality, Terrain } from '../contracts';
 import { ActionState } from './actions';
 import { Assets } from './assets';
 import { AirState } from './atmosphere';
@@ -19,6 +19,7 @@ import { HillTerrain } from './terrain';
 export interface GameOptions {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   seed?: number; quality?: Quality; lang?: Lang; save?: Save;
+  /** Hazır zemin; verilmezse yer tutucu tepeler hesaplanır. */ terrain?: Terrain;
 }
 type Swappable = 'terrain' | 'atmosphere' | 'audio' | 'quality' | 'lang';
 
@@ -51,7 +52,7 @@ export class Game {
     const seed = o.seed ?? 1;
     this.ctx = {
       scene, camera, renderer, quality: o.quality ?? 'high', lang: o.lang ?? 'tr', rng: createRng(seed), events: createEvents(),
-      terrain: new HillTerrain(seed), marks: this.marks, atmosphere: this.air, cameraFx: this.fx, combat: this.combat, audio: silentAudio, solids: this.solids,
+      terrain: o.terrain ?? new HillTerrain(seed), marks: this.marks, atmosphere: this.air, cameraFx: this.fx, combat: this.combat, audio: silentAudio, solids: this.solids,
       loadModel: this.assets.loadModel, loadTexture: this.assets.loadTexture,
     };
     this.systems = new Systems(this.ctx);

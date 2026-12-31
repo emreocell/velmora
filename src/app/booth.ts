@@ -5,6 +5,7 @@ import type { Devices } from '../core/devices';
 import type { Game } from '../core/game';
 import { keyNames } from '../core/keyNames';
 import { browserStorage, createSave, type Save } from '../core/save';
+import { matchLog } from '../olcum/match';
 import type { Player } from '../player';
 import type { Painter } from '../render';
 import { createModel, NO_BAG, type UiActions, type Screen, type Settings, type UiModel } from '../ui';
@@ -31,13 +32,14 @@ export abstract class Booth {
   protected readonly stop = new AbortController();
   protected devices: Devices | null = null;
   private lastYaw = 0;
+  protected readonly log: ReturnType<typeof matchLog>;
 
   /** `param` hem kaydın hem adresin adıdır. */
   protected constructor(protected readonly o: BoothOptions, protected readonly param: string, acts: Partial<UiActions> = {}) {
-    const kept = this.kept = o.kept ?? createSave(browserStorage(), param);
+    const kept = this.kept = o.kept ?? createSave(browserStorage(), param); this.log = matchLog(o.meter?.measure);
     // Hikâyeyle aynı ayarlar, aynı kayıtta. Yalnız o dilim yazılır; açık başka sekmedeki yolculuğa dokunulmaz.
     const ours = o.save.read<Settings>('ayarlar') ?? kept.read<Settings>('ayarlar');
-    const model = this.model = createModel({ start() {}, toTitle: () => this.home(), screen: (s) => this.enter(s), settings: (s) => { this.obey(s); o.save.put('ayarlar', { ...s, minimap: ours?.minimap }); }, talkDone() {}, photo() {}, capture: () => Promise.reject(new Error('burada fotoğraf yok')), move() {}, look() {}, press() {}, bag: NO_BAG, ...acts });
+    const model = this.model = createModel({ start() {}, toTitle: () => this.home(), screen: (s) => this.enter(s), settings: (s) => { this.obey(s); o.meter?.setEnabled(s.stats !== false,s); o.save.put('ayarlar', { ...s, minimap: ours?.minimap }); }, talkDone() {}, photo() {}, capture: () => Promise.reject(new Error('burada fotoğraf yok')), move() {}, look() {}, press() {}, bag: NO_BAG, ...acts });
     Object.assign(model.settings, { quality: o.quality ?? model.settings.quality, lang: o.lang ?? model.settings.lang }, ours, { minimap: false }, o.quality && { quality: o.quality });
     bindings.load(model.settings.keys); keyNames.load(model.settings.keyNames);
     if (o.touch !== undefined) model.touch = o.touch;

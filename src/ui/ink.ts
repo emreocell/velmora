@@ -279,22 +279,23 @@ export class InkLayer {
 }
 
 const MASK_W = 1536, MASK_H = 128, GRAIN = 384, GRAIN_SLOPE = 0.45;
-const toUrl = (draw: (c: CanvasRenderingContext2D) => void, w: number, h: number): string => {
+const toTile = (draw: (c: CanvasRenderingContext2D) => void, w: number, h: number): HTMLCanvasElement => {
   const el = document.createElement('canvas'); el.width = w; el.height = h;
   draw(el.getContext('2d')!);
-  return `url(${el.toDataURL()})`;
+  return el;
 };
+const toUrl = (el: HTMLCanvasElement): string => `url(${el.toDataURL()})`;
 /** Yazının çizilme ve tozlaşma maskesi: solu dolu, sağı boş, ortası zerre zerre. */
-export const dustMask = (): string => toUrl((c) => {
+export const dustMask = (): string => toUrl(toTile((c) => {
   const next = sequence(5), third = MASK_W / 3;
   c.fillRect(0, 0, third * 1.12, MASK_H);
   for (let i = 0; i < 26000; i++) {
     const t = next() ** 1.9, r = 0.8 + next() * 3.4 * (1 - t);
     c.fillRect(third * 1.1 + t * third * 0.86, next() * MASK_H, r * 1.6, r);
   }
-}, MASK_W, MASK_H);
+}, MASK_W, MASK_H));
 /** Büyük harflerdeki kuru tebeşir dokusu. */
-export const grainMask = (): string => toUrl((c) => {
+export const grainTile = (): HTMLCanvasElement => toTile((c) => {
   const next = sequence(9);
   c.fillRect(0, 0, GRAIN, GRAIN);
   c.globalCompositeOperation = 'destination-out';
@@ -305,6 +306,7 @@ export const grainMask = (): string => toUrl((c) => {
     for (const [dx, dy] of [[0, 0], [-GRAIN, 0], [0, GRAIN]] as const) { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + long, y + dy - rise); c.stroke(); }
   }
 }, GRAIN, GRAIN);
+export const grainMask = (): string => toUrl(grainTile());
 
 /** Soldan sağa yazılan, giderken tozlaşan öğe. Zamanı `update` sürer; aynı an hep aynı kareyi verir. */
 export class Written {

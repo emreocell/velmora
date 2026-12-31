@@ -14,7 +14,11 @@ export const SALON = {
   codeHint: t('kod', 'code'),
   rooms: t('Açık odalar', 'Open rooms'),
   cup: t('Turnuva', 'Tournament'),
-  spar: t('Robotla dene', 'Practise with a robot'),
+  spar: t('Robotla dene', 'Practise with a robot'), training: t('Antrenman', 'Training'),
+  or: t('ya da', 'or'),
+  findSaid: t('Sıradaki ilk gezginle eşleş', 'Meet the next wanderer in line'),
+  roomsSaid: (n: number): Localized => (n ? t(`${n} oda açık`, n === 1 ? '1 room open' : `${n} rooms open`) : t('Birine katıl', 'Join one')),
+  cupsSaid: (n: number): Localized => (n ? t(`${n} turnuva açık`, n === 1 ? '1 cup open' : `${n} cups open`) : t('Kupa için dövüş', 'Fight for the cup')),
   shut: {
     connecting: t('Salona bağlanılıyor…', 'Reaching the hall…'),
     off: t('Salona ulaşılamıyor: rakip bulma, açık odalar ve turnuva şimdilik kapalı. Kodla oda ve robot çalışır.', 'The hall is out of reach: finding rivals, open rooms and tournaments are closed for now. Rooms by code and the robot still work.'),
@@ -24,6 +28,7 @@ export const SALON = {
   vow: t('Yabancıyla oynamadan önce', 'Before you play a stranger'),
   vowLead: t('Tarayıcılar birbirine doğrudan bağlanır. Rakibin, IP adresini görebilir; bu adres kabaca hangi şehirde olduğunu söyler.', 'Browsers connect to each other directly. Your rival can see your IP address, which roughly tells which city you are in.'),
   vowName: t('Yazdığın ad da herkese görünür. Gerçek adını yazman gerekmez.', 'The name you type is visible to everyone. It does not have to be your real one.'),
+  vowChat: t('Odada birbirinize yazabilirsiniz. Mesajlar kaydedilmez; istemezsen rakibini susturabilirsin.', 'You can write to each other in the room. Messages are not saved, and you can mute your rival any time.'),
   agree: t('Anladım, devam et', 'I understand, go on'),
   back: t('Geri', 'Back'),
   cancel: t('Vazgeç', 'Cancel'),
@@ -113,7 +118,7 @@ export const SALON = {
   owner: t('Oda sahibi bekleniyor. Kod doğruysa birazdan açılır.', 'Waiting for the room\'s owner. If the code is right it will open soon.'),
   linking: t('Bağlantı kuruluyor…', 'Connecting…'),
   ownerShort: t('Rakibin sayfası bekleniyor…', 'Waiting for your rival\'s page…'),
-} satisfies Record<string, Localized | Record<string, Localized> | Localized[]>;
+} satisfies Record<string, Localized | Record<string, Localized> | Localized[] | ((n: number) => Localized)>;
 export const nextIn = (rival: string, seconds: number): Localized => ({ tr: `Rakibin: ${rival}. Maç ${seconds} saniye sonra.`, en: `Your rival: ${rival}. The match starts in ${seconds}.` });
 export const readyIn = (seconds: number): Localized => ({ tr: `Hazır olmazsan maç ${seconds} saniye sonra kendiliğinden başlar.`, en: `If you are not ready, it starts by itself in ${seconds} seconds.` });
 export const myPlace = (place: number): Localized => ({ tr: `Turnuvayı ${['birinci', 'ikinci', 'üçüncü', 'dördüncü'][place]!} bitirdin.`, en: `You finished ${['first', 'second', 'third', 'fourth'][place]!}.` });

@@ -1,74 +1,90 @@
-/** Açılış: oyunun canlı sahnesi üstünde büyük ad ve yarım kalmış çember. Yükleme çubuğu çemberin kendisidir. */
+/** Açılış: oyunun canlı sahnesi üstünde büyük ad ve yarım kalmış çember. Yükleme çubuğu çemberin kendisidir; seçimler onu beklemez. */
+import { PORTRAIT, challenge, weekOf } from '../hafta/kural';
 import { GAME, tagline } from '../config';
 import type { Shell, View } from '.';
+import { Card } from './card';
 import { SIGNS, glyph } from './glyphs';
-import { CHALK, Sheet, TAU, approach, h, hash, mote, pen, smooth } from './ink';
+import { CHALK, Sheet, approach, h, hash, mote, pen } from './ink';
+import { FROM, SWEEP, clearBehindName, drawRing, setName } from './logo';
 import { LANGUAGE_NAMES, TEXT } from './metin';
 import { Page } from './page';
 
-const FROM = (104 / 360) * TAU, SWEEP = (212 / 360) * TAU, DRAW = 0.9, PAD = 90, MOTES = 26, GAP = 0.2;
-/** Çemberin merkezi, yüksekliğin oranı; ui.css ile aynı. */ const CENTER = 0.45;
-/** Çember üstündeki düğümler: yayın neresinde ve ne büyüklükte. */
-const NODES = [[0.09, 8], [0.36, 12], [0.6, 9], [0.785, 17], [0.93, 7]] as const;
+const DRAW = 0.9, PAD = 90, MOTES = 26;
+/** Çemberin merkezi, yüksekliğin oranı; ui.css ile aynı. */ const CENTER = 0.37;
 
 export class TitleScreen extends Page {
-  private readonly sheet: Sheet; private readonly menu: HTMLElement; private readonly name: HTMLElement;
-  private readonly resume: HTMLButtonElement; private readonly begin: HTMLButtonElement; private readonly motion: HTMLButtonElement;
+  private readonly sheet: Sheet; private readonly name: HTMLElement;
+  private readonly resume: Card; private readonly begin: Card; private readonly over: Card; private readonly cards: readonly Card[];
+  private readonly motion: HTMLButtonElement; private readonly settings: HTMLButtonElement;
   private phase = 0; private stamp = -1; private drawn = 0; private last = -1; private r = 0;
 
-  private asked = false;
+  /** Baştan başlamak bir kez soruldu. */ private asked = false;
   private saved?: boolean;
+  /** Sahne kurulurken yapılan seçim; hazır olunca bir kez çalışır. */ private pending: (() => void) | null = null;
+  private said = '';
 
   constructor(shell: Shell) {
     super(shell, 'title');
     const { model, text } = shell;
     this.sheet = new Sheet(this.el, 'halo');
-    this.name = this.write(h('h2', 'display chalky screen-title', GAME.name, this.el), 0.25);
+    this.name = this.write(h('h2', 'display chalky screen-title', GAME.name, this.el), 0.1);
     this.name.lang = 'en';
-    this.write(h('p', 'tagline', tagline(model.settings.lang), this.el), 0.9);
-    this.menu = this.write(h('nav', 'menu', '', this.el), 0);
-    const button = (key: string, label: string, act: () => void, parent: Element = this.menu): HTMLButtonElement => {
+    this.write(h('p', 'tagline', tagline(model.settings.lang), this.el), 0.3);
+    const menu = h('nav', 'menu', '', this.el), leave = (search: string) => (): void => { location.search = search; };
+    const play = (): void => { shell.go('play'); }, anew = (): void => { model.actions.start(); shell.go('play'); };
+    this.resume = new Card(menu, 'resume', text(TEXT.carryOn), '', '', () => this.when(play), 3, 'prime');
+    this.begin = new Card(menu, 'start', text(TEXT.start), '', '', () => this.when(anew), 9, 'prime');
+    const row = h('div', 'row ways', '', menu);
+    this.over = new Card(row, 'over', text(TEXT.story), text(TEXT.fromStart), 'site/anime/oyun-ucus-kucuk.avif', () => {
+      // Baştan başlamak kaydı siler: bir kez daha sorulur.
+      if (!this.asked) { this.asked = true; this.over.sub.textContent = text(TEXT.startOver); return; }
+      this.asked = false; this.when(anew);
+    }, 15);
+    const duel = new Card(row, 'duel', text(TEXT.duel), text(TEXT.duelSaid), 'site/anime/duello-hava-kucuk.avif', leave('?duello'), 21);
+    const team = new Card(row, 'team', text(TEXT.team), text(TEXT.teamSaid), 'site/anime/oyun-buyu-kucuk.avif', leave('?takim'), 24);
+    const coop = new Card(row, 'coop', text(TEXT.coop), text(TEXT.coopSaid), 'site/anime/boss-geyik-kucuk.avif', leave('?birlikte'), 27);
+    const weekly = new Card(row, 'weekly', text(TEXT.weekly), text(TEXT.weeklySaid), `site/anime/boss-${PORTRAIT[challenge(weekOf(Date.now())).kind]}-kucuk.avif`, leave('?hafta'), 33);
+    this.cards = [this.resume, this.begin, this.over, duel, team, coop, weekly];
+    this.cards.forEach(({ el }, i) => this.write(el, 0.15 + i * 0.06));
+    const corner = h('div', 'row corner', '', this.el), button = (key: string, label: string, act: () => void, parent: Element): HTMLButtonElement => {
       const b = h('button', '', label, parent); b.dataset.key = key; b.onclick = act; return b;
     };
-    this.resume = button('resume', text(TEXT.resumeSave), () => { shell.go('play'); });
-    this.begin = button('start', text(TEXT.start), () => {
-      // Baştan başlamak kaydı siler: kayıt varken bir kez daha sorulur.
-      if (model.hasSave && !this.asked) { this.asked = true; this.begin.textContent = text(TEXT.startOver); return; }
-      this.asked = false; model.actions.start(); shell.go('play');
-    });
-    button('duel', text(TEXT.duel), () => { location.search = '?duello'; });
-    button('coop', text(TEXT.coop), () => { location.search = '?birlikte'; });
     // İşletim sisteminin isteğine uyulur, ama oyuncu bunu bilir ve buradan değiştirebilir.
-    this.motion = button('motion', text(TEXT.fullMotion), () => { model.settings.reducedMotion = false; shell.apply(); });
+    this.motion = button('motion', text(TEXT.fullMotion), () => { model.settings.reducedMotion = false; shell.apply(); }, this.el);
     this.motion.className = 'motion';
-    const row = h('div', 'row small', '', this.menu);
     for (const lang of ['tr', 'en'] as const) {
-      const b = button(`lang-${lang}`, LANGUAGE_NAMES[lang], () => { model.settings.lang = lang; shell.apply(); }, row);
+      const b = button(`lang-${lang}`, LANGUAGE_NAMES[lang], () => { model.settings.lang = lang; shell.apply(); }, corner);
       b.lang = lang; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(model.settings.lang === lang));
     }
-    button('settings', text(TEXT.settings), () => shell.go('settings'), row);
+    this.settings = button('settings', text(TEXT.settings), () => shell.go('settings'), corner);
   }
 
+  /** Sahne hazırsa hemen, değilse hazır olunca. */
+  private when(act: () => void): void { if (this.shell.model.loading < 1) this.pending = act; else act(); }
+
+  protected override opened(): void { this.pending = null; this.asked = false; }
   protected compose(v: View): void {
-    this.r = Math.min(v.h * 0.385, v.w * 0.41);
+    this.r = Math.min(v.h * 0.345, v.w * 0.41);
     const s = (this.r + PAD) * 2;
     this.sheet.fit(s, s); this.last = -1;
+    for (const card of this.cards) card.fit();
   }
 
   protected override tick(dt: number): void {
-    const { loading, settings, hasSave } = this.shell.model;
-    // Ekran yüklenirken açılır; kayıt ancak sonra okunur.
+    const { shell: { model: { loading, settings, hasSave }, text } } = this;
+    // Ekran yüklenirken açılır; kayıt sonradan da okunabilir.
     if (this.saved !== hasSave) {
       this.saved = hasSave;
-      this.resume.hidden = !hasSave;
-      this.resume.classList.toggle('display', hasSave); this.resume.classList.toggle('big', hasSave);
-      this.begin.classList.toggle('display', !hasSave); this.begin.classList.toggle('big', !hasSave);
+      this.resume.el.hidden = this.over.el.hidden = !hasSave; this.begin.el.hidden = hasSave;
+      for (const card of this.cards) card.fit();
     }
     if (this.motion.hidden === settings.reducedMotion) this.motion.hidden = !settings.reducedMotion;
+    // Ayarlar kurulan sahneye dokunur; dil dokunmaz.
+    if (this.settings.disabled !== loading < 1) this.settings.disabled = loading < 1;
+    const said = text(loading < 1 ? (this.pending ? TEXT.soon : TEXT.painting) : hasSave ? TEXT.whereLeft : TEXT.firstStep);
+    if (said !== this.said) { this.said = said; this.resume.sub.textContent = this.begin.sub.textContent = said; }
+    if (this.pending && loading === 1) { const act = this.pending; this.pending = null; act(); }
     this.drawn = settings.reducedMotion ? loading : approach(this.drawn, loading, dt, DRAW);
-    // Çember kapanmadan seçim gelmez.
-    const waiting = this.drawn < 1;
-    if (this.menu.inert !== waiting) { this.menu.classList.toggle('waiting', waiting); this.menu.inert = waiting; }
     const moving = !settings.reducedMotion && loading < 1;
     if (moving) this.phase += dt;
     this.el.classList.toggle('loading', moving);
@@ -77,20 +93,8 @@ export class TitleScreen extends Page {
   }
 
   private draw(p: number): void {
-    const c = this.sheet.clear(), { r } = this, m = r + PAD, end = FROM + SWEEP * p, thin = r / 350;
-    const until = (a0: number, a1: number, radius: number, width: number, seed: number): void => { const to = Math.min(a1, end); if (to > a0 + 0.01) pen.arc(m, m, radius, radius, a0, to, width, seed, 1.6); };
-    for (let i = 0; i < 46; i++) { const a = FROM + SWEEP + ((i + 0.5) / 46) * (TAU - SWEEP); pen.arc(m, m, r, r, a, a + 0.012, 1.5, i, 0); }
-    pen.ink(c, CHALK, 0.42, 0.5);
-
-    until(FROM, FROM + SWEEP, r, 3.4, 2); until(FROM + 0.02, FROM + SWEEP - 0.06, r - 2.5, 1.4, 12); until(FROM + 0.16, FROM + SWEEP - 0.3, r - 13 * thin, 2, 3);
-    until(FROM + 0.5, FROM + SWEEP - 0.9, r + 15 * thin, 1.5, 4); until(FROM + SWEEP * 0.62, FROM + SWEEP + 0.16, r + 30 * thin, 1.2, 5);
-    pen.ink(c);
-    for (let i = 0; i < 90; i++) {
-      const u = 0.17 + (i / 90) * 0.55, a = FROM + SWEEP * u, long = i % 9 === 0 ? 15 : i % 3 === 0 ? 8 : 5;
-      if (u < p) pen.line(m + Math.cos(a) * (r + 2), m + Math.sin(a) * (r + 2), m + Math.cos(a) * (r + 2 + long * thin), m + Math.sin(a) * (r + 2 + long * thin), 1.4, i, 0);
-    }
-    pen.ink(c, CHALK, 0.85, 0.7);
-    for (const [u, size] of NODES) if (u < p) this.node(c, FROM + SWEEP * u, size * Math.max(0.7, thin), smooth((p - u) * 9));
+    const c = this.sheet.clear(), { r } = this, m = r + PAD, end = FROM + SWEEP * p;
+    drawRing(c, m, r, p);
     if (p < 1) {
       const x = m + Math.cos(end) * r, y = m + Math.sin(end) * r;
       pen.glyph(glyph(SIGNS.star), x, y, 34, 2.6); pen.ink(c);
@@ -98,24 +102,14 @@ export class TitleScreen extends Page {
       for (let i = 0; i < MOTES; i++) { const back = end - hash(i) * 0.22; mote(c, m + Math.cos(back) * r, m + Math.sin(back) * r, hash(i + 90), i * 4 + this.stamp); }
       c.fillStyle = CHALK; c.fill();
     }
-    this.clearBehindName(c);
+    this.clearName(c);
   }
 
-  /** Çember harflerin arkasından geçerken kesilir; ad temiz okunur. */
-  private clearBehindName(c: CanvasRenderingContext2D): void {
+  private clearName(c: CanvasRenderingContext2D): void {
     const { name, sheet } = this, style = getComputedStyle(name), size = parseFloat(style.fontSize);
-    c.save();
-    c.font = `${style.fontWeight} ${size}px "Grenze Gotisch"`; c.letterSpacing = style.letterSpacing; c.textAlign = 'center'; c.lineJoin = 'round';
-    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = c.measureText(GAME.name);
-    const top = name.offsetTop - this.el.clientHeight * CENTER + sheet.h / 2 + parseFloat(style.paddingTop), baseline = top + (size - up - down) / 2 + up;
-    c.globalCompositeOperation = 'destination-out'; c.lineWidth = size * GAP; c.strokeText(GAME.name, sheet.w / 2, baseline); c.fillText(GAME.name, sheet.w / 2, baseline);
-    c.restore();
-  }
-
-  private node(c: CanvasRenderingContext2D, a: number, size: number, grown: number): void {
-    const m = this.r + PAD, x = m + Math.cos(a) * this.r, y = m + Math.sin(a) * this.r, cos = Math.cos(a), sin = Math.sin(a), arm = size * 2.7 * grown;
-    pen.circle(x, y, size * grown + 0.5, 2, Math.round(size)); pen.circle(x, y, size * 0.45 * grown + 0.5, 1.6, Math.round(size) + 3);
-    pen.line(x - cos * arm, y - sin * arm, x + cos * arm, y + sin * arm, 1.8, 3, 0); pen.line(x + sin * arm, y - cos * arm, x - sin * arm, y + cos * arm, 1.8, 4, 0);
-    pen.ink(c);
+    c.save(); setName(c, size);
+    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = c.measureText(GAME.name); c.restore();
+    const top = name.offsetTop - this.el.clientHeight * CENTER + sheet.h / 2 + parseFloat(style.paddingTop);
+    clearBehindName(c, size, sheet.w / 2, top + (size - up - down) / 2 + up);
   }
 }

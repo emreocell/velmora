@@ -6,7 +6,7 @@ import type { House, HouseRoom, Post, Refusal } from '../net/hub';
 import { GUARD_EVERY, PARTY, PURSE, TOGETHER } from './balance';
 import { DEFAULT_GEAR, KINDS, OWNER, SEATS, VERSION, parseClient, type Act, type Bearing, type Blow, type ClientMsg, type Erupt, type Gear, type Guard, type Kind, type Phase, type Seat, type ServerMsg, type Stand, type Standing } from './protocol';
 
-/** Koruyucunun yaşadığı oyun: ev sahibinin sekmesi. */
+/** Koruyucunun yaşadığı oyun: ev sahibinin sekmesi ya da sunucudaki in. */
 export interface Warden {
   /** Sayım başladı: koruyucu yerine gelir, canı tam. */ summon(kind: Kind): void;
   /** Ayakta dövüşenlerin sayısı; can payı ve tempo buna uyar. */ rally(n: number): void;
@@ -15,6 +15,14 @@ export interface Warden {
   /** Son sorudan beri başlayan hamleler ve yarılan yerler, sırasıyla. */ deeds(): readonly Deed[];
   readonly maxHp: number;
   /** Yatıştı. */ readonly beaten: boolean;
+}
+/** Sunucudaki in: oyunu odanın saatiyle yürür, kahramanları oda anlatır. */
+export interface Den extends Warden {
+  /** Koruyucu yerinde; hâli sorulabilir. */ readonly ready: boolean; /** Dövüş çoktan bitti, artık kıpırdamıyor. */ readonly still: boolean; /** Hata verdi; oda kapanır. */ readonly broken: boolean;
+  /** Duruşu işler; inanılmazsa `false`. */ hear(seat: Seat, p: Bearing, now: number): boolean;
+  field(seat: Seat, here: boolean, up: boolean): void;
+  step(now: number, phase: Phase): void;
+  dispose(): void;
 }
 export type Deed = ({ k: 'act' } & Act) | ({ k: 'erupt' } & Erupt);
 
@@ -50,8 +58,12 @@ export class Room implements HouseRoom<ClientMsg> {
   private saidAt = -Infinity;
   private met = -Infinity;
   private party = 0;
+  /** Koruyucuyu seçen koltuk. */ private lead: Seat = OWNER;
+  private readonly den: Den | null;
+  /** Koruyucusu kendi oyununda olan; ona anlatılmaz. */ private readonly keeping: Seat | undefined;
 
-  constructor(code: string, seed: number, now: number, warden: Warden, kind: Kind = KINDS[0]) { this.kind = kind; this.code = code; this.seed = seed; this.now = this.ticked = this.touchedAt = now; this.warden = warden; }
+  /** `den` doluysa oda sunucudadır: kuran gidince sürer, koruyucuyu sıradaki seçer. */
+  constructor(code: string, seed: number, now: number, warden: Warden, kind: Kind = KINDS[0], den: Den | null = null) { this.den = den; this.keeping = den ? undefined : OWNER; this.kind = kind; this.code = code; this.seed = seed; this.now = this.ticked = this.touchedAt = now; this.warden = warden; }
 
   get empty(): boolean { return this.closed || this.chairs.every((c) => !c?.post); }
   private get playing(): boolean { return this.phase === 'count' || this.phase === 'fight'; }
@@ -63,19 +75,24 @@ export class Room implements HouseRoom<ClientMsg> {
     const mine = key ? SEATS.find((s) => this.chairs[s]?.key === key) : undefined, seat = mine ?? SEATS.find((s) => !this.chairs[s] && !(required && s === OWNER));
     if (seat === undefined || (required && seat === OWNER)) return 'full';
     if (mine === undefined) this.chairs[seat] = { name, key: fresh, gear: { ...DEFAULT_GEAR }, ready: false, set: '', post: null, gone: Infinity, stand: this.playing ? 'out' : 'up', until: 0, lifted: 0, by: -1, lifting: -1, pose: null, purse: PURSE.most, purseAt: now, casts: CASTS.most, castAt: now, touch: null, fought: false, dealt: 0, lifts: 0, reacts: 0 };
-    const chair = this.chairs[seat]!, say = post as Say; chair.post?.({ k: 'no', why: 'closed' } as { k: string }); chair.post = post; chair.gone = Infinity;
+    const chair = this.chairs[seat]!, say = post as Say; chair.post?.({ k: 'no', why: 'closed' } as { k: string }); chair.post = post; chair.gone = Infinity; this.pass();
     say({ k: 'room', code: this.code, seat, seed: this.seed, key: chair.key, now }); this.introduce(); say(this.matter()); this.band();
     if (this.phase === 'won' || this.phase === 'lost') say(this.tally());
     return seat;
   }
-  /** Dövüşte kopan beklenir, vedalaşan beklenmez. Ev sahibi giderse oda kapanır. */
+  /** Dövüşte kopan beklenir, vedalaşan beklenmez. Koruyucu ev sahibinin oyunundaysa o gidince oda kapanır. */
   leave(seat: number, now: number, post: Post, polite: boolean): void {
     const chair = this.chairs[seat]; if (!chair || chair.post !== post) return;
     this.now = this.touchedAt = now; chair.post = null; chair.ready = false; this.release(seat as Seat);
-    if (seat === OWNER) { this.closed = true; this.tell({ k: 'no', why: 'closed' }); for (const s of SEATS) this.chairs[s] = null; return; }
-    if (polite || !this.playing) this.chairs[seat] = null; else chair.gone = now + PARTY.hold;
+    if (seat === this.keeping) { this.close(); return; }
+    if (polite || !this.playing) this.chairs[seat] = null; else chair.gone = now + PARTY.hold; this.pass();
     this.introduce(); this.band(); this.start();
   }
+
+  dispose(): void { this.den?.dispose(); }
+  private close(): void { this.closed = true; this.tell({ k: 'no', why: 'closed' }); for (const s of SEATS) this.chairs[s] = null; }
+  /** Seçen gittiyse söz sıradaki koltuğa geçer. */
+  private pass(): void { if (this.den && !this.chairs[this.lead]?.post) this.lead = SEATS.find((s) => this.chairs[s]?.post) ?? this.lead; }
 
   receive(at: number, m: ClientMsg, now: number): void {
     const seat = at as Seat, chair = this.chairs[seat]; if (!chair) return;
@@ -83,9 +100,9 @@ export class Room implements HouseRoom<ClientMsg> {
     switch (m.k) {
       case 'ping': (chair.post as Say)({ k: 'pong', t: m.t, now }); return;
       case 'gear': chair.set = m.set; if (!this.playing) { chair.gear = m.gear; chair.ready = m.ready; } this.introduce(); this.start(); return;
-      case 'kind': if (seat === OWNER && !this.playing) this.choose(m.kind); return;
+      case 'kind': if (seat === this.lead && !this.playing) this.choose(m.kind); return;
       case 'again': if (this.phase === 'won' || this.phase === 'lost') { chair.ready = true; this.until = Math.min(this.until, now + PARTY.nudge); this.introduce(); this.start(); } return;
-      case 'pose': if (!chair.pose || m.t > chair.pose.t) { chair.pose = m; this.tell({ k: 'pose', seat, ...(m as Bearing) }, seat); } return;
+      case 'pose': if ((!chair.pose || m.t > chair.pose.t) && this.den?.hear(seat, m, now) !== false) { chair.pose = m; this.tell({ k: 'pose', seat, ...(m as Bearing) }, seat); } return;
       case 'cast': if (chair.stand === 'up' && this.affords(chair)) this.tell({ k: 'cast', seat, ...(m as Cast) }, seat); return;
       case 'drop': this.tell({ k: 'drop', seat, n: m.n }, seat); return;
       case 'hurt': if (this.phase === 'fight' && chair.stand === 'up') this.wound(seat, chair, m); return;
@@ -101,8 +118,15 @@ export class Room implements HouseRoom<ClientMsg> {
     if (this.phase === 'count' && now >= this.until) { this.phase = 'fight'; this.until = Infinity; this.began = now; this.announce(); this.muster(); }
     else if (this.phase === 'fight') this.fight(dt);
     else if (now >= this.until) this.start(true);
+    if (this.den && !this.host(this.den, now)) return;
     if (this.phase !== 'lobby') this.relay();
     if (now - this.saidAt >= REPEAT) { this.announce(); if (this.phase === 'fight') this.band(); }
+  }
+
+  /** İni saate yetiştirir; koruyucu hata verdiyse oda kapanır. */
+  private host(den: Den, now: number): boolean {
+    for (const s of SEATS) { const c = this.chairs[s]; den.field(s, !!c?.post, c?.stand === 'up'); }
+    den.step(now, this.phase); if (den.broken) this.close(); return !den.broken;
   }
 
   // --- dövüş ---
@@ -160,15 +184,16 @@ export class Room implements HouseRoom<ClientMsg> {
 
   // --- söz ---
 
-  /** Ev sahibinin koruyucusu kendi oyunundadır; ötekilere hâli ve hamleleri gider. */
+  /** Koruyucunun hâli ve hamleleri; onu kendi oyununda yürütene gitmez. */
   private relay(): void {
-    for (const d of this.warden.deeds()) this.tell(d, OWNER);
+    if (this.den && (!this.den.ready || this.den.still)) return;
+    for (const d of this.warden.deeds()) this.tell(d, this.keeping);
     if (this.now - this.guardAt < GUARD_EVERY) return;
-    this.guardAt = this.now; this.tell({ k: 'guard', ...this.warden.state() }, OWNER);
+    this.guardAt = this.now; this.tell({ k: 'guard', ...this.warden.state() }, this.keeping);
   }
   private matter(): ServerMsg { return { k: 'match', now: this.now, phase: this.phase, left: this.until === Infinity ? -1 : Math.max(0, this.until - this.now) }; }
   private announce(): void { this.saidAt = this.now; this.tell(this.matter()); }
-  private introduce(): void { this.tell({ k: 'crew', kind: this.kind, seats: this.chairs.map((c) => c && { name: c.name, gear: c.gear, ready: c.ready, set: c.set === this.kind, here: !!c.post }) }); }
+  private introduce(): void { this.tell({ k: 'crew', kind: this.kind, lead: this.lead, seats: this.chairs.map((c) => c && { name: c.name, gear: c.gear, ready: c.ready, set: c.set === this.kind, here: !!c.post }) }); }
   private band(): void { this.tell({ k: 'band', now: this.now, stands: this.chairs.map((c): Stand | null => c && { s: c.stand, left: c.stand === 'down' ? Math.min(PARTY.down, Math.max(0, c.until - this.now)) : 0, lift: Math.min(1, c.lifted), by: c.by }) }); }
   private tally(): ServerMsg {
     const { maxHp } = this.warden, share = (x: number): number => Math.min(1, Math.max(0, x / maxHp));
@@ -177,5 +202,5 @@ export class Room implements HouseRoom<ClientMsg> {
   private tell(m: ServerMsg, but?: Seat): void { for (const s of SEATS) if (s !== but) this.chairs[s]?.post?.(m); }
 }
 
-/** `kind`: oda bu koruyucuyla açılır. */
+/** Odayı kuranın sekmesindeki oda; `kind`: oda bu koruyucuyla açılır. */
 export const house = (warden: Warden, kind?: Kind): House<ClientMsg> => ({ version: VERSION, parse: parseClient, open: (code, seed, now) => new Room(code, seed, now, warden, kind) });

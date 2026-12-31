@@ -7,10 +7,11 @@ export async function warmCast({ renderer, scene, camera }: GameContext, root: O
   const lights = new Scene(), temporary: Material[] = [];
   scene.traverseVisible((o) => { if (o instanceof Light) lights.children.push(o); });
   const target = new WebGLRenderTarget(1, 1), before = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  const ready = renderer.compileAsync(shadowList(root, temporary), camera, lights);
-  renderer.setRenderTarget(before);
-  target.dispose();
-  await ready;
-  for (const material of temporary) material.dispose();
+  try {
+    let ready;
+    renderer.setRenderTarget(target);
+    try { ready = renderer.compileAsync(shadowList(root, temporary), camera, lights); }
+    finally { renderer.setRenderTarget(before); target.dispose(); }
+    await ready;
+  } finally { for (const material of temporary) material.dispose(); }
 }

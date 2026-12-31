@@ -27,7 +27,9 @@ export abstract class Page implements Panel {
     const on = this.shell.model.screen === this.screen;
     if (on !== this.on) {
       this.on = on;
-      if (on) { this.age = 0; this.el.hidden = false; this.settle(v); this.opened(); }
+      if (on) { this.age = 0; this.el.hidden = false; this.el.style.opacity = this.fade.toFixed(3); this.settle(v); this.opened(); }
+      // İlk karesinde kapanan sayfanın solacak bir şeyi yoktur.
+      else if (this.fade === 0) this.el.hidden = true;
     }
     if (!on && this.fade === 0) return;
     this.age += dt;

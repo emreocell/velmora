@@ -26,6 +26,8 @@ const OPEN = { chest: 1.2, front: 9, back: 8, cost: 2, wide: 0.35 };
 const ORDER = [-0.5, 0.5, -1.5, 1.5] as const;
 
 export interface Spot { x: number; z: number; yaw: number }
+/** Koruyucunun yeri ve kahramanlara bakan yön. */
+export interface Site { home: Vector3; front: number }
 
 export class Lair {
   /** Yerindeki koruyucu; inerken boş. */ pack: Pack | null = null;
@@ -37,7 +39,7 @@ export class Lair {
   private readonly from = new Vector3();
   private readonly way = new Vector3();
 
-  constructor(private readonly ctx: GameContext, private readonly places: Pick<Places, 'anchor'>, private readonly models: Models = MODELS, private readonly warm?: ConstructorParameters<typeof GuardianFoe>[2]) {}
+  constructor(private readonly ctx: GameContext, private readonly places: Pick<Places, 'anchor'>, private readonly models: Models = MODELS, private readonly warm?: ConstructorParameters<typeof GuardianFoe>[2], /** Önceden bulunmuş yerler; burada olan yeniden aranmaz. */ private readonly sites?: ReadonlyMap<Kind, Site>) {}
 
   /** Öteki gider; yeni yerin yönü bulunur. */
   go(kind: Kind): void { this.leave(); this.kind = kind; this.survey(kind); }
@@ -62,7 +64,8 @@ export class Lair {
   private place(kind: Kind): Place { return this.places.anchor(REGION[kind], kind) as Place; }
   /** Yerini ve kahramanların geleceği en düz, önü en açık yönü bulur; dünya aynı olduğundan her ekranda aynı çıkar. */
   private survey(kind: Kind): void {
-    const { ctx, home } = this; standOn(ctx, this.place(kind), home); let best = Infinity;
+    const { ctx, home } = this, known = this.sites?.get(kind); if (known) { home.copy(known.home); this.front = known.front; return; }
+    standOn(ctx, this.place(kind), home); let best = Infinity;
     for (let i = 0; i < WAYS; i++) { this.front = (i / WAYS) * Math.PI * 2; const cost = this.rough(); if (cost < best - 1e-3) { best = cost; this.probe.x = this.front; } }
     this.front = this.probe.x;
   }

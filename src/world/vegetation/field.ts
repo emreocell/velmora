@@ -1,12 +1,12 @@
 /** Buğday, çayır otu, kır çiçekleri ve bölge yer bitkileri. Kamera çevresinde halka halka karolar; her halka bir ayrıntı düzeyi. */
-import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Sphere, type Texture, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Sphere, type Texture, Vector3, Vector4 } from 'three';
 import type { GameContext, Quality, System } from '../../contracts';
 import { FOG, LIGHT, NOISE, SHADOW, WIND } from '../../render/glsl';
 import { paintUniforms } from '../../render/uniforms';
-import { REGION_IDS } from '../../render/mood';
-import { FLORA, type Grass, WILD_REGION } from './flora';
-import type { LandLayer, LandMaps } from './land';
+import { Hands } from './hands';
+import type { LandMaps } from './land';
 import { JUMP } from './nearby';
+import { type Bed, type Crop, type Look, makeSeeds, type Seeds, Sower, TUFT } from './sow';
 import { TONES } from './tones';
 
 /** Kendi ışığı olan yaban.webp karoları. */
@@ -145,7 +145,7 @@ void main(){
 
 interface RingSpec {
   /** Halkanın belirdiği ve bittiği uzaklıklar. */ range: readonly [number, number, number, number];
-  tile: number; perSquare: number; segments: number; look: 'stalk' | 'clump' | 'flower' | 'wild';
+  tile: number; perSquare: number; segments: number; look: Look;
   /** Atlas sütununun metre eni ve kameradan sapma açısı. */ width: number; turn: number;
 }
 const RINGS: Record<Quality, readonly RingSpec[]> = {
@@ -181,31 +181,12 @@ const RINGS: Record<Quality, readonly RingSpec[]> = {
 /** Bir güncellemede karolara en çok bu kadar milisaniye harcanır; yarım kalan karo sonraki karede sürer. Kamera sıçrayınca hepsi birden kurulur. */
 const BUILD_MS = 0.55;
 /** Telefonda ışınlanınca yakından uzağa birkaç karede doldur. */
-const JUMP_MS = 8, ULTRA_FILL_MS = 3;
-/** Harita karo başına bu aralıkla okunur, saplar arada karıştırır. Uzak halka kaba okur. */
-const LATTICE = 0.8, LATTICE_FAR = 1.7, FAR_TILE = 20;
+const JUMP_MS = 8;
+/** Ultra'da ekim işçilerdedir; ana döngü yalnız haritayı okur ve biten karoyu asar. Yürürken ve ışınlanınca kare başına. */
+const ULTRA_MS = 2, ULTRA_FILL_MS = 5;
+/** Ultra açılışta perde arkasında dolar: bir dilim ve en uzun bekleyiş. */
+const OPEN_SLICE_MS = 12, OPEN_MS = 6000;
 const TALLEST = 1.7;
-/** Yol üstündeki ot öbeği: yolun payı bundan çoksa, bu boyda lekelerin en gürü. */
-const TUFT = { path: 0.45, size: 0.8, rare: 0.8, height: 0.3, droop: 0.7 } as const;
-/** Tarla öbek öbektir: bu boyda lekelerde ekin en çok şu orana kısalır. */
-const WHEAT_PATCH = 4.5, WHEAT_LOW = 0.74;
-/** Küme kartında yulaf payı azalır: bir kart birçok sapın yerini tutar. */
-const CLUMP_OAT = 0.3;
-/** Çiçek boyları bu ot boyuna göre çizildi (Altınova). */
-const GRASS_BASE = 0.58;
-
-const hash = (x: number, z: number, i: number): number => {
-  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1) ^ Math.imul(i, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-/** Çiçek kümeleri için yumuşak leke 0..1. */
-const patch = (x: number, z: number, scale: number, seed: number): number => {
-  const u = x / scale, v = z / scale, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
-  const s = f * f * (3 - 2 * f), t = g * g * (3 - 2 * g);
-  const top = hash(i, j, seed) * (1 - s) + hash(i + 1, j, seed) * s, low = hash(i, j + 1, seed) * (1 - s) + hash(i + 1, j + 1, seed) * s;
-  return top * (1 - t) + low * t;
-};
 
 function ribbon(segments: number): BufferGeometry {
   const pos: number[] = [], index: number[] = [];
@@ -218,240 +199,147 @@ function ribbon(segments: number): BufferGeometry {
   return g;
 }
 
-interface Tile { cx: number; cz: number; mesh: Mesh<InstancedBufferGeometry>; root: Float32Array; look: Uint8Array; slope: Int8Array }
-
-const LAYERS = ['wheat', 'meadow', 'soil', 'road', 'moss', 'flower', 'rock', 'sand', 'snow', 'ash', ...REGION_IDS] as const satisfies readonly LandLayer[];
-const FIRST_REGION = LAYERS.length - REGION_IDS.length, INDEX = Object.fromEntries(LAYERS.map((k, i) => [k, i])) as Record<LandLayer, number>;
-/** Halka LAYERS'ın yalnız ilk şu kadarını okur: ot buğday, çayır, toprak, yol ve yosuna; yaban hepsine bakar. */
-const NEEDS: Record<RingSpec['look'], number> = { stalk: 5, clump: 5, flower: 6, wild: FIRST_REGION };
-/** Tek noktanın örtüsü; sırası LAYERS. */
-const cover = new Float32Array(LAYERS.length), slope = { x: 0, z: 0, y: 0 };
-const at = (k: (typeof LAYERS)[number]): number => cover[INDEX[k]]!;
-
-/** Karonun kaba harita kopyası: pahalı sorgular düğümlerde bir kez yapılır. */
-class Lattice {
-  private n = 0;
-  private step = 1;
-  private x = 0;
-  private z = 0;
-  private values = new Float32Array(0);
-  private heights = new Float32Array(0);
-  /** Bölge ağırlığı yavaş değişir; karonun dört köşesinden okunur. */ private readonly corners = new Float32Array(REGION_IDS.length * 4);
-  private size = 1;
-
-  constructor(private readonly width: number) {}
-
-  load(ctx: GameContext, maps: LandMaps, x: number, z: number, size: number): void {
-    const cells = Math.ceil(size / (size > FAR_TILE ? LATTICE_FAR : LATTICE)), n = cells + 1, { width } = this;
-    this.n = n; this.size = size; this.step = size / cells; this.x = x; this.z = z;
-    for (let c = 0; c < 4; c++) for (let r = 0; r < REGION_IDS.length; r++) this.corners[c * REGION_IDS.length + r] = maps.sample(REGION_IDS[r]!, x + (c % 2) * size, z + (c >> 1) * size);
-    if (this.heights.length < n * n) { this.heights = new Float32Array(n * n); this.values = new Float32Array(n * n * width); }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const px = x + i * this.step, pz = z + j * this.step, k = j * n + i;
-      this.heights[k] = ctx.terrain.heightAt(px, pz);
-      for (let c = 0; c < width; c++) this.values[k * width + c] = maps.sample(LAYERS[c]!, px, pz);
-    }
-  }
-
-  /** `cover` ve `slope`u doldurur. */
-  read(x: number, z: number): void {
-    const { n, width, values, heights, corners } = this, R = REGION_IDS.length, u = (x - this.x) / this.step, v = (z - this.z) / this.step, i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), f = u - i, g = v - j;
-    const k = j * n + i, a = (1 - f) * (1 - g), b = f * (1 - g), c = (1 - f) * g, d = f * g;
-    for (let q = 0, p = k * width; q < width; q++, p++) cover[q] = values[p]! * a + values[p + width]! * b + values[p + n * width]! * c + values[p + (n + 1) * width]! * d;
-    const s = (x - this.x) / this.size, t = (z - this.z) / this.size;
-    for (let q = 0; q < R; q++) cover[FIRST_REGION + q] = (corners[q]! * (1 - s) + corners[R + q]! * s) * (1 - t) + (corners[2 * R + q]! * (1 - s) + corners[3 * R + q]! * s) * t;
-    const h00 = heights[k]!, h10 = heights[k + 1]!, h01 = heights[k + n]!, h11 = heights[k + n + 1]!;
-    slope.y = h00 * a + h10 * b + h01 * c + h11 * d;
-    slope.x = -((h10 - h00) * (1 - g) + (h11 - h01) * g) / this.step; slope.z = -((h01 - h00) * (1 - f) + (h11 - h10) * f) / this.step;
-  }
-}
-const WILD_INDEX = REGION_IDS.indexOf(WILD_REGION as (typeof REGION_IDS)[number]), PLANTS = REGION_IDS.map((id) => FLORA[id]);
-/** Bölge sınırında türler harmanlanır: her bitki kendi zarıyla bir bölge seçer. */
-const regionOf = (dice: number): number => {
-  for (let i = 0; i < REGION_IDS.length; i++) { dice -= cover[FIRST_REGION + i]!; if (dice < 0) return i; }
-  return WILD_INDEX;
-};
+/** ox, oz: işçiye verilen yer; `order` sıfırsa beklenen ekin yok. */
+interface Tile extends Seeds { cx: number; cz: number; ox: number; oz: number; order: number; mesh: Mesh<InstancedBufferGeometry> }
 
 const normal = new Vector3();
-const smoothStep = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const slopeByte = (v: number): number => Math.max(-127, Math.min(127, v * 127));
+const makePaint = (spec: RingSpec, atlas: Texture, soft: boolean): ShaderMaterial => new ShaderMaterial({
+  vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, alphaToCoverage: soft,
+  defines: { ...(soft ? { SOFT: 1 } : {}), ...(spec.look === 'clump' ? { CLUMP: 1 } : {}), ...(spec.look === 'flower' || spec.look === 'wild' ? { COLOR: 1 } : {}), DRY: TUFT.droop - 0.02, ...(spec.look === 'wild' ? { WILD: 1 } : {}), SPLAY: spec.look === 'clump' ? '.16' : '.42', CORN: spec.look === 'stalk' ? 'step(tile, 4.5)' : spec.look === 'clump' ? 'step(tile, 3.5)' : '0.', WILD_GAIN: spec.look === 'wild' ? '1.75' : '1.12' },
+  uniforms: { ...paintUniforms, uRange: { value: new Vector4(...spec.range) }, uAtlas: { value: [spec.width, spec.turn] }, uAtlasMap: { value: atlas } },
+});
 
 class Ring {
   private readonly tiles: Tile[] = [];
   private readonly across: number;
-  private readonly side: number;
-  /** Tek çalışma alanı. Her karoda sadece çıkan bitkilerin yeri ayrılır. */
-  private readonly scratch: { root: Float32Array; look: Uint8Array; slope: Int8Array };
-  readonly material: ShaderMaterial;
+  private readonly bed: Bed;
+  private readonly sower: Sower;
+  /** Ultra'nın tek çalışma alanı. Her karoda sadece çıkan bitkilerin yeri ayrılır. */ private readonly scratch: Seeds | null;
   private readonly base: BufferGeometry;
-  private readonly lattice: Lattice;
-  /** Kurulmakta olan karo; row sıradaki satır. */ private readonly job = { tile: null as Tile | null, cx: 0, cz: 0, row: 0, count: 0, low: 0, high: 0 };
+  private readonly group = new Group();
+  /** Sıradaki ya da ana döngüde ekilen karo. */ private readonly job = { tile: null as Tile | null, cx: 0, cz: 0 };
+  /** İşçiden dönen, asılmayı bekleyen karolar. */ private readonly ripe: { tile: Tile; crop: Crop }[] = [];
+  private orders = 0;
+  private ordered = 0;
 
-  constructor(private readonly ctx: GameContext, private readonly spec: RingSpec, private readonly maps: LandMaps, atlas: Texture, soft: boolean, reuse?: ShaderMaterial) {
-    const [, , , end] = spec.range;
+  constructor(private readonly ctx: GameContext, private readonly spec: RingSpec, private readonly maps: LandMaps, private readonly material: ShaderMaterial, private readonly hands: Hands | null) {
+    const [, , , end] = spec.range, ultra = ctx.quality === 'ultra', side = Math.floor(Math.sqrt(spec.perSquare) * spec.tile);
     this.across = Math.ceil((end * 2) / spec.tile) + 1;
     // Merkez karosunun iki yanında eşit yer olmalı.
-    if (ctx.quality === 'ultra' && this.across % 2 === 0) this.across++;
-    this.side = Math.floor(Math.sqrt(spec.perSquare) * spec.tile);
-    const n = this.side ** 2;
-    this.scratch = { root: new Float32Array(n * 4), look: new Uint8Array(n * 4), slope: new Int8Array(n * 2) };
+    if (ultra && this.across % 2 === 0) this.across++;
+    this.bed = { look: spec.look, tile: spec.tile, side, dry: ultra };
+    this.sower = new Sower(this.bed);
+    this.scratch = ultra ? makeSeeds(side ** 2) : null;
     this.base = ribbon(spec.segments);
-    this.lattice = new Lattice(NEEDS[spec.look]);
-    this.material = reuse ?? new ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, alphaToCoverage: soft,
-      defines: { ...(soft ? { SOFT: 1 } : {}), ...(spec.look === 'clump' ? { CLUMP: 1 } : {}), ...(spec.look === 'flower' || spec.look === 'wild' ? { COLOR: 1 } : {}), DRY: TUFT.droop - 0.02, ...(spec.look === 'wild' ? { WILD: 1 } : {}), SPLAY: spec.look === 'clump' ? '.16' : '.42', CORN: spec.look === 'stalk' ? 'step(tile, 4.5)' : spec.look === 'clump' ? 'step(tile, 3.5)' : '0.', WILD_GAIN: spec.look === 'wild' ? '1.75' : '1.12' },
-      uniforms: { ...paintUniforms, uRange: { value: new Vector4(...spec.range) }, uAtlas: { value: [spec.width, spec.turn] }, uAtlasMap: { value: atlas } },
-    });
-    if (reuse) reuse.uniforms.uRange!.value.set(...spec.range);
-    for (let i = 0; i < this.across ** 2; i++) this.tiles.push(this.makeTile());
+    ctx.scene.add(this.group);
+    for (let i = 0; i < this.across ** 2; i++) this.tiles.push(this.makeTile(ultra ? 0 : side ** 2));
   }
 
-  private makeTile(): Tile {
-    const { look, range } = this.spec, n = this.ctx.quality === 'ultra' ? 0 : this.side ** 2, root = new Float32Array(n * 4), looks = new Uint8Array(n * 4), slope = new Int8Array(n * 2);
+  set shown(on: boolean) { this.group.visible = on; }
+
+  private makeTile(n: number): Tile {
+    const { look, range } = this.spec, seeds = makeSeeds(n);
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', this.base.getAttribute('position')); g.setIndex(this.base.getIndex());
-    g.setAttribute('aRoot', new InstancedBufferAttribute(root, 4)); g.setAttribute('aLook', new InstancedBufferAttribute(looks, 4, true)); g.setAttribute('aSlope', new InstancedBufferAttribute(slope, 2, true));
+    g.setAttribute('aRoot', new InstancedBufferAttribute(seeds.root, 4)); g.setAttribute('aLook', new InstancedBufferAttribute(seeds.look, 4, true)); g.setAttribute('aSlope', new InstancedBufferAttribute(seeds.slope, 2, true));
     g.instanceCount = 0; g.boundingSphere = new Sphere();
     const mesh = new Mesh(g, this.material);
     mesh.visible = false; mesh.matrixAutoUpdate = false;
     mesh.name = look === 'stalk' || look === 'clump' ? `ot ${range[3]} m` : look === 'flower' ? 'çiçek' : 'yaban';
-    this.ctx.scene.add(mesh);
-    return { cx: NaN, cz: NaN, mesh, root, look: looks, slope };
+    this.group.add(mesh);
+    return { ...seeds, cx: NaN, cz: NaN, ox: NaN, oz: NaN, order: 0, mesh };
   }
 
-  /** Görünürlüğü yeniler, süre yettikçe en yakın eksik karoyu kurar. */
+  /** Görünürlüğü yeniler, süre yettikçe en yakın eksik karoyu kurar. Eksik kalmadıysa true. */
   update(eye: Vector3, deadline: number): boolean {
+    const { job, ripe, hands } = this;
+    if (!hands?.open) {
+      do {
+        if (!job.tile) { if (!this.next(eye)) return true; this.begin(); }
+        if (this.sower.sow(deadline)) { this.hang(job.tile!, job.cx, job.cz, this.sower, this.scratch); job.tile = null; }
+      } while (performance.now() < deadline);
+      return false;
+    }
+    while (ripe.length) {
+      const { tile, crop } = ripe.shift()!;
+      tile.order = 0; this.ordered--;
+      this.hang(tile, tile.ox, tile.oz, crop, crop);
+      if (performance.now() >= deadline) break;
+    }
     do {
-      if (!this.job.tile && !this.next(eye)) return true;
-      this.build(deadline);
+      if (!this.next(eye)) return !this.ordered;
+      if (!hands.free) break;
+      this.order(hands);
     } while (performance.now() < deadline);
+    job.tile = null;
     return false;
   }
 
   /** Karoları tarar; kurulacak en yakın karoyu işe koyar. */
   private next(eye: Vector3): boolean {
-    const { tile, range } = this.spec, end = range[3], n = this.across, half = Math.floor(n / 2), ix = Math.floor(eye.x / tile), iz = Math.floor(eye.z / tile), { job } = this;
+    const { tile, range } = this.spec, { terrain } = this.ctx, end = range[3], n = this.across, half = Math.floor(n / 2), ix = Math.floor(eye.x / tile), iz = Math.floor(eye.z / tile), { job } = this;
     let nearest = Infinity;
     for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) {
       const cx = ix + i, cz = iz + j, t = this.tiles[(((cx % n) + n) % n) + (((cz % n) + n) % n) * n]!;
       const dx = Math.max(0, Math.abs((cx + 0.5) * tile - eye.x) - tile / 2), dz = Math.max(0, Math.abs((cz + 0.5) * tile - eye.z) - tile / 2), flat = dx * dx + dz * dz, ready = t.cx === cx && t.cz === cz;
       t.mesh.visible = ready && flat < end * end && t.mesh.geometry.instanceCount > 0;
-      if (ready || flat >= Math.min(end * end, nearest)) continue;
+      if (ready || flat >= Math.min(end * end, nearest) || (t.order && t.ox === cx && t.oz === cz)) continue;
       // Yüksekten uçarken kısa menzilli halka yere yetişmez; kurulmaz.
-      const drop = Math.max(0, Math.abs(eye.y - this.ctx.terrain.heightAt((cx + 0.5) * tile, (cz + 0.5) * tile)) - tile * 0.6 - TALLEST);
+      const drop = Math.max(0, Math.abs(eye.y - terrain.heightAt((cx + 0.5) * tile, (cz + 0.5) * tile)) - tile * 0.6 - TALLEST);
       if (flat + drop * drop >= end * end) continue;
       nearest = flat; job.tile = t; job.cx = cx; job.cz = cz;
     }
-    if (nearest === Infinity) return false;
-    job.row = job.count = 0; job.low = Infinity; job.high = -Infinity; job.tile!.cx = NaN;
-    this.lattice.load(this.ctx, this.maps, job.cx * tile, job.cz * tile, tile);
-    return true;
+    return nearest < Infinity;
   }
 
-  private build(deadline: number): void {
-    const { tile, look } = this.spec, step = tile / this.side, salt = this.side * 7919, { job } = this, { cx, cz } = job, t = job.tile!;
-    const ultra = this.ctx.quality === 'ultra', data = ultra ? this.scratch : t;
-    for (; job.row < this.side; job.row++) {
-      if (job.row > 0 && performance.now() > deadline) return;
-      for (let i = 0; i < this.side; i++) {
-        const j = job.row, id = salt + j * this.side + i, r = hash(cx, cz, id), q = hash(cx, cz, id + 500009), s = hash(cx, cz, id + 900001);
-        const x = cx * tile + (i + r) * step, z = cz * tile + (j + q) * step;
-        this.lattice.read(x, z);
-        if (ultra && slope.y < 0) continue;
-        const kind = this.pick(x, z, s, hash(cx, cz, id + 1300021), look), n = job.count;
-        if (!kind) continue;
-        const p = n * 4;
-        data.root[p] = x; data.root[p + 1] = slope.y; data.root[p + 2] = z; data.root[p + 3] = s;
-        data.look[p] = kind.column * 32; data.look[p + 1] = Math.min(255, kind.height * 159);
-        data.look[p + 2] = Math.min(255, kind.width * 127); data.look[p + 3] = kind.droop * 255;
-        data.slope[n * 2] = slopeByte(slope.x); data.slope[n * 2 + 1] = slopeByte(slope.z);
-        job.low = Math.min(job.low, slope.y); job.high = Math.max(job.high, slope.y); job.count++;
-      }
-    }
-    const g = t.mesh.geometry;
-    if (job.count * 4 > t.root.length) {
-      const size = Math.min(this.side ** 2, 2 ** Math.ceil(Math.log2(job.count)));
+  private begin(): void {
+    const { tile: t, cx, cz } = this.job, { tile } = this.spec;
+    t!.cx = NaN;
+    this.sower.lattice.load(this.ctx.terrain, this.maps, cx * tile, cz * tile, tile);
+    this.sower.start(cx, cz, this.scratch ?? t!);
+  }
+
+  private order(hands: Hands): void {
+    const { cx, cz } = this.job, t = this.job.tile!, { tile } = this.spec, { lattice } = this.sower, order = ++this.orders;
+    if (!t.order) this.ordered++;
+    t.cx = NaN; t.ox = cx; t.oz = cz; t.order = order; this.job.tile = null;
+    lattice.load(this.ctx.terrain, this.maps, cx * tile, cz * tile, tile);
+    hands.send({ bed: this.bed, cx, cz, sheet: lattice.copy() }, (crop) => {
+      // Kamera uzaklaştı, karo başka yere verildi.
+      if (t.order !== order) return;
+      if (crop) this.ripe.push({ tile: t, crop }); else { t.order = 0; this.ordered--; }
+    });
+  }
+
+  /** Biten karoyu sahneye asar. `seeds` karonun kendi belleği değilse oradan kopyalanır. */
+  private hang(t: Tile, cx: number, cz: number, { count, low, high }: Pick<Crop, 'count' | 'low' | 'high'>, seeds: Seeds | null): void {
+    const { tile } = this.spec, g = t.mesh.geometry;
+    if (count * 4 > t.root.length) {
       g.dispose();
-      t.root = new Float32Array(size * 4); t.look = new Uint8Array(size * 4); t.slope = new Int8Array(size * 2);
+      Object.assign(t, makeSeeds(Math.min(this.bed.side ** 2, 2 ** Math.ceil(Math.log2(count)))));
       g.setAttribute('aRoot', new InstancedBufferAttribute(t.root, 4));
       g.setAttribute('aLook', new InstancedBufferAttribute(t.look, 4, true));
       g.setAttribute('aSlope', new InstancedBufferAttribute(t.slope, 2, true));
     }
-    if (ultra && job.count) {
-      t.root.set(data.root.subarray(0, job.count * 4)); t.look.set(data.look.subarray(0, job.count * 4));
-      t.slope.set(data.slope.subarray(0, job.count * 2));
-    }
-    g.instanceCount = job.count; t.cx = cx; t.cz = cz; job.tile = null;
-    if (job.count) { t.mesh.visible = true; g.boundingSphere!.set(normal.set((cx + 0.5) * tile, (job.low + job.high) / 2 + TALLEST / 2, (cz + 0.5) * tile), Math.hypot(tile * 0.71, (job.high - job.low) / 2 + TALLEST)); }
+    if (seeds && count) { t.root.set(seeds.root.subarray(0, count * 4)); t.look.set(seeds.look.subarray(0, count * 4)); t.slope.set(seeds.slope.subarray(0, count * 2)); }
+    g.instanceCount = count; t.cx = cx; t.cz = cz;
+    if (count) { t.mesh.visible = true; g.boundingSphere!.set(normal.set((cx + 0.5) * tile, (low + high) / 2 + TALLEST / 2, (cz + 0.5) * tile), Math.hypot(tile * 0.71, (high - low) / 2 + TALLEST)); }
     for (const a of ['aRoot', 'aLook', 'aSlope']) g.getAttribute(a).needsUpdate = true;
   }
 
-  /** Dik kayada ot tutunmaz. */
-  private hold(): number { return smoothStep(1.05, 0.6, Math.hypot(slope.x, slope.z)); }
-
-  /** Bu noktada ne biter? height metre (en çok 1,6), width sütun eninin katı (en çok 2). */
-  private pick(x: number, z: number, s: number, r: number, look: RingSpec['look']): typeof picked | null {
-    const region = regionOf((s * 57.3) % 1);
-    if (look === 'wild') return this.pickWild(x, z, s, r, region);
-    const wheat = at('wheat'), path = at('soil') + at('road');
-    if (look === 'flower') return this.pickFlower(x, z, s, r, wheat, at('meadow'), path, PLANTS[region]!);
-    const grass: Grass = PLANTS[region]!.grass, moss = at('moss'), meadow = (at('meadow') + moss * 0.5) * grass.dense, grown = (1 - Math.min(1, path * 1.6)) * this.hold();
-    if (path > TUFT.path && at('wheat') < 0.5) {
-      // Yolun ortasında ve kıyısında tek tük kuru ot öbeği.
-      if (look === 'clump' || patch(x, z, TUFT.size, 33) < TUFT.rare || r > 0.7) return null;
-      picked.column = 6 + (Math.floor(s * 997) % 2); picked.height = TUFT.height * (0.6 + 0.7 * s); picked.width = 0.9; picked.droop = TUFT.droop;
-      return picked;
-    }
-    if (r > (wheat + meadow) * grown) return null;
-    const clump = look === 'clump', isWheat = s < wheat / (wheat + meadow + 1e-4), vary = 0.85 + 0.3 * hash(Math.floor(x * 97), Math.floor(z * 97), 3);
-    if (isWheat) { picked.column = clump ? Math.floor(s * 997) % 4 : Math.floor(s * 997) % 5; picked.height = 1.12 * vary * (0.72 + 0.28 * grown) * (WHEAT_LOW + (1 - WHEAT_LOW) * smoothStep(0.2, 0.75, patch(x, z, WHEAT_PATCH, 21))); picked.width = clump ? 0.92 : 1; picked.droop = clump ? 0.3 : 0.45 + 0.55 * r; return picked; }
-    const oat = (s * 31) % 1 < grass.oat * (clump ? CLUMP_OAT : 1), short = 1 - 0.45 * moss;
-    picked.column = clump ? (oat ? 4 : 6) + (Math.floor(s * 997) % 2) : oat ? 5 : 6 + (Math.floor(s * 997) % 2);
-    picked.height = grass.height * (oat ? 1.48 : 0.52 + 0.48 * Math.min(1, meadow)) * short * vary * (0.4 + 0.6 * grown); picked.width = (clump ? 0.74 : oat ? 0.87 : 1) * grass.width; picked.droop = oat ? 0.5 : grass.droop;
-    return picked;
-  }
-
-  /** Bölgenin kendi yer bitkisi: eğrelti, mantar, yosun yastığı, kıyı otu, kül otu, kırağılı ot, papatya. */
-  private pickWild(x: number, z: number, s: number, r: number, region: number): typeof picked | null {
-    const bare = Math.min(1, (at('soil') * 0.6 + at('road')) * 1.8);
-    for (const w of PLANTS[region]!.wild) {
-      let here = 0;
-      for (const layer of w.on) here = Math.max(here, at(layer as (typeof LAYERS)[number]));
-      if (here === 0) continue;
-      r -= w.chance * here * (1 - bare) * this.hold() * smoothStep(0.4, 0.68, patch(x, z, w.patch, 11 + w.tile));
-      if (r >= 0) continue;
-      const size = 0.72 + 0.5 * s;
-      picked.column = w.tile; picked.height = w.height * size; picked.width = w.width * size; picked.droop = 0.08;
-      return picked;
-    }
-    return null;
-  }
-
-  /** Türler lekeler hâlinde biter; yol kenarı en zengin yerdir. */
-  private pickFlower(x: number, z: number, s: number, r: number, wheat: number, meadow: number, path: number, { bloom, flowers, grass }: (typeof PLANTS)[number]): typeof picked | null {
-    if (!flowers) return null;
-    const bare = path > 0.42, edge = Math.min(1, path * 5) * (bare ? 0 : 1), rich = bare ? 0 : (0.12 * wheat + 0.75 * meadow + 0.5 * edge) * (0.3 + 0.7 * at('flower'));
-    // En sık leke bile yetmiyorsa lekeler hiç hesaplanmaz.
-    if (r > (rich + 0.03 * meadow) * flowers) return null;
-    const red = patch(x, z, 7, 1), blue = patch(x, z, 6, 2), white = patch(x, z, 5, 3), rare = patch(x, z, 9, 4);
-    if (r > (rich * smoothStep(0.45, 0.85, Math.max(red, blue, white)) + (bare ? 0 : 0.03 * meadow)) * flowers) return null;
-    const scores = [red * 1.32 * bloom[0], blue * 0.98 * bloom[1], white * (0.7 + 0.5 * meadow) * bloom[2], rare * 0.95 * (meadow + edge * 0.4) * bloom[3]];
-    const best = scores.indexOf(Math.max(...scores)), odd = Math.floor(s * 991) % 2;
-    picked.column = [0 + odd, 2 + odd, 4 + (s > 0.8 ? 3 : 0), 5 + odd][best]!;
-    picked.height = [0.86, 0.94, 0.52, 0.74][best]! * (0.8 + 0.35 * s) * (wheat > 0.5 ? 1.32 : Math.min(1, 0.45 + (0.55 * grass.height) / GRASS_BASE)); picked.width = 1 + 0.2 * s; picked.droop = 0.12;
-    return picked;
-  }
-
-  dispose(keepMaterial = false): void {
-    for (const t of this.tiles) { this.ctx.scene.remove(t.mesh); t.mesh.geometry.dispose(); }
-    this.base.dispose(); if (!keepMaterial) this.material.dispose();
+  dispose(): void {
+    this.group.removeFromParent(); this.ripe.length = 0;
+    for (const t of this.tiles) { t.order = 0; t.mesh.geometry.dispose(); }
+    this.base.dispose();
   }
 }
-const picked = { column: 0, height: 0, width: 0, droop: 0 };
 
 export class Field implements System {
   readonly id = 'field';
   private rings: Ring[] = [];
+  /** Yeni tarla dolana dek ekranda kalan eski tarla. */ private old: Ring[] = [];
+  /** Boyalar alan yaşadıkça durur: kaliteye dönünce yeniden derlenmez. */ private readonly paints = new Map<Quality, ShaderMaterial[]>();
+  private hands: Hands | null = null;
   private atlas!: Texture;
   private flowers!: Texture;
   private wild!: Texture;
@@ -468,24 +356,33 @@ export class Field implements System {
     [this.atlas, this.flowers, this.wild] = await Promise.all(['world/doga/basak', 'world/doga/cicek', 'img/doga/yaban'].map((n) => this.ctx.loadTexture(`${n}.webp`, { srgb: false }))) as [Texture, Texture, Texture];
     this.atlas.anisotropy = this.flowers.anisotropy = this.wild.anisotropy = 4;
     this.setQuality(this.ctx.quality);
+    if (this.ctx.quality !== 'ultra') return;
+    const end = performance.now() + OPEN_MS;
+    // İşçinin yanıtı ancak zamanlayıcıyla araya girebilir.
+    do { this.update(ULTRA_MS, OPEN_SLICE_MS); await new Promise((done) => setTimeout(done)); } while (this.filling && this.rings.length && performance.now() < end);
   }
 
   setQuality(q: Quality): void {
+    const { ctx, maps } = this, held = this.rings.length > 0 && (q === 'ultra' || this.quality === 'ultra' || this.old.length > 0);
     this.changing = this.rings.length > 0;
-    const reuse = (q === 'ultra' && this.quality === 'high') || (q === 'high' && this.quality === 'ultra');
+    if (held && !this.old.length) this.old = this.rings; else this.rings.forEach((r) => r.dispose());
+    this.hands?.dispose(); this.hands = q === 'ultra' && typeof Worker !== 'undefined' ? new Hands() : null;
     this.quality = q;
-    this.rings.forEach((r) => r.dispose(reuse));
-    this.rings = RINGS[q].map((s, i) => new Ring(this.ctx, s, this.maps, s.look === 'flower' ? this.flowers : s.look === 'wild' ? this.wild : this.atlas, q !== 'low', reuse ? this.rings[i]!.material : undefined));
+    let paints = this.paints.get(q);
+    if (!paints) this.paints.set(q, paints = RINGS[q].map((s) => makePaint(s, s.look === 'flower' ? this.flowers : s.look === 'wild' ? this.wild : this.atlas, q !== 'low')));
+    this.rings = RINGS[q].map((s, i) => new Ring(ctx, s, maps, paints[i]!, this.hands));
+    this.filling = q === 'ultra' || this.changing;
+    if (held) for (const r of this.rings) r.shown = false;
     this.last.set(NaN, 0, 0);
   }
 
-  update(share = BUILD_MS): void {
+  /** Işınlanmadan sonra bütün halkalar doldu. */ get grown(): boolean { return !this.filling; }
+  update(share = BUILD_MS, fill = ULTRA_FILL_MS): void {
     const p = this.ctx.camera.position, first = Number.isNaN(this.last.x);
     if (Math.hypot(p.x - this.last.x, p.z - this.last.z) >= JUMP) this.filling = true;
     const ultra = this.ctx.quality === 'ultra';
-    if (first) this.filling = ultra || this.changing;
-    const budget = ultra ? ULTRA_FILL_MS : this.changing || this.ctx.quality === 'low' ? JUMP_MS : Infinity;
-    const deadline = first && !this.filling ? Infinity : performance.now() + (this.filling ? budget : share);
+    const budget = ultra ? fill : this.changing || this.ctx.quality === 'low' ? JUMP_MS : Infinity;
+    const deadline = first && !this.filling ? Infinity : performance.now() + (this.filling ? budget : ultra && share === BUILD_MS ? ULTRA_MS : share);
     let complete = true;
     // Uzak ekin, kameranın dibindeki çiçeğin sırasını bekletmesin.
     for (let i = 0; i < this.rings.length; i++) {
@@ -493,9 +390,12 @@ export class Field implements System {
       const until = ultra ? now + (deadline - now) / left : deadline;
       if (!this.rings[i]!.update(p, until)) complete = false;
     }
-    if (complete) this.filling = this.changing = false;
+    if (complete) {
+      this.filling = this.changing = false;
+      if (this.old.length) { for (const r of this.rings) r.shown = true; for (const r of this.old) r.dispose(); this.old = []; }
+    }
     this.last.copy(p);
   }
 
-  dispose(): void { this.rings.forEach((r) => r.dispose()); this.atlas.dispose(); this.flowers.dispose(); this.wild.dispose(); }
+  dispose(): void { this.hands?.dispose(); for (const r of [...this.rings, ...this.old]) r.dispose(); this.rings = this.old = []; for (const m of [...this.paints.values()].flat()) m.dispose(); this.atlas.dispose(); this.flowers.dispose(); this.wild.dispose(); }
 }

@@ -9,7 +9,7 @@ const cfg = JSON.parse(readFileSync(new URL('./game.config.json', import.meta.ur
 const slash = (path: string): string => path.replace(/\/*$/, '/');
 const home = process.env.SITE_URL ? slash(process.env.SITE_URL) : '', base = slash(process.env.SITE_BASE ?? (home ? new URL(home).pathname : ''));
 /** Kaynak dosya ve yayındaki adresi; `langs`: sayfa ?dil=tr ve ?dil=en ile de açılır. */
-const PAGES: Record<string, { path: string; langs?: boolean }> = { 'index.html': { path: '', langs: true }, 'oyun.html': { path: 'oyun' }, 'kaynaklar.html': { path: 'kaynaklar', langs: true } };
+const PAGES: Record<string, { path: string; langs?: boolean }> = { 'index.html': { path: '', langs: true }, 'oyun.html': { path: 'oyun' }, 'geri-bildirim.html': { path: 'geri-bildirim', langs: true }, 'haftanin-koruyucusu.html': { path: 'haftanin-koruyucusu', langs: true }, 'kaynaklar.html': { path: 'kaynaklar', langs: true } };
 /** Dışarıya verilmiş eski adres: aynı sayfa orada da durur, adres çubuğunu kendisi düzeltir. */
 const OLD = 'oyun.html';
 
@@ -69,5 +69,5 @@ export default defineConfig(({ mode }) => ({
   test: { maxWorkers: 2, testTimeout: 120_000, hookTimeout: 120_000 },
   // lab.html yalnız geliştirme sunucusunda açılır.
   // three ayrı parçadır: oyun değişen yayında özeti değişmez, dönen oyuncu onu yeniden indirmez.
-  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'oyun.html', 'kaynaklar.html', '404.html'], output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } } },
+  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'oyun.html', 'kaynaklar.html', 'geri-bildirim.html', 'haftanin-koruyucusu.html', '404.html'], output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } } } },
 }));

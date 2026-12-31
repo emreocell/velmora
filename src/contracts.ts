@@ -117,6 +117,7 @@ export interface GameEvents {
   'story:flag': { flag: string };
   'story:talk': { npc: string };
   'story:collect': { item: string };
+  /** Biten görev adımı, `görev.sıra`. */ 'story:step': { step: string };
   /** Koruyucuyla dövüş başlar; `end` hem yenince hem bırakınca gelir. */ 'guardian:start': { kind: string };
   'guardian:end': { kind: string; won: boolean };
   'player:land': { point: Vector3; speed: number };

@@ -6,6 +6,7 @@ import { Bindings } from './bindings';
 import { ScreenFx } from './cameraFx';
 import { CombatField } from './combat';
 import { createEvents } from './events';
+import { Grid } from './grid';
 import { KeyMapper } from './keys';
 import { FixedClock, STEP } from './loop';
 import { MarkLog } from './markLog';
@@ -150,6 +151,18 @@ describe('savaş alanı', () => {
     for (const u of [near, far, friend, dead]) field.register(u);
     expect(field.query(new Vector3(), 5, 'enemy', []).map((u) => u.id)).toEqual(['a']);
   });
+  it('aynı beden bir kez sayılır, hücre ve kayıt sırası korunur', () => {
+    const field = new CombatField(), out: Combatant[] = [], origin = new Vector3();
+    const a = unit('a', 'player', 3), b = unit('b', 'player', -4), c = unit('c', 'player', 1, -2), d = unit('d', 'player', 1);
+    for (const u of [a, b, c, d, a]) field.register(u);
+    const ids = () => field.query(origin, 60, 'player', out).map(u => u.id);
+    expect(ids()).toEqual(['b', 'c', 'a', 'd']);
+    const leave = field.register(unit('e', 'player', 16));
+    b.position.x = 5; field.refresh();
+    expect(ids()).toEqual(['c', 'a', 'b', 'd', 'e']);
+    leave(); expect(ids()).toEqual(['c', 'a', 'b', 'd']);
+    d.position.y = 80; field.refresh(); expect(ids()).toEqual(['c', 'a', 'b']);
+  });
   it('kaba aramayla aynı sonucu verir', () => {
     const field = new CombatField(), rng = createRng(5), all = Array.from({ length: 300 }, (_, i) => unit(`${i}`, 'enemy', rng.range(-60, 60), rng.range(-60, 60)));
     for (const u of all) field.register(u);
@@ -175,6 +188,14 @@ describe('savaş alanı', () => {
 });
 
 describe('katı cisimler', () => {
+  it('arena değişince son katıyla birlikte boş hücreyi de bırakır', () => {
+    const grid = new Grid<string>(8);
+    grid.insert('kapı', 0, 0, 2); grid.insert('duvar', 1, 1);
+    grid.remove('kapı', 0, 0, 2);
+    expect(grid.at(1, 1)).toEqual(['duvar']);
+    expect(grid.at(-1, -1)).toBeUndefined();
+    grid.remove('duvar', 1, 1); expect(grid.at(1, 1)).toBeUndefined();
+  });
   it('dönük kutu dışarı iter, içeri doğru hızı siler, üstünde durulur', () => {
     const solids = new Solids();
     solids.add({ x: 0, z: 0, bottom: 0, top: 3, halfX: 4, halfZ: 1, yaw: Math.PI / 2 });

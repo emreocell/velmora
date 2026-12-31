@@ -38,7 +38,8 @@ export interface HeroMotion { /** Dünya hızı, m/s. */ velocity: Vector3; /** 
 
 export const ARMS_DIR = 'models/kahraman2/';
 const LOOPS: ReadonlySet<string> = new Set(['idle', 'walk', 'jog', 'run', 'step', 'fall', 'ride', 'talk', 'swim', 'tread', ...Object.keys(TEAMS)]);
-const baseOf = (clip: string): string => clip.split('_')[0]!, isLoop = (clip: string): boolean => LOOPS.has(baseOf(clip));
+const baseOf = (clip: string): string => { const i = clip.indexOf('_'); return i < 0 ? clip : clip.slice(0, i); };
+const isLoop = (clip: string): boolean => LOOPS.has(baseOf(clip));
 const LOWER = /^(hips|leg|shin|foot|toe|bag)/;
 /** Tutulan yerin yarıçapı, m. */
 const HANDLE: Record<Weapon, number> = { sword: 0.017, staff: 0.0255, bow: 0.022 }, STRING = 0.012, REIN = 0.01;
@@ -62,6 +63,8 @@ export class Hero {
   /** 0..1 at üstünde: kumaş atın sırtına serilir, boş eller dizgini kavrar. */ saddled = 0;
   private readonly body: Skeleton; private readonly heading: Heading; private readonly mixer: AnimationMixer; private readonly swing: Swing; private readonly archery: Archery; /** Yarığa uzanan eller. */ readonly pluck: Pluck;
   private readonly actions = new Map<string, { lower: AnimationAction; upper: AnimationAction; duration: number }>();
+  private readonly teams = new Map<Weapon | null, Record<TeamName, { name: string; clips: string[] }>>();
+  private readonly doing = { still: false, effort: false, speed: 0 };
   private readonly current = { lower: new Blend(), upper: new Blend() };
   private readonly lines: Object3D[] = []; private readonly owned: { dispose(): void }[] = [];
   private readonly lastVel = new Vector3(); private readonly lastQ = new Quaternion();
@@ -84,6 +87,14 @@ export class Hero {
       };
       this.actions.set(c.name, { lower: half(true), upper: half(false), duration: c.duration });
     }
+    // Koşuda her kare sorulur. Silaha özel klipler yüklemeden sonra değişmez.
+    for (const w of [null, 'sword', 'staff', 'bow'] as const) {
+      const group = (key: TeamName) => {
+        const clips = TEAMS[key].map(c => this.resolve(c, w));
+        return { name: clips[0]!.replace(/^[a-z]+/, key), clips };
+      };
+      this.teams.set(w, { gait: group('gait'), water: group('water') });
+    }
     this.clips = animations.map((c) => c.name); this.heading = new Heading(animations); this.setQuality(ctx.quality);
   }
 
@@ -94,7 +105,9 @@ export class Hero {
 
   /** Klibi başlatır; döngülü klip zaten oynuyorsa yalnız hızını değiştirir. */
   play(clip: ClipName | TeamName, o: PlayOptions = {}): void {
-    const team = clip in TEAMS ? TEAMS[clip as TeamName].map((c) => this.resolve(c)) : [this.resolve(clip)], name = clip in TEAMS ? team[0]!.replace(/^[a-z]+/, clip) : team[0]!; if (!this.actions.has(team[0]!)) return;
+    const group = clip in TEAMS ? this.teams.get(this.weaponName)![clip as TeamName] : null;
+    const team = group?.clips ?? [this.resolve(clip, this.weaponName)], name = group?.name ?? team[0]!;
+    if (!this.actions.has(team[0]!)) return;
     if (o.layer !== 'upper') this.start('lower', name, team, o);
     if (o.layer !== 'lower') this.start('upper', name, team, o);
     // Büyü üst gövdede biterken kollar bacakların adımına yeniden girer.
@@ -106,12 +119,16 @@ export class Hero {
   /** Oynayan klibin hızını değiştirir; 0 dondurur. */
   pace(speed: number): void { this.current.lower.pace(speed); this.current.upper.pace(speed); }
   /** Oynayan takımın paylarını ve hızlarını verir; takım o yarıda oynamıyorsa dokunmaz. */
-  drive(team: TeamName, shares: ArrayLike<number>, rates: ArrayLike<number>): void { for (const layer of [this.current.lower, this.current.upper]) if (baseOf(layer.name) === team) layer.drive(shares, rates); }
+  drive(team: TeamName, shares: ArrayLike<number>, rates: ArrayLike<number>): void {
+    const { lower, upper } = this.current;
+    if (baseOf(lower.name) === team) lower.drive(shares, rates);
+    if (baseOf(upper.name) === team) upper.drive(shares, rates);
+  }
   /** Bacaklardaki döngünün kaldığı pay, 0..1. */
   get phase(): number { const { action } = this.current.lower; return action ? wrapped(action.time / action.getClip().duration) : 0; }
 
   /** Klibin eldekine özel türü varsa onu seçer (idle_sword, eli boşken idle_free). */
-  private resolve(clip: string): string { const own = `${clip}_${this.weaponName ?? 'free'}`; return this.actions.has(own) ? own : clip; }
+  private resolve(clip: string, weapon: Weapon | null): string { const own = `${clip}_${weapon ?? 'free'}`; return this.actions.has(own) ? own : clip; }
   private start(layer: 'lower' | 'upper', name: string, team: readonly string[], o: PlayOptions): void {
     const now = this.current[layer], old = now.action; if (now.name === name && isLoop(name)) { if (team.length === 1) now.pace(o.speed ?? 1); return; }
     const same = old && isLoop(name) && baseOf(now.name) === baseOf(name);
@@ -138,7 +155,9 @@ export class Hero {
   update(dt: number, motion: HeroMotion): void {
     this.time += dt; const upper = this.current.upper.name, lower = this.current.lower.name, busy = !isLoop(upper);
     this.current.lower.update(dt); this.current.upper.update(dt); this.body.release(); this.pluck.release(); this.mixer.update(dt); this.body.keep();
-    this.orient(dt); this.posture?.apply(this.body); this.life.update(dt, this.body, this.face, { still: baseOf(lower) === 'idle' && !busy, effort: busy, speed: motion.velocity.length() });
+    this.orient(dt); this.posture?.apply(this.body); const { doing } = this;
+    doing.still = baseOf(lower) === 'idle' && !busy; doing.effort = busy; doing.speed = motion.velocity.length();
+    this.life.update(dt, this.body, this.face, doing);
     this.footing.apply(dt, this.ground); this.grip(upper); this.joints.raise(); this.archery.apply(dt, upper === 'bow_draw' && this.weaponName === 'bow', this.object); this.pluck.apply(dt); this.joints.update(dt, this.time); this.face.update(dt);
     const o = this.object; o.updateWorldMatrix(true, true); o.getWorldQuaternion(q);
     if (this.fresh) { this.lastVel.copy(motion.velocity); this.lastQ.copy(q); this.fresh = false; }

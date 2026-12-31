@@ -52,6 +52,7 @@ export class FoeSpells {
 
   /** `target`: bu ekranın oyuncusu; rakibin büyüsü ona yönelir ama dokunmaz. */
   constructor(world: GameContext, private readonly foe: Puppet, private readonly target: Combatant, private readonly own?: Track, private readonly look: Show = FULL) {
+    bookOf(look.rank); // İlk vuruşta bütün tanımları kurma.
     const mirror: Combatant = this.mirror = { id: 'ayna', team: 'enemy', radius: target.radius, height: target.height, position: target.position.clone(), hp: 1, maxHp: 1, get alive() { return target.alive; }, hit() {} };
     Object.assign(mirror, { rooted: true });
     const ghost: Combatant = { id: 'iz', team: 'player', radius: foe.radius, height: foe.height, position: new Vector3(), hp: 1, maxHp: 1, alive: true, hit() {} };

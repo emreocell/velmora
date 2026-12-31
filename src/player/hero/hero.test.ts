@@ -3,11 +3,13 @@ import { readFileSync, statSync } from 'node:fs';
 import { AnimationMixer, type SkinnedMesh, Texture, Vector3, type Mesh, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameContext } from '../../contracts';
 import { Arsenal } from './arsenal';
 import { GAIT, Gait } from './gait';
-import { ARMS_DIR, STRIDE_SPEED } from './index';
+import { testWorld } from '../../combat/testkit';
+import { loadWeapons } from './weapons';
+import { Hero, ARMS_DIR, STRIDE_SPEED } from './index';
 import { loadNight } from './night';
 
 const DIR = 'public/' + ARMS_DIR;
@@ -17,6 +19,19 @@ const load = (file: string): Promise<GLTF> => { const b = readFileSync(DIR + fil
 describe('kahraman modeli', () => {
   let gltf: GLTF, model: Object3D;
   beforeAll(async () => { const [body, clips] = await Promise.all([load('bas.glb'), load('klipler.glb')]); model = body.scene; gltf = clips; });
+
+  it('koşuda aynı takımı tekrar kurmaz, silah değişince adım evresi korunur', async () => {
+    const { ctx } = testWorld(), { scene } = await load('bas.glb');
+    const hero = new Hero(ctx, scene, gltf.animations, { map: new Texture(), share: new Texture() }, { model: load, skin: async () => ({ map: new Texture(), share: new Texture() }) }, await loadWeapons(ctx, DIR, {}));
+    const map = vi.spyOn(GAIT, 'map');
+    try {
+      hero.play('gait', { phase: .4 }); hero.play('gait');
+      hero.setWeapon('staff'); hero.play('gait');
+      expect(hero.phase).toBeCloseTo(.4);
+      expect(hero.playing()).toBe(hero.playing('upper'));
+      expect(map).not.toHaveBeenCalled();
+    } finally { map.mockRestore(); hero.dispose(); }
+  });
 
   it('bütçeye uyar', () => {
     let triangles = 0; model.traverse((o) => { const g = (o as Mesh).geometry; if (g?.index) triangles += g.index.count / 3; });

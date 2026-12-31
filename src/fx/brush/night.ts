@@ -21,8 +21,15 @@ vec3 milky(vec2 p, float time) {
 float billow(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * abs(noise2(p) * 2. - 1.); p = mat2(1.7, 1.1, -1.1, 1.7) * p + 3.7; a *= .52; } return s; }
 /** a: yatay açı, h: yükseklik 0..1; x örtü, y ışık yüzü */
 vec2 bank(vec2 s, vec2 light, float cover, float time) {
-  vec2 q = vec2(s.x * 3.6 + time * .02, s.y * 9.5), step_ = normalize(light - s + 1e-4) * vec2(.13, .24); q += (vec2(noise2(q * .9 + 5.), noise2(q * .9 + 31.)) - .5) * 1.1;
-  float hill = noise2(vec2(s.x * 1.5 + 4., 1.5)) * .30 + noise2(vec2(s.x * 4.2, 7.)) * .10, open = hill * cover - s.y, body = open * 2.6 + .36 - billow(q), next_ = (hill * cover - s.y - step_.y * .2) * 2.6 + .36 - billow(q + step_);
+  // billow negatif olamaz. Bulut gövdesi yoksa ışık yüzü de görünmez.
+  float hill = noise2(vec2(s.x * 1.5 + 4., 1.5)) * .30 + noise2(vec2(s.x * 4.2, 7.)) * .10, open = hill * cover - s.y;
+  if (open * 2.6 + .36 <= 0.) return vec2(0.);
+  vec2 q = vec2(s.x * 3.6 + time * .02, s.y * 9.5);
+  q += (vec2(noise2(q * .9 + 5.), noise2(q * .9 + 31.)) - .5) * 1.1;
+  float body = open * 2.6 + .36 - billow(q);
+  if (body <= 0.) return vec2(0.);
+  vec2 step_ = normalize(light - s + 1e-4) * vec2(.13, .24);
+  float next_ = (open - step_.y * .2) * 2.6 + .36 - billow(q + step_);
   return vec2(smoothstep(0., .10, body), clamp((body - next_) * 1.6 + .36, 0., 1.));
 }`;
 const FRAG = /* glsl */ `
@@ -30,18 +37,30 @@ uniform vec3 uAxis, uZenith, uLow, uHaze, uShade, uCloud, uLit; uniform float uG
 ${SKY_PAINT}
 void main() {
   vec3 d = normalize(vDir), side = normalize(cross(uAxis, vec3(0., 1., 0.))), top = cross(side, uAxis); vec2 e = vec2(dot(d, side), dot(d, top)); float ang = acos(clamp(dot(d, uAxis), -1., 1.));
-  vec2 turn = e / max(length(e), 1e-4); float ragged = fbm2(turn * 3.2 + ang * 1.1 + uSeed), edge = uGrow * 4.2 - ang - ragged * 1.1, cover = smoothstep(0., .22, edge + (noise2(turn * 22. + ang * 9.) - .5) * .3); if (cover < .003) discard;
+  vec2 turn = e / max(length(e), 1e-4);
+  // Gürültü kenarı en çok 1.1 + .15 geriye çeker. Işıklı kenar sönünce içi tam doludur.
+  float edge = uGrow * 4.2 - ang, cover = 1.;
+  if (uGrow <= .985 || edge <= 1.1 + .15 + .22) {
+    edge -= fbm2(turn * 3.2 + ang * 1.1 + uSeed) * 1.1;
+    cover = smoothstep(0., .22, edge + (noise2(turn * 22. + ang * 9.) - .5) * .3);
+    if (cover < .003) { gl_FragColor = vec4(0.); return; }
+  }
   vec2 p = d.xz / (1. + max(d.y, -.35)); float up = clamp(d.y, 0., 1.), near_ = exp(-ang * 1.5);
   vec3 c = mix(uLow, uZenith, smoothstep(.0, .5, up)); c = mix(c, uHaze, .6 * exp(-up * 10.) * smoothstep(2.6, .2, ang)); c += stars(p, 40., .80, uTime) * 1.5 + stars(p + 4.3, 88., .74, uTime) + milky(p, uTime);
-  float s = 3.4 * log(ang + .22) - uTime * .05; vec2 flow = mat2(cos(s), -sin(s), sin(s), cos(s)) * turn; // eksen çevresinde sarılan tüyler
-  float strand = fbm2(flow * 2.1 + vec2(ang * 1.1, uSeed)), hairs = noise2(flow * 46. + ang * 2.) * .5 + noise2(flow * 17. + ang * 3. + 7.) * .5, wisp = smoothstep(.54, .86, strand + (hairs - .5) * .5) * smoothstep(.42, .72, ang) * smoothstep(1.7, .9, ang) * uWisps;
-  c = mix(c, mix(uCloud, uLit, smoothstep(.55, .75, strand + (hairs - .5) * .5)) * (.25 + near_ * 1.1), wisp * .85);
+  if (ang > .42 && ang < 1.7) {
+    float s = 3.4 * log(ang + .22) - uTime * .05; vec2 flow = mat2(cos(s), -sin(s), sin(s), cos(s)) * turn; // eksen çevresinde sarılan tüyler
+    float strand = fbm2(flow * 2.1 + vec2(ang * 1.1, uSeed)), hairs = noise2(flow * 46. + ang * 2.) * .5 + noise2(flow * 17. + ang * 3. + 7.) * .5, wisp = smoothstep(.54, .86, strand + (hairs - .5) * .5) * smoothstep(.42, .72, ang) * smoothstep(1.7, .9, ang) * uWisps;
+    c = mix(c, mix(uCloud, uLit, smoothstep(.55, .75, strand + (hairs - .5) * .5)) * (.25 + near_ * 1.1), wisp * .85);
+  }
   vec2 lay = vec2(atan(e.x, dot(d, normalize(vec3(uAxis.x, 0., uAxis.z)))), up), eye = vec2(0., uAxis.y); // kümeler ufukta, ışık eksenden
+  float grain = noise2(mat2(.8, .6, -.6, .8) * lay * vec2(26., 110.)) * .5 + noise2(mat2(.9, -.44, .44, .9) * lay * vec2(12., 70.) + 4.) * .5;
   for (int i = 0; i < 2; i++) { // uzak ve yakın sıra
     float far = 1. - float(i); vec2 b = bank(lay * (1. + far * .7) + vec2(uSeed + far * 9., far * -.02), eye * (1. + far * .7) + vec2(uSeed + far * 9., 0.), uCover * (1.15 + far * .35), uTime);
-    float grain = noise2(mat2(.8, .6, -.6, .8) * lay * vec2(26., 110.)) * .5 + noise2(mat2(.9, -.44, .44, .9) * lay * vec2(12., 70.) + 4.) * .5, light = b.y + (grain - .5) * .34; vec3 puff = mix(uShade, uCloud, smoothstep(.12, .52, light)); puff = mix(puff, mix(uCloud, uLit, .35 + .65 * near_), smoothstep(.48, .86, light)); puff = mix(puff, uLit * 1.3 + .1, smoothstep(.8, 1., light) * near_);
+    if (b.x == 0.) continue;
+    float light = b.y + (grain - .5) * .34; vec3 puff = mix(uShade, uCloud, smoothstep(.12, .52, light)); puff = mix(puff, mix(uCloud, uLit, .35 + .65 * near_), smoothstep(.48, .86, light)); puff = mix(puff, uLit * 1.3 + .1, smoothstep(.8, 1., light) * near_);
     c = mix(c, mix(puff * (.34 + (1.05 + uPulse) * near_), uHaze, far * .3), b.x * smoothstep(3.1, 2.4, abs(lay.x)) * (.94 - far * .12)); }
-  c += uLit * exp(-ang * 5.5) * (.05 + .4 * uPulse); c = mix(c, uLit * 1.5, exp(-max(edge, 0.) * 9.) * step(uGrow, .985) * (.4 + .6 * noise2(turn * 30. + ang * 14.)));
+  c += uLit * exp(-ang * 5.5) * (.05 + .4 * uPulse);
+  if (uGrow <= .985) c = mix(c, uLit * 1.5, exp(-max(edge, 0.) * 9.) * (.4 + .6 * noise2(turn * 30. + ang * 14.)));
   float a = cover * uFade; gl_FragColor = vec4(c * a, a);
   #include <colorspace_fragment>
 }`;

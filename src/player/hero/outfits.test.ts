@@ -73,6 +73,29 @@ describe('kahramanın bedeni ve kıyafetleri', () => {
     mixer.stopAllAction();
   });
 
+  it('rüzgâr ve binişte pelerin aynı yolu izler, duran ağ yeniden yüklenmez', async () => {
+    const root = (await load(DIR + 'bas.glb')).scene, cape = (await load(DIR + 'pelerinli.glb')).scene.children[0]!.children.find(o => o.userData.tur === 'pelerin') as Mesh;
+    root.updateMatrixWorld(true);
+    const sheet = new Sheet(cape, root, (root.getObjectByName('ten') as SkinnedMesh).skeleton), map = sheet.uniforms.uNodes.value;
+    const w = { air: new Vector3(3, 0, 7), accel: new Vector3(), down: new Vector3(0, -1, 0), time: 0, floor: 0, saddled: 0 };
+    sheet.measure();
+    // Eski çözücüde serbest köşenin konumu ve bütün düğümlerin toplamı.
+    let tick = 0;
+    for (const [frame, x, y, z, sum] of [[0, -.177623, .322268, .668313, 378.602956], [30, -.182198, .183376, .403782, 380.130637], [89, -.309773, .20405, .416449, 360.876700]]) {
+      while (tick <= frame) {
+        w.time = tick++ / 60; w.saddled = Math.min(1, w.time); sheet.update(1 / 60, w);
+      }
+      expect(new Vector3().fromArray(sheet.pos, sheet.pos.length - 3).distanceTo(new Vector3(x, y, z))).toBeLessThan(.00001);
+      expect(sheet.pos.reduce((a, b) => a + b, 0)).toBeCloseTo(sum, 4);
+    }
+    const version = map.version;
+    sheet.update(0, w); expect(map.version).toBe(version);
+    root.getObjectByName('hips')!.position.x += .1; root.updateMatrixWorld(true);
+    sheet.update(0, w); expect(map.version).toBe(version + 1);
+    sheet.sew(); const sewn = map.version; sheet.sew(); expect(map.version).toBe(sewn);
+    sheet.dispose();
+  });
+
   it('at üstünde uzun pelerin sağrının içine girmez, üstüne serilir', async () => {
     const cape = (await load(`${DIR}pelerinli.glb`)).scene.children[0]!.children.find((o) => (o.userData as { tur?: SheetKind }).tur === 'pelerin') as Mesh, worn = body.scene.getObjectByProperty('type', 'SkinnedMesh') as SkinnedMesh;
     body.scene.updateMatrixWorld(true); const sheet = new Sheet(cape, body.scene, worn.skeleton); sheet.measure();

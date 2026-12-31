@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three';
+import { mouseHeld } from '../core/bindings';
 import type { Player } from '../player';
 import type { FightHost } from './fight';
 import type { Journey } from './journey';
@@ -15,6 +16,7 @@ export interface GazeHost {
 
 /** Konuşurken kahramanın ve kameranın nereye baktığı. */
 export class Gaze {
+  private readonly pointer = typeof matchMedia === 'function' ? matchMedia('(pointer: fine)') : null;
   /** Ayaküstü sözde kameranın yana kaymasına kalan süre, sn. */ private left = 0;
 
   constructor(private readonly host: GazeHost) {}
@@ -26,6 +28,8 @@ export class Gaze {
     const talks = journey.blocking && !scene && people.speaker, who = talks ? this.host.whoIs(talks) : null;
     const at = who && flatDistance(who, position) < CHAT.reach ? who : null, was = chat.on;
     chat.aim(at, position, talks && at ? people.find(talks)!.body?.tall : undefined);
+    // Seçenekler açılınca uygulama fare kilidini bırakır.
+    chat.choosing = !!journey.talk?.choice && !!this.pointer?.matches && !mouseHeld();
     chat.crowd.length = 0;
     if (at) {
       for (const { npc, body, view } of people.list) if (body && npc.id !== talks && flatDistance(view.position, position) < CHAT.reach) chat.crowd.push(view.position);

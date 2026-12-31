@@ -9,7 +9,7 @@ import type { CoopClient } from './client';
 import { SEATS, type Gear, type Seat } from './protocol';
 
 /** Yeni gelenin bedenini kurar; kör uçta yoktur. */
-export type Tailor = (mate: Puppet) => Promise<HeroBody>;
+export type Tailor = (mate: Puppet, gear: Gear) => Promise<HeroBody>;
 
 /** Dört kişinin büyüsü üst üste biner: yoldaşınki yalın çizilir, göğü karartmaz ve vurunca çabuk kapanır ki koruyucu ile kendi büyüm okunsun. */
 const PLAIN: Show = { rank: 1, quiet: true, fade: 3 };
@@ -21,7 +21,7 @@ const frustum = new Frustum(), sight = new Matrix4(), ball = new Sphere(new Vect
 export class Mate {
   readonly puppet: Puppet;
   spells: FoeSpells | null = null;
-  private dressing = false;
+  dressing?: Promise<void>;
   private worn = '';
   private plain = false;
 
@@ -30,13 +30,22 @@ export class Mate {
   /** Odadaki hâline uyar; bedeni ilk gelişinde kurulur. */
   greet(gear: Gear | null, tailor?: Tailor): void {
     const { puppet } = this; puppet.show(gear !== null); if (!gear) { this.spells?.clear(); return; }
-    if (tailor && !puppet.body && !this.dressing) { this.dressing = true; void tailor(puppet).then((b) => puppet.wear(b)).finally(() => { this.dressing = false; }); }
+    if (tailor && !puppet.body && !this.dressing) { this.dressing = tailor(puppet, gear).then((b) => puppet.wear(b)).finally(() => { this.dressing = undefined; }); }
     if (this.worn !== gear.outfit) { this.worn = gear.outfit; puppet.dress(gear, WEAPONS, gear.weapon); }
   }
   /** `frustum` bu karenin kadrajıdır; `turn` seyrek kıpırdayanın sırası. */
   draw(dt: number, time: number, turn: boolean): void {
-    const { puppet, ctx: { camera, quality } } = this, { body, position } = puppet; if (!body) return; const gap = camera.position.distanceTo(position), plain = gap > (this.plain ? FAR.near : FAR.plain);
-    if (plain !== this.plain) { this.plain = plain; body.setQuality?.(plain ? 'low' : quality); body.far?.(plain); } ball.center.copy(position).y += 1; puppet.hide(gap > FAR.aside && !frustum.intersectsSphere(ball)); puppet.draw(dt, time, plain && !turn);
+    const { puppet, ctx: { camera, quality, scene } } = this, { body, position } = puppet;
+    if (!body) return;
+    const gap = camera.position.distanceTo(position), plain = gap > (this.plain ? FAR.near : FAR.plain);
+    if (plain !== this.plain) { this.plain = plain; body.setQuality?.(plain ? 'low' : quality); body.far?.(plain); }
+    ball.center.copy(position).y += 1;
+    const hidden = gap > FAR.aside && !frustum.intersectsSphere(ball);
+    // visible=false gölgeyi keser ama sahnenin matris gezisi bütün kemiklere iner.
+    if (hidden && body.object.parent === scene) scene.remove(body.object);
+    if (!hidden && !body.object.parent) scene.add(body.object);
+    puppet.hide(hidden);
+    puppet.draw(dt, time, plain && !turn);
   }
   /** Büyüleri bu koruyucuya gider. */
   face(foe: Combatant | null): void { this.spells?.clear(); this.spells = foe && new FoeSpells(this.ctx, this.puppet, foe, undefined, PLAIN); }
@@ -55,6 +64,12 @@ export class Mates {
   }
   at(seat: Seat): Mate { return this.all[seat]!; }
   face(foe: Combatant | null): void { this.foe = foe; for (const m of this.all) m.face(foe); }
+
+  /** Kapıda katılanların gövdeleri ilk sahneyle birlikte ısınır. */
+  async prepare(): Promise<void> {
+    this.muster();
+    await Promise.all(this.all.map((m) => m.dressing));
+  }
 
   /** Kim geldi, kim gitti, kim ne giydi. Hattı kopan görünür ama koruyucu ona bakmaz. */
   muster(): void {

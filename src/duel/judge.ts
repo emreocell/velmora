@@ -35,6 +35,8 @@ const FALL = { sunk: 0.4, every: 3.2 } as const;
 const STAINS: Record<Element, readonly Element[]> = { fire: ['wind'], frost: [], wind: [], storm: ['fire', 'wind'] }, SCARS: readonly Element[] = ['wind'], REMAINS: readonly Element[] = ['fire', 'frost', 'storm'];
 
 export interface Shot { cast: Cast; at: number; late: number; spent: number; hits: number }
+/** Kalabalıkta bir vuruş: payın düşüldüğü kese ve çemberin kovaladığı beden (`null` kimse; verilmezse vurulanın kendisi). */
+export interface Among { purse: { spent: number }; prey?: Judge | null }
 const flat = (a: Triple, b: Triple): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
 /** Noktanın yerdeki çizgiye uzaklığı. */
 const offLine = (p: Triple, from: Triple, to: Triple): number => {
@@ -71,6 +73,8 @@ export class Judge {
   constructor(gear: Gear, terms: Terms = USUAL) { this.gear = gear; this.terms = terms; this.walls = wallsOf(terms.arena); this.kit = kitOf(gear, terms); this.arms.push({ weapon: gear.weapon, t: -Infinity }); }
 
   get pose(): Pose | null { return this.path.at(-1) ?? null; }
+  /** O andaki ya da hemen önceki yer. */
+  poseAt(t: number): Pose | null { let i = this.path.length - 1; while (i > 0 && this.path[i]!.t > t) i--; return this.path[i] ?? null; }
   /** Eldeki silah. */ get weapon(): Weapon { return this.arms.at(-1)!.weapon; }
 
   /** Raunt ya da duraklamadan sonra dövüş başlar. */
@@ -130,7 +134,7 @@ export class Judge {
   dodged(t: number): boolean { return this.dodges.some((d) => t >= d.t - 0.02 && t <= d.t + d.seconds + 0.04); }
 
   /** Atış kurallara uyuyorsa hesaba işlenir; dönen değer iletilecek atıştır. Dolu mühür kalan manayı yakıp açılır, yetmesi gerekmez. */
-  cast(c: Cast, now: number, rival?: Judge): Shot | null {
+  cast(c: Cast, now: number, ...others: (Judge | undefined)[]): Shot | null {
     const row = ROWS[c.id]!, t = this.when(c.t, now), key = baseOf(c.id), here = this.pose, lift = this.terms.fly ? SLACK.lift : LEAP.plunge, reaction = isReaction(c.id), seal = c.id.endsWith('-seal');
     if (c.n <= this.topShot) return null;
     this.pour(t);
@@ -138,7 +142,7 @@ export class Judge {
     if (t < (this.cools.get(key) ?? -Infinity) - SLACK.time || (!seal && this.mana + SLACK.mana < row.mana)) return null;
     if (!here || (!reaction && Math.hypot(c.o[0] - here.p[0], c.o[1] - here.p[1], c.o[2] - here.p[2]) > SLACK.origin + (t - here.t) * TOP_SPEED)) return null;
     if (flat(c.o, c.a) > row.range + SLACK.aim + (reaction ? 100 : 0)) return null;
-    if (reaction && !this.met(c.id, t, rival)) return null;
+    if (reaction && !this.met(c.id, t, others)) return null;
     if (isTop(c.id) && (t - this.lastTop < this.topRest(row.element!) - SLACK.time || t - this.lastCast < HOLD_LEAST[2] - 0.62)) return null;
     if (isPlunge(c.id) && (t - this.lastPlunge < LIMITS.plungeRest - 1 || !this.path.some((p) => p.t >= here.t - PLUNGE_HISTORY && (p.p[1] - here.p[1] > lift || p.p[1] - this.walls.floor(p.p[0], p.p[2], p.p[1]) > lift)))) return null;
     if (seal) { if (this.sealed || t - this.began < SEAL_FROM - SLACK.time) return null; this.sealed = true; }
@@ -161,20 +165,21 @@ export class Judge {
   topRest(element: Element): number { return topRest(this.gear, element); }
 
   /** Vuruş bildirimi olabilir mi: an, pay ve vurulanın o sıralardaki yeri. Sayılan payı verir, olmazsa 0. */
-  claim(n: number, share: number, at: number, rival: Judge, now: number): number {
+  claim(n: number, share: number, at: number, rival: Judge, now: number, among?: Among): number {
     const shot = this.shots.get(n); if (!shot) return 0;
-    const { cast } = shot, row = ROWS[cast.id]!, t = this.when(at, now), most = mostShare(cast.id) * SLACK.share, left = most - shot.spent;
+    const purse = among?.purse ?? shot, prey = among?.prey === undefined ? rival : among.prey;
+    const { cast } = shot, row = ROWS[cast.id]!, t = this.when(at, now), most = mostShare(cast.id) * SLACK.share, left = most - purse.spent;
     if (left <= 0.005 || t < cast.t + row.impactAt - SLACK.early || t > cast.t + row.duration + TAIL) return 0;
-    if (!this.touches(cast, rival.path, t)) return 0;
-    const counted = Math.min(left, share); shot.spent += counted; shot.hits++;
+    if (!this.touches(cast, rival.path, t, prey && prey.path)) return 0;
+    const counted = Math.min(left, share); purse.spent += counted; shot.hits++;
     if (!row.element && row.weapon) { this.pour(t); this.mana = Math.min(MANA.max, this.mana + MANA.perHit); }
     return counted;
   }
 
-  private touches(cast: Cast, path: Pose[], t: number): boolean {
+  private touches(cast: Cast, path: Pose[], t: number, hunted: Pose[] | null): boolean {
     const { id, o, a } = cast;
     const row = ROWS[id]!, wide = row.radius * (isPlunge(id) ? 1.6 : 1) + SLACK.hit;
-    if (row.weapon === 'staff' && row.element) return this.circle(cast, path, t, wide);
+    if (row.weapon === 'staff' && row.element) return this.circle(cast, path, t, wide, hunted);
     const mine = this.pose, eyes = this.eyes(cast);
     return path.some(({ p, t: at }) => at > t - (this.walls.bare ? REWIND : SIGHT) && eyes.some((e) => this.walls.sees(e, p)) && (flat(p, a) <= wide || offLine(p, o, a) <= Math.min(wide, 6)
       || (row.weapon === 'sword' && !!mine && flat(p, mine.p) <= row.range + SLACK.hit)));
@@ -186,18 +191,18 @@ export class Judge {
     if (ROWS[id]!.weapon === 'sword' && mine) out.push([mine.p[0], mine.p[1] + EYE, mine.p[2]]);
     if (this.walls.open(hand, a[0], a[1] + BURST, a[2]) === 1) out.push([a[0], a[1] + BURST, a[2]]); return out;
   }
-  /** Atanın gördüğü yolu yeniden yürütür. İnişten sonra yankılar aynı merkezde kalır. */
-  private circle(cast: Cast, path: Pose[], t: number, wide: number): boolean {
-    const row = ROWS[cast.id]!, lag = cast.lag ?? 0, start = cast.t - lag, landing = start + row.impactAt;
-    let end = landing, x = cast.a[0], z = cast.a[2], at = start, dx = 0, dz = 0, lost = false;
+  /** Atanın gördüğü yolu yeniden yürütür. İnişten sonra yankılar aynı merkezde kalır. `hunted` kovalanan, `victim` vurulan bedenin yoludur; düelloda ikisi birdir. */
+  private circle(cast: Cast, victim: Pose[], t: number, wide: number, hunted: Pose[] | null): boolean {
+    const path = hunted ?? victim, row = ROWS[cast.id]!, lag = cast.lag ?? 0, start = cast.t - lag, landing = start + row.impactAt;
+    let end = landing, x = cast.a[0], z = cast.a[2], at = start, dx = 0, dz = 0, lost = !hunted;
     let i = 0; while (i + 1 < path.length && path[i + 1]!.t <= start) i++;
     const first = path[i]; if (!first) return false;
     const { walls } = this, hand: Triple = [cast.o[0], cast.o[1] + EYE, cast.o[2]], clear = walls.open(hand, x, cast.a[1] + BURST, z); x = hand[0] + (x - hand[0]) * clear; z = hand[2] + (z - hand[2]) * clear;
-    if (cast.free) {
+    if (cast.free && hunted) {
       dx = x - first.p[0]; dz = z - first.p[2];
       lost = Math.hypot(dx, dz) > wide;
     }
-    for (; i < path.length; i++) {
+    for (let j = 0; i < path.length; i++) {
       const sample = path[i]!, p = sample.p;
       if (sample.t > t - lag) break;
       if (!lost && at < end) {
@@ -211,13 +216,15 @@ export class Judge {
         at = until;
         if (at === landing && row.element === 'wind' && Math.hypot(p[0] - x, p[2] - z) > row.radius) end = start + WIND_HUNT;
       }
-      if (sample.t > t - (walls.bare ? REWIND : SIGHT) && Math.hypot(p[0] - x, p[2] - z) <= wide && walls.sees([x, walls.ground(x, z) + BURST, z], p)) return true;
+      while (j + 1 < victim.length && victim[j + 1]!.t <= sample.t) j++;
+      const q = victim === path ? p : victim[j]?.p; if (!q) return false;
+      if (sample.t > t - (walls.bare ? REWIND : SIGHT) && Math.hypot(q[0] - x, q[2] - z) <= wide && walls.sees([x, walls.ground(x, z) + BURST, z], q)) return true;
     }
     return false;
   }
-  /** Son elementi atan getirir; ötekinin izi yerde kalmıştır ve rakibin de olabilir. */
-  private met(id: string, t: number, rival?: Judge): boolean {
-    const [a, b] = id.split('-') as [Element, Element], late = (last: Element, first: Element): boolean => this.age(last, t) < REACTION_WINDOW + TAIL && Math.min(this.trace(first, t), rival?.trace(first, t) ?? Infinity) < GROUND_MEMORY;
+  /** Son elementi atan getirir; ötekinin izi yerde kalmıştır ve başkasının da olabilir. */
+  private met(id: string, t: number, others: readonly (Judge | undefined)[]): boolean {
+    const [a, b] = id.split('-') as [Element, Element], late = (last: Element, first: Element): boolean => this.age(last, t) < REACTION_WINDOW + TAIL && Math.min(this.trace(first, t), ...others.map((o) => o?.trace(first, t) ?? Infinity)) < GROUND_MEMORY;
     return ELEMENTS.includes(a) && ELEMENTS.includes(b) && (late(a, b) || late(b, a));
   }
   private age(e: Element, t: number): number { return Math.min(Infinity, ...this.casts.filter((c) => c.element === e).map((c) => t - c.t)); }

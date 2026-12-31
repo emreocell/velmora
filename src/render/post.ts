@@ -29,13 +29,12 @@ vec2 sourceUv(vec2 uv){ return within(uv, uPart); }
 
 /** Açık gök küçük dokuya bir kez okunur; ışın yürüyüşü yalnız bunu gezer. */
 const OPEN_SKY = /* glsl */`${WINDOW}${CLEAN}
-uniform sampler2D uScene, uDepth; uniform vec3 uSun;
-void main(){ vec2 uv = sourceUv(vUv); outColor = vec4(uSun.z > 0. && texture(uDepth, uv).r > .99999 ? min(clean(texture(uScene, uv).rgb), vec3(1.6)) : vec3(0), 1.); }`;
+uniform sampler2D uScene, uDepth;
+void main(){ vec2 uv = sourceUv(vUv); outColor = vec4(texture(uDepth, uv).r > .99999 ? min(clean(texture(uScene, uv).rgb), vec3(1.6)) : vec3(0), 1.); }`;
 
 const RAYS = /* glsl */`${WINDOW}
 uniform sampler2D uSource; uniform vec3 uSun; uniform float uAspect;
 void main(){
-  if (uSun.z <= 0.) { outColor = vec4(0); return; }
   vec2 d = (uSun.xy - vUv) * .085; float n = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
   vec2 p = vUv + d * n; vec3 s = vec3(0); float w = 1., total = 0.;
   for (int i = 0; i < 12; i++) {
@@ -113,14 +112,15 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453
 // Eş parlaklıktaki renk sınırları Sobel tensöründe görünmez.
 bool flatColor(vec3 here){
   const float TOLERANCE = 1. / 255., PAIR_CENTER = 1.5;
-  vec3 delta = vec3(0.);
   for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
     if (x == 0 && y == 0) continue;
     vec2 uv = sourceUv(vUv + vec2(x, y) * PAIR_CENTER * uTexel);
-    delta = max(delta, abs(textureLod(uSource, uv, 0.).rgb - here));
+    if (any(greaterThan(abs(textureLod(uSource, uv, 0.).rgb - here), vec3(TOLERANCE)))) return false;
   }
-  return all(lessThanEqual(delta, vec3(TOLERANCE)));
+  return true;
 }
+// Her karşıt çiftin ortalamaları (toplam ± fark) / (2 * ağırlık).
+vec4 means(vec2 sum, vec2 diff, vec2 scale){ return vec4(sum + diff, sum - diff) * scale.xyxy; }
 const float FLAT_ENERGY = 1e-5;
 vec3 paint(vec4 here, vec3 g){
   if (g.x + g.y < FLAT_ENERGY && flatColor(here.rgb)) return here.rgb;
@@ -132,9 +132,9 @@ vec3 paint(vec4 here, vec3 g){
   // Elips: |SR (i, j)|² <= 1/4. Her satırın sınırı doğrudan çözülür, boş örnek gezilmez.
   float ea = dot(SR[0], SR[0]), eb = dot(SR[0], SR[1]) / ea, ec = dot(SR[1], SR[1]) - eb * eb * ea;
   int rows = int(sqrt(.25 / ec));
-  // Sütunlar dört dilimdir (E çift, O tek): kırmızı, yeşil, mavi, ağırlık ve kare toplamı.
-  vec4 er = vec4(here.r * .125), eg = vec4(here.g * .125), eB = vec4(here.b * .125), ew = vec4(.125), es = vec4(dot(here.rgb, here.rgb) * .125);
-  vec4 or = er, og = eg, oB = eB, ow = ew, os = es;
+  // Dört çift karşıt dilim. Merkez ikisine de 1/8 katkı verir, farkı sıfırdır.
+  vec4 sr = vec4(here.r * .25), sg = vec4(here.g * .25), sb = vec4(here.b * .25), ss = vec4(dot(here.rgb, here.rgb) * .25);
+  vec4 dr = vec4(0.), dg = vec4(0.), db = vec4(0.), ds = vec4(0.), weight = vec4(.125);
   for (int j = 0; j <= rows; j++) {
     float y = float(j), reach = sqrt(max(0., (.25 - ec * y * y) / ea)), mid = -eb * y;
     for (float x = j == 0 ? 1. : ceil(mid - reach), end = floor(mid + reach); x <= end; x += 2.) {
@@ -143,15 +143,24 @@ vec3 paint(vec4 here, vec3 g){
       vec2 q = ZETA - ETA * v * v; vec4 E = max(vec4(v.y, -v.x, -v.y, v.x) + q.xyxy, 0.); E *= E;
       v = .70710678 * vec2(v.x - v.y, v.x + v.y); q = ZETA - ETA * v * v; vec4 O = max(vec4(v.y, -v.x, -v.y, v.x) + q.xyxy, 0.); O *= O;
       float fall = (1. + pair) * exp(-12.5 * r2) / (dot(E, vec4(1)) + dot(O, vec4(1))); E *= fall; O *= fall;
-      // Karşıt örnek aynı ağırlıkları dört dilim kaymış olarak kullanır.
-      vec4 E2 = E.zwxy, O2 = O.zwxy; vec3 c = textureLod(uSource, sourceUv(vUv + o * uTexel), 0.).rgb, d = textureLod(uSource, sourceUv(vUv - o * uTexel), 0.).rgb; float cc = dot(c, c), dd = dot(d, d);
-      er += c.r * E + d.r * E2; eg += c.g * E + d.g * E2; eB += c.b * E + d.b * E2; ew += E + E2; es += cc * E + dd * E2;
-      or += c.r * O + d.r * O2; og += c.g * O + d.g * O2; oB += c.b * O + d.b * O2; ow += O + O2; os += cc * O + dd * O2;
+      // Karşı pikselde ağırlıklar yer değiştirir. Toplamı ve farkı birer çarpımla biriktir.
+      vec4 left = vec4(E.xy, O.xy), right = vec4(E.zw, O.zw);
+      vec4 plus = left + right, minus = left - right;
+      vec3 c = textureLod(uSource, sourceUv(vUv + o * uTexel), 0.).rgb, d = textureLod(uSource, sourceUv(vUv - o * uTexel), 0.).rgb;
+      float cc = dot(c, c), dd = dot(d, d);
+      vec3 sum = c + d, diff = c - d;
+      sr += sum.r * plus; sg += sum.g * plus; sb += sum.b * plus; ss += (cc + dd) * plus;
+      dr += diff.r * minus; dg += diff.g * minus; db += diff.b * minus; ds += (cc - dd) * minus;
+      weight += plus;
     }
   }
-  er /= ew; eg /= ew; eB /= ew; or /= ow; og /= ow; oB /= ow;
-  vec4 t = 900. * abs(es / ew - er * er - eg * eg - eB * eB); t *= t; vec4 we = 1. / (1. + t * t);
-  t = 900. * abs(os / ow - or * or - og * og - oB * oB); t *= t; vec4 wo = 1. / (1. + t * t);
+  vec4 scale = .5 / weight;
+  vec4 er = means(sr.xy, dr.xy, scale.xy), or = means(sr.zw, dr.zw, scale.zw);
+  vec4 eg = means(sg.xy, dg.xy, scale.xy), og = means(sg.zw, dg.zw, scale.zw);
+  vec4 eB = means(sb.xy, db.xy, scale.xy), oB = means(sb.zw, db.zw, scale.zw);
+  vec4 es = means(ss.xy, ds.xy, scale.xy), os = means(ss.zw, ds.zw, scale.zw);
+  vec4 t = 900. * abs(es - er * er - eg * eg - eB * eB); t *= t; vec4 we = 1. / (1. + t * t);
+  t = 900. * abs(os - or * or - og * og - oB * oB); t *= t; vec4 wo = 1. / (1. + t * t);
   vec4 o = vec4(dot(er, we) + dot(or, wo), dot(eg, we) + dot(og, wo), dot(eB, we) + dot(oB, wo), dot(we, vec4(1)) + dot(wo, vec4(1)));
   return o.rgb / o.w;
 }
@@ -191,7 +200,12 @@ function fit(target: WebGLRenderTarget, part: Vector4, w: number, h: number, div
   part.set(x / target.width, y / target.height, (x - 0.5) / target.width, (y - 0.5) / target.height);
 }
 
+/** three r188 ayrı MSAA tamponu açmadıysa kendi çözme yolunda kal. */
+interface Buffers { __webglMultisampledFramebuffer: WebGLFramebuffer; __webglFramebuffer: WebGLFramebuffer }
+
 export class Post {
+  private lens = false;
+  private pending: Buffers | null = null;
   /** İç çözünürlüğün ekrana oranı; son geçiş her zaman tam çözünürlükte boyar. */ scale = 1;
   private timer?: FrameTimer;
   /** Uyarlanan çözünürlük; açıkken çizimin GPU süresi ona bildirilir. */ pace: Pace | null = null;
@@ -216,7 +230,7 @@ export class Post {
   private down: WebGLRenderTarget[] = [];
   private up: WebGLRenderTarget[] = [];
   private readonly sun = { value: new Vector3() };
-  private readonly openPass = new Pass('huzme', { uScene: none(), uDepth: none(), uSun: this.sun, uPart: this.part }, OPEN_SKY);
+  private readonly openPass = new Pass('huzme', { uScene: none(), uDepth: none(), uPart: this.part }, OPEN_SKY);
   private readonly raysPass = new Pass('huzme', { uPart: this.glow, uSource: none(), uSun: this.sun, uAspect: { value: 1 } }, RAYS);
   private readonly downPass = new Pass('parıltı', { uSource: none(), uTexel: { value: new Vector2() }, uPart: { value: this.part.value }, uFloor: { value: 0 } }, DOWN);
   private readonly upPass = new Pass('parıltı', { uPart: { value: this.glow.value }, uBasePart: { value: this.glow.value }, uSource: none(), uBase: none(), uTexel: { value: new Vector2() } }, UP);
@@ -232,7 +246,24 @@ export class Post {
 
   constructor(private readonly renderer: WebGLRenderer, quality: Quality) { this.level = LEVELS[quality]; }
 
-  /** Son çizilen sahnenin derinliği. */ get depth(): Texture { return this.scene!.depthTexture!; }
+  /** Merceğin ilk karesinde yalnız derinliği tamamla. Sonraki karede renkle birlikte çöz. */
+  get depth(): Texture {
+    this.lens = true;
+    if (this.pending) {
+      const { state } = this.renderer, gl = this.renderer.getContext() as WebGL2RenderingContext;
+      const read = state.getBoundFramebuffer(gl.READ_FRAMEBUFFER), draw = state.getBoundFramebuffer(gl.DRAW_FRAMEBUFFER);
+      try {
+        state.bindFramebuffer(gl.READ_FRAMEBUFFER, this.pending.__webglMultisampledFramebuffer);
+        state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.pending.__webglFramebuffer);
+        gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+        this.pending = null;
+      } finally {
+        state.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+        state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
+      }
+    }
+    return this.scene!.depthTexture!;
+  }
   setQuality(q: Quality): void { if (this.level.samples !== LEVELS[q].samples) this.full.set(0, 0); this.level = LEVELS[q]; }
   setLook(exposure: number, gray: number): void { this.toneUniforms.uExposure.value = exposure; this.toneUniforms.uGray.value = gray; }
 
@@ -293,13 +324,25 @@ export class Post {
   private draw(scene: Scene, camera: Camera, sunDir: Vector3, rays: number): void {
     const r = this.renderer, target = this.scene!;
     r.setRenderTarget(target);
+    // Huzme açık göğü derinlikten ayırır. Diğer karelerde MSAA örnekleri mercek için saklanır.
+    projected.set(sunDir.x, sunDir.y, sunDir.z, 0).applyMatrix4(camera.matrixWorldInverse);
+    const ahead = -projected.z, lit = this.rays && rays > 0 && ahead > 0.15;
+    const buffers = target.samples && !lit && !this.lens ? r.properties?.get(target) as Buffers | undefined : undefined;
+    this.pending = buffers?.__webglMultisampledFramebuffer && buffers.__webglFramebuffer ? buffers : null;
+    target.resolveDepthBuffer = !this.pending;
+    this.lens = false;
     r.render(scene, camera);
-    const autoReset = r.info.autoReset;
-    r.info.autoReset = false;
+    const autoReset = r.info.autoReset, clear = r.autoClear;
+    // Üçgen pencereyi bütünüyle örter. Pencere dışını okuma sınırları korur.
+    r.info.autoReset = r.autoClear = false;
+    try { this.finish(target, camera, ahead, lit ? rays : 0); }
+    finally { r.info.autoReset = autoReset; r.autoClear = clear; }
+  }
 
-    if (this.rays) {
-      projected.set(sunDir.x, sunDir.y, sunDir.z, 0).applyMatrix4(camera.matrixWorldInverse);
-      const ahead = -projected.z;
+  private finish(target: WebGLRenderTarget, camera: Camera, ahead: number, rays: number): void {
+    const r = this.renderer;
+    let light: Texture | null = null;
+    if (this.rays && rays > 0) {
       projected.w = 1;
       projected.applyMatrix4(camera.projectionMatrix);
       const u = this.openPass.uniforms, [open, out] = this.rays;
@@ -307,6 +350,7 @@ export class Post {
       u.uScene.value = target.texture; u.uDepth.value = target.depthTexture;
       this.openPass.draw(r, open);
       this.raysPass.uniforms.uSource.value = open.texture; this.raysPass.uniforms.uAspect.value = this.width / this.height; this.raysPass.draw(r, out);
+      light = out.texture;
     }
 
     let source = target;
@@ -323,8 +367,8 @@ export class Post {
       this.upPass.draw(r, this.up[i]!); source = this.up[i]!;
     }
 
-    this.toneUniforms.uScene.value = target.texture; this.toneUniforms.uBloom.value = source.texture; this.toneUniforms.uRays.value = this.rays?.[1].texture ?? null;
-    (this.rays ? this.toneRaysPass : this.tonePass).draw(r, this.tone);
+    this.toneUniforms.uScene.value = target.texture; this.toneUniforms.uBloom.value = source.texture; this.toneUniforms.uRays.value = light;
+    (light ? this.toneRaysPass : this.tonePass).draw(r, this.tone);
 
     if (this.tensor) {
       const [a, b] = this.tensor;
@@ -351,7 +395,6 @@ export class Post {
       this.edgePass.uniforms.uSource.value = this.tone.texture; this.edgePass.uniforms.uTexel.value.set(1 / this.width, 1 / this.height);
       this.edgePass.draw(r, null);
     }
-    r.info.autoReset = autoReset;
   }
 
   private release(): void {

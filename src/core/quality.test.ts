@@ -53,7 +53,7 @@ it('dört basamak eksiksiz, Tam ayarının sayıları sabit', () => {
     'combat/spells/held/wind/bow': ['150'], 'combat/spells/held/wind/staff': ['[120,30]'], 'combat/spells/held/wind/sword': ['156'],
     'core/assets': ['8'], 'core/quality': ['1000/60'], 'core/stage/grass': ['16000', '21000'], 'core/stage/index': ['4096'],
     'creatures/small/view': ['9'], 'game/standin/bloom': ['900'], 'game/standin/trace': ['7600'],
-    'labs/gogun-hukmu': ['42000', '4200'], main: ['1.75'],
+    'labs/gogun-hukmu': ['42000', '4200'], main: ['1.75'], 'olcum/frames': ['newHistogram()', '0'],
     'render/bendField': ['384'], 'render/cloudShafts': ['ACROSS**2'], 'render/cloudVolume': ['42', 'MAX_CLOUDS', '1'],
     'render/motes': ['1'], 'render/post': ['{samples:4,bloom:4,rays:true,brush:true}'], 'render/sky': ['0'], 'render/suggest': ['2.2'],
     'render/sunShadows': ['[20,70,240]', '[2048,2048,1024]'], 'ui/metin': ["t('Tam','Full')"],

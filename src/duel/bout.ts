@@ -51,6 +51,9 @@ export class Bout implements System {
   /** Ekranların dinlediği haberler; Bout kendi işini bitirince çağırır. */ hooks: DuelEvents = {};
   /** Kalan sersemlik ya da donma, sn. */ bound = 0;
   /** İkinci kademenin yeniden açılmasına kalan, sn: biri atılınca hepsi dinlenir, baş element daha kısa. */ readonly topLeft: Record<Element, number> = { fire: 0, frost: 0, wind: 0, storm: 0 };
+  private readonly events: DuelEvents;
+  private readonly leave: () => void;
+  private readonly stop: () => void;
   private readonly ledger = new Ledger();
   private readonly gestures = new Gestures();
   private readonly herald: Herald;
@@ -71,12 +74,12 @@ export class Bout implements System {
     const dive = player.plunge.start; player.plunge.start = (prey) => { if (this.time - this.plungeAt < LIMITS.plungeRest || !dive(prey)) return false; this.plungeAt = this.time; return true; };
     const lift = player.motion.carry.bind(player.motion); player.motion.carry = (to) => { const { sky } = place.plan.field, { x, z } = player.motion.pos; lift(sky ? to.copy(refuge(sky, x, z)) : to); this.bound = Math.max(this.bound, CARRY.seconds + GROGGY); };
     const world = Object.create(ctx, { terrain: { get: () => place.plan.surface } }) as GameContext;
-    this.foe = new Puppet(ctx); this.foe.struck = (d) => this.claim(d); ctx.combat.register(this.foe);
+    this.foe = new Puppet(ctx); this.foe.struck = (d) => this.claim(d); this.leave = ctx.combat.register(this.foe);
     this.spells = new FoeSpells(world, this.foe, player, client.own);
     this.herald = new Herald(world, (id, seed, point, dir, power) => this.send(id, seed, point, point, dir, power));
     this.fight = new Fight({ ctx: this.herald.ctx, input: this.limited(), player, vitals: this.vitals, allowed: () => true, kit: () => this.kit, swapRest: SWAP_REST, least: () => (client.terms.fly ? PLUNGE.from : LEAP_PLUNGE), mastery: (e) => this.mastery(e), tether: 1 });
-    ctx.events.on('spell:cast', ({ id, cast }) => this.report(id, cast));
-    client.events = {
+    this.stop = ctx.events.on('spell:cast', ({ id, cast }) => this.report(id, cast));
+    this.events = client.events = {
       room: () => { this.player.hp = client.hp; this.hooks.room?.(); }, peer: (r) => { this.outfit(r.gear, r.present); this.hooks.peer?.(r); },
       match: (view, was) => { if (view.phase === 'count' && (was.phase !== 'count' || was.round !== view.round)) this.begin(was.phase === 'pause' && was.round === view.round); if (!this.gathered) { this.foe.hp = client.foeHp; this.player.hp = client.hp; } this.hooks.match?.(view, was); },
       cast: (c) => { client.seen(c.n, this.spells.begin(c, client.server - c.t)); this.hooks.cast?.(c); }, drop: (n) => this.spells.drop(n),
@@ -132,7 +135,11 @@ export class Bout implements System {
   tell(): void {
     const { client, player } = this; if (client.due) client.pose(poseOf(player, this.gestures, this.fight.combat.loading, LIMITS.hold + 1));
   }
-  dispose(): void { this.herald.dispose(); this.fight.dispose(); this.spells.clear(); this.foe.dispose(); }
+  dispose(): void {
+    if (this.client.events === this.events) this.client.events = {};
+    this.stop(); this.leave(); this.foe.struck = null; this.hooks = {};
+    this.herald.dispose(); this.spells.clear(); this.fight.dispose(); this.foe.dispose();
+  }
 
   // --- raunt ---
 

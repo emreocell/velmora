@@ -25,7 +25,7 @@ function softenDebris(mesh: InstancedMesh, m: MeshStandardMaterial): void {
 }
 
 /** Arena havuzu yenilense de yalnız yeni parçalar bir kez işlenir. */
-export function clearSight(scene: Scene, player: Vector3): void {
+export function clearSight(scene: Scene, player: Vector3): () => void {
   const fade = (object: Object3D): void => {
     if (!(object instanceof Mesh)) return;
     const m = object.material;
@@ -56,11 +56,21 @@ export function clearSight(scene: Scene, player: Vector3): void {
       }
       ${output}`);
   };
+  type Child = { child: Object3D };
+  const added = ({ child }: Child): void => child.traverse(fade);
   const watch = (group: Object3D): void => {
     if (group.name !== 'spells') return;
     group.traverse(fade);
-    group.addEventListener('childadded', ({ child }) => child.traverse(fade));
+    group.addEventListener('childadded', added);
   };
+  const enter = ({ child }: Child): void => watch(child);
+  const leave = ({ child }: Child): void => child.removeEventListener('childadded', added);
   scene.children.forEach(watch);
-  scene.addEventListener('childadded', ({ child }) => watch(child));
+  scene.addEventListener('childadded', enter);
+  scene.addEventListener('childremoved', leave);
+  return () => {
+    scene.removeEventListener('childadded', enter);
+    scene.removeEventListener('childremoved', leave);
+    for (const child of scene.children) child.removeEventListener('childadded', added);
+  };
 }

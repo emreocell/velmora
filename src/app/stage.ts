@@ -21,7 +21,7 @@ export class Stage implements PhasedSystem {
   constructor(private readonly ctx: GameContext, readonly painter: Painter, private readonly world: World, /** Rengin solması ve mührün doluluğu 0..1. */ private readonly look: { gray(): number; seal(): number; patched(): boolean }) {
     ctx.scene.add(this.dust);
   }
-  async assemble(sky: Object3D[], tick: (k: number) => void): Promise<void> {
+  async assemble(sky: Object3D[], tick: (k: number) => void, mark?: (step: string) => void): Promise<void> {
     // Yerleşim dosyaları arazi kurulurken iner. Su, buz yüksekliğini bitki planından önce bağlar.
     const { ctx, world } = this, before = new Set(ctx.scene.children);
     const homes = world.homes.init(ctx).then(() => submit(ctx, world.homes.samples()));
@@ -35,13 +35,18 @@ export class Stage implements PhasedSystem {
       if (part === world.homes) continue;
       if (part.id === 'scatter') {
         first.children = ctx.scene.children.filter((root) => !before.has(root));
+        for (const root of first.children) before.add(root);
+        // Büyü ışıkları ve fenerler artık sabit. Sürücü, serpme sürerken havuzu derlesin.
+        if (ctx.quality !== 'ultra' && ctx.renderer.extensions.has('KHR_parallel_shader_compile')) {
+          for (const root of ctx.scene.children) if (root.name === 'spells') first.children.push(root);
+        }
         submit(ctx, first);
       }
       if (ctx.quality === 'ultra') {
         if (part.id === 'terrain' || part.id === 'scatter') await this.painter.waitForPrograms();
         else await breath();
       }
-      await part.init?.(ctx);
+      await part.init?.(ctx); mark?.(part.id);
       tick(++done / world.parts.length);
     }
     await homes;

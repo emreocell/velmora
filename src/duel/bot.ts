@@ -48,6 +48,8 @@ export class Bot {
   private holding = 0;
   private dodgeAt = Infinity;
   /** Elinde olmasını istediği silah, onu ne zaman istediği ve yeni niyetin anı. */ private wish: Weapon | null = null;
+  private kit?: readonly Weapon[];
+  private ranged: Weapon[] = [];
   private wishedAt = -Infinity;
   private planAt = 0;
   private lungeAt = 0;
@@ -98,14 +100,22 @@ export class Bot {
   }
   /** Aralığa uyan silahı ister: dipte kılıç, uzakta asa ya da yay; arada niyetini yeniler. Değiştirirken vurmaz. */
   private trade(d: number, held: Weapon): boolean {
-    const kit = this.table.bout.arms; if (kit.length < 2 || this.holding > 0) return false; const { time, rng } = this, { weapon: own } = this.table.bout.client.gear, ranged: Weapon[] = kit.filter((w) => w !== 'sword'), settled = time - this.wishedAt > TRADE.stay;
-    const far = (): Weapon => (ranged.includes(own) && rng.next() < TRADE.own ? own : ranged[Math.floor(rng.next() * ranged.length)]!);
-    const ask = (w: Weapon): void => { if (w !== this.wish) this.wishedAt = time; this.wish = w; this.planAt = time + rng.range(TRADE.least, TRADE.most); };
-    if (this.wish === null) ask(held === 'sword' && d > TRADE.far && ranged.length ? far() : held);
-    else if (settled && d < (own === 'sword' ? TRADE.keen : TRADE.near) && this.wish !== 'sword' && kit.includes('sword')) ask('sword');
-    else if (settled && d > TRADE.far && this.wish === 'sword' && ranged.length) ask(far());
-    else if (time > this.planAt) ask(rng.next() < TRADE.own && (own !== 'sword' || d < TRADE.far) ? own : d < TRADE.far && kit.includes('sword') ? 'sword' : far());
+    const kit = this.table.bout.arms; if (kit.length < 2 || this.holding > 0) return false;
+    if (kit !== this.kit) { this.kit = kit; this.ranged = kit.filter(w => w !== 'sword'); }
+    const { time, rng, ranged } = this, { weapon: own } = this.table.bout.client.gear, settled = time - this.wishedAt > TRADE.stay;
+    if (this.wish === null) this.ask(held === 'sword' && d > TRADE.far && ranged.length ? this.far(own) : held);
+    else if (settled && d < (own === 'sword' ? TRADE.keen : TRADE.near) && this.wish !== 'sword' && kit.includes('sword')) this.ask('sword');
+    else if (settled && d > TRADE.far && this.wish === 'sword' && ranged.length) this.ask(this.far(own));
+    else if (time > this.planAt) this.ask(rng.next() < TRADE.own && (own !== 'sword' || d < TRADE.far) ? own : d < TRADE.far && kit.includes('sword') ? 'sword' : this.far(own));
     if (this.wish === held || (time - this.wishedAt) % TRADE.tap > TRADE.press) return this.wish !== held; this.held.add('swap'); return true;
+  }
+  private far(own: Weapon): Weapon {
+    const { ranged, rng } = this;
+    return ranged.includes(own) && rng.next() < TRADE.own ? own : ranged[Math.floor(rng.next() * ranged.length)]!;
+  }
+  private ask(w: Weapon): void {
+    if (w !== this.wish) this.wishedAt = this.time;
+    this.wish = w; this.planAt = this.time + this.rng.range(TRADE.least, TRADE.most);
   }
   /** Havaya çıkar, tepeden rakibe dönüp dalar. */
   private soar(dt: number, riding: boolean): void {

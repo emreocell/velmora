@@ -20,11 +20,14 @@ const VERGE = 0.16, VERGE_REACH = 3.6;
 
 export class RoadField {
   readonly texture: DataTexture;
-  private readonly data = new Uint8Array(SIZE * SIZE * CHANNELS);
+  readonly data: Uint8Array<ArrayBuffer>;
 
-  constructor() {
-    for (const { width, pts } of ROAD_LINES) for (let i = 1; i < pts.length; i++) this.stamp(pts[i - 1]!, pts[i]!, width / 2 + SPREAD);
-    pave(CELL, SIZE, EXTENT, this.data, CHANNELS, 1);
+  constructor(ready?: Uint8Array<ArrayBuffer>) {
+    this.data = ready ?? new Uint8Array(SIZE * SIZE * CHANNELS);
+    if (!ready) {
+      for (const { width, pts } of ROAD_LINES) for (let i = 1; i < pts.length; i++) this.stamp(pts[i - 1]!, pts[i]!, width / 2 + SPREAD);
+      pave(CELL, SIZE, EXTENT, this.data, CHANNELS, 1);
+    }
     const t = new DataTexture(this.data, SIZE, SIZE, RGFormat);
     t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true;
     this.texture = t;

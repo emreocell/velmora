@@ -1,6 +1,7 @@
 /** Güneşin üç kademeli gölgesi. Uzak kademeler seyrek yenilenir. */
-import { type Color, DepthFormat, DepthTexture, DirectionalLight, LessEqualCompare, LinearFilter, Matrix4, type OrthographicCamera, PerspectiveCamera, RedFormat, RGBAFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
+import { type Color, DepthFormat, DepthTexture, DirectionalLight, LessEqualCompare, LinearFilter, Matrix4, type OrthographicCamera, PerspectiveCamera, RedFormat, type Scene, UnsignedIntType, Vector3, WebGLRenderTarget } from 'three';
 import type { Quality } from '../contracts';
+import { shadowCards } from './shadowCards';
 import { CASCADES, paintUniforms } from './uniforms';
 
 const FAR: Record<Quality, readonly [number, number, number]> = { low: [16, 50, 130], mid: [18, 60, 180], high: [20, 70, 240], ultra: [24, 95, 460] };
@@ -14,9 +15,9 @@ const REACH = 260;
 const UP = new Vector3(0, 1, 0), ORIGIN = new Vector3();
 const forward = new Vector3(), center = new Vector3(), right = new Vector3(), up = new Vector3(), basis = new Matrix4();
 
-const shadowTarget = (size: number, q: Quality): WebGLRenderTarget => {
-  // Yalnız derinliği okuyoruz. Ultra’da renk ekinin üç kanalını ayırma.
-  const t = new WebGLRenderTarget(size, size, { format: q === 'ultra' ? RedFormat : RGBAFormat }), d = new DepthTexture(size, size, UnsignedIntType);
+const shadowTarget = (size: number): WebGLRenderTarget => {
+  // Yalnız derinliği okuyoruz. Renk ekinin üç kanalını ayırma.
+  const t = new WebGLRenderTarget(size, size, { format: RedFormat }), d = new DepthTexture(size, size, UnsignedIntType);
   d.format = DepthFormat; d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter;
   t.depthTexture = d;
   return t;
@@ -26,6 +27,8 @@ export class SunShadows {
   readonly lights = Array.from({ length: CASCADES }, () => new DirectionalLight('#ffffff', 0));
   private readonly radius = [1, 1, 1];
   private frame = 0;
+  private releaseCards?: () => void;
+  private readonly detached = (): void => { this.releaseCards = undefined; };
   private quality: Quality;
 
   constructor(private readonly scene: Scene, quality: Quality) {
@@ -42,7 +45,7 @@ export class SunShadows {
     this.lights.forEach((l, i) => {
       l.shadow.map?.depthTexture?.dispose(); l.shadow.map?.dispose();
       l.shadow.mapSize.setScalar(SIZE[q][i]!);
-      l.shadow.map = shadowTarget(SIZE[q][i]!, q);
+      l.shadow.map = shadowTarget(SIZE[q][i]!);
       paintUniforms.uCsm.value[i] = l.shadow.map.depthTexture!;
       paintUniforms.uCsmMatrix.value[i] = l.shadow.matrix;
     });
@@ -54,6 +57,7 @@ export class SunShadows {
 
   /** Işığın rengi yalnız çevrilmemiş standart malzemeler içindir; boyalı malzeme uSunColor okur. */
   update(camera: PerspectiveCamera, dir: Vector3, color: Color, power: number): void {
+    if (!this.frame) this.releaseCards ??= shadowCards(this.scene, this.lights, this.detached);
     const far = FAR[this.quality], tan = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom, diag = tan * Math.hypot(1, camera.aspect);
     this.lights[0]!.color.copy(color); this.lights[0]!.intensity = power;
     camera.getWorldDirection(forward);
@@ -82,6 +86,7 @@ export class SunShadows {
   }
 
   dispose(): void {
+    this.releaseCards?.();
     for (const l of this.lights) { this.scene.remove(l, l.target); l.shadow.map?.depthTexture?.dispose(); l.dispose(); }
   }
 }

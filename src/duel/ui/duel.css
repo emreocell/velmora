@@ -7,9 +7,47 @@
 .duel-ui button:disabled { opacity: 0.42; cursor: var(--imlec); }
 .duel-ui .note { min-height: 1.5em; margin: 0.35em 0 0.5em; max-width: 27em; opacity: 0.92; }
 .duel-ui .note.warn { color: #ffd45c; opacity: 1; }
-.page.door .label { width: 8.6em; }
-.duel-ui .foot { flex-wrap: wrap; gap: 0 2em; margin-top: 0.6em; }
-.duel-ui :is(.door, .duel-room) button { max-width: 100%; }
+
+/* Kapı: solda kartlar, sağda sahne */
+.duel-ui .door .column { --d: max(0.8, var(--k)); width: calc(660px * var(--d)); max-width: calc(100% - 56px); left: max(28px, 6%); max-height: 100%; padding: 6px 4px; overflow: hidden auto; scrollbar-width: none; pointer-events: auto; }
+.door .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.duel-ui .door h1 { font-size: calc(92px * var(--k)); padding-bottom: 0.16em; }
+.door .named { display: grid; justify-items: start; padding-bottom: calc(14px * var(--k)); }
+.door .named .label { font-size: 0.86em; opacity: 0.8; }
+.duel-ui .door .lead { margin: 0 0 0.3em; }
+.duel-ui .door .bar { margin: 0 0 0.35em -4px; }
+.door .row { gap: calc(16px * var(--d)); align-items: stretch; margin: 0; }
+.door .column > .row, .door .column > .tile { margin-top: calc(14px * var(--d)); }
+.door .tile.wide { width: 100%; height: calc(172px * var(--d)); }
+.door .tile.wide .display { font-size: calc(58px * var(--d)); }
+.door .tile.wide .view img { object-position: 50% 62%; }
+.door .tile.plain { height: calc(98px * var(--d)); }
+.door .tile.plain .words { inset: 0 calc(26px * var(--d)); display: flex; align-items: center; justify-content: space-between; }
+.door .tile.plain .sub { font-size: 1.1em; }
+.door .tile:is(.wide, .small[aria-checked='true']) .lit { opacity: 0.8; }
+.door .trio .tile { flex: 1; height: calc(122px * var(--d)); min-width: 0; }
+.door .trio .tile .display, .door .pair .tile .display { font-size: calc(29px * var(--d)); }
+.door .friend { position: relative; flex: 1; display: flex; align-items: center; gap: calc(18px * var(--d)); min-height: calc(92px * var(--d)); padding: 8px calc(24px * var(--d)); background: linear-gradient(rgb(43 49 88 / 0.6), rgb(43 49 88 / 0.6)) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat; }
+.door .friend > .edge { position: absolute; inset: 0; pointer-events: none; }
+.door .friend > b { margin-right: auto; font-size: calc(31px * var(--d)); padding-bottom: 0.08em; }
+.door .pair .friend:has(+ .tile) > b { font-size: calc(25px * var(--d)); white-space: nowrap; }
+.door .friend .act { font-size: calc(33px * var(--d)); padding: 0 0.1em 0.12em; white-space: nowrap; }
+.door .friend .or { opacity: 0.7; }
+.door .friend .code input { font-size: 1.35em; }
+.door .pair .tile { flex: 0 0 31%; height: auto; min-height: calc(92px * var(--d)); }
+.door .ask { margin: 0.2em 0 0; font-weight: 700; }
+.duel-ui .door .ask + .strip { margin-top: 6px; gap: calc(10px * var(--d)); }
+.door .strip .tile { flex: 1 1 0; min-width: 0; height: calc(138px * var(--d)); }
+.door .strip .words { left: 11px; right: 8px; bottom: 10px; }
+.door .strip .display { font: 700 calc(17px * max(0.9, var(--k)))/1.15 var(--font-text); padding: 0; }
+.duel-ui .door .spoiler { margin: 0.25em 0 0; font-size: 0.88em; opacity: 0.8; }
+.duel-ui .door .privacy { margin: 0; font-size: 0.84em; opacity: 0.8; }
+.duel-ui .door .shut { max-width: none; margin: 0.35em 0 0; font-size: 0.9em; opacity: 0.88; }
+.duel-ui .door .note { min-height: 1.4em; margin: 0.35em 0 0; max-width: none; }
+.door .corner, .door .homeward { position: absolute; top: calc(16px * var(--k)); gap: 1.4em; }
+.door .corner { right: calc(34px * var(--k)); }
+.door .homeward { left: max(28px, 6%); }
+.duel-ui .duel-room button { max-width: 100%; }
 .duel-ui .hud > .horizon, .duel-ui .minimap { display: none; }
 
 /* Metin girişi */
@@ -77,10 +115,27 @@
 .score .slip { position: absolute; left: 0; top: 0; font: 600 calc(30px * max(0.9, var(--k)))/1 var(--font-display); white-space: nowrap; }
 
 /* Dar kap */
-.narrow .page.door .column, .narrow .duel-room .column, .narrow .duel-end .column { left: 24px; }
-.duel-ui.narrow :is(.door, .duel-room) .column { max-width: calc(100% - 48px); }
-.duel-ui.narrow .door .row { gap: 0 1.2em; }
-.duel-ui.narrow .door .row:has(.field) { margin-block: 0.35em; }
+.narrow .duel-room .column, .narrow .duel-end .column { left: 24px; }
+.duel-ui.narrow .duel-room .column { max-width: calc(100% - 48px); }
+.duel-ui.narrow .door .column { left: 16px; top: 52px; transform: none; width: calc(100% - 32px); max-width: none; max-height: calc(100% - 56px); }
+.narrow .door .homeward { left: 20px; top: 8px; }
+.narrow .door .corner { right: 16px; top: 8px; gap: 0.8em; }
+.narrow .door .homeward button, .narrow .door .corner button { font-size: 17px; }
+.narrow .door .friend { flex: none; width: 100%; box-sizing: border-box; flex-wrap: wrap; gap: 0 14px; padding-block: 12px; }
+.narrow .door .friend > b { flex: 1 0 100%; }
+.narrow .door .friend .act:last-child { margin-left: auto; }
+.narrow .door .head { gap: 14px; }
+.narrow .door .named { flex: 0 1 190px; min-width: 0; }
+.narrow .door .field { max-width: 100%; }
+.narrow .door .field input { box-sizing: border-box; }
+.narrow .door .trio { gap: 8px; }
+.narrow .door .trio .words { left: 11px; right: 6px; }
+.narrow .door .trio .tile .display { font-size: 19px; }
+.narrow .door .trio .tile .sub { font-size: 15px; }
+.narrow .door .strip { flex-wrap: wrap; }
+.narrow .door .strip .tile { flex: 1 0 30%; height: 84px; }
+.narrow .door .pair { flex-direction: column; }
+.narrow .door .pair .tile { flex: none; width: 100%; }
 .duel-ui .duel-room .row, .narrow .picks { flex-wrap: wrap; row-gap: 0; }
 .narrow .duel-room .column { top: auto; bottom: 12px; transform: none; width: calc(100cqw - 48px); max-width: none; }
 .narrow .duel-room .row { flex-wrap: wrap; gap: 0 1.5em; }
@@ -98,34 +153,22 @@
 .duel-room :is(.across, .tag) h2 { overflow: hidden; text-overflow: ellipsis; }
 
 /* Dar ve kısa pencerede klavye açıldığında da son düğmeye ulaşılabilsin. */
-.duel-ui :is(.door, .duel-room) .column {
+.duel-ui .duel-room .column {
   max-width: min(41em, 100% - max(28px, 9%) - 24px); max-height: calc(100% - 24px);
   overflow-y: auto; scrollbar-width: thin;
   padding-inline: 22px; margin-inline: -22px; box-sizing: content-box;
 }
 @container (max-height: 700px) {
   .duel-ui :is(.door, .duel-room) .column { font-size: 18px; }
-  .duel-ui .door h1 { font-size: 48px; }
+  .duel-ui .door h1 { font-size: 56px; }
   .duel-ui .door .note:empty { display: none; }
   .duel-ui .door .lead { font-size: 1em; }
   .duel-ui .door .bar { margin-bottom: 0; }
-  .duel-ui .door .large { font-size: 32px; }
-  .duel-ui .door .row { min-height: 40px; }
+  .duel-ui .door .column { --d: 0.72; top: 48px; transform: none; max-height: calc(100% - 56px); }
+  .duel-ui:not(.narrow) .door .tile.wide:not(.plain) { height: 104px; }
   .duel-ui .duel-room .pane { min-height: 0; }
 }
 
-/* Etiket üstte, kod ve giriş düğmesi yan yana. */
-@container (max-width: 539px) {
-  .door .row:has(.field) { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: min(100%, 300px); }
-  .page.door .row .label { grid-column: 1 / -1; width: auto; font-size: 0.92em; }
-  .door .field { max-width: 100%; }
-  .door .field.name { grid-column: 1 / -1; }
-  .duel-ui .door .large { font-size: clamp(30px, min(10cqw, 5cqh), 39px); }
-  .door .foot { display: grid; grid-template-columns: auto 1fr; align-items: baseline; }
-  .door .field.code input { font-size: 1.4em; letter-spacing: 0.15em; }
-  .duel-ui .door .foot { font-size: 0.94em; column-gap: 1em; }
-  .duel-ui .door .row:has(.field) { margin-bottom: .55em; }
-}
 @container (max-width: 559px) {
   .narrow .duel-room .head { justify-content: space-between; align-items: center; column-gap: 0.5em; margin: 0; }
   .narrow .duel-room .head h1 { font-size: min(46px, 10cqw); }
@@ -182,3 +225,36 @@
   .duel-room .large { font-size: 34px; }
   .duel-room .note { margin: 0.1em 0; }
 }
+
+/* Yazışma: ekranlarda sağ altta, dövüşte sol altta; dar ve dokunmatikte düğmenin ardında */
+.chat { position: absolute; right: calc(34px * var(--k)); bottom: calc(24px * var(--k)); width: 366px; max-width: calc(100% - 32px); display: flex; flex-direction: column; font-size: 16px; }
+.chat.full { padding: 10px 18px 6px; border-radius: 14px 9px 16px 8px; background: rgb(33 39 80 / 0.62); pointer-events: auto; }
+.chat .chat-log { display: flex; flex-direction: column; gap: 2px; max-height: 128px; overflow: hidden; }
+.chat.full .chat-log { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 243 201 / 0.4) transparent; user-select: text; -webkit-user-select: text; }
+.chat .chat-log p { flex: none; margin: 0; line-height: 1.32; text-wrap: wrap; overflow-wrap: anywhere; }
+.chat .chat-log b { margin-right: 0.5em; color: #ffd45c; }
+.chat .chat-log .mine b { color: inherit; opacity: 0.72; }
+.chat .chat-entry .field { width: 100% !important; margin-top: 4px; }
+.chat .chat-entry input { font-size: 17px; font-weight: 500; }
+.chat .chat-entry input:focus-visible { outline: none; box-shadow: none; }
+.chat .chat-foot { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin: 0; font-size: 14px; min-height: 30px; }
+.chat .chat-foot span { opacity: 0.75; }
+.chat .chat-foot button { min-height: 30px; padding: 0; }
+.chat .chat-tip { margin: 4px 0 0; font-size: 16px; opacity: 0.9; }
+.chat.in-play { right: auto; left: calc(20px * var(--k)); bottom: calc(22px * var(--k)); }
+.chat.in-play:not(.full, .empty) .chat-log { padding: 6px 12px; margin-left: -12px; border-radius: 12px 8px 14px 7px; background: rgb(33 39 80 / 0.5); }
+.chat:not(.in-play, .full) { align-items: flex-end; }
+.chat:not(.in-play, .full, .empty, .compact) .chat-log { order: -1; padding: 6px 12px; border-radius: 12px 8px 14px 7px; background: rgb(33 39 80 / 0.55); }
+.chat.full .chat-sign { position: absolute; right: 4px; top: 2px; }
+.chat.full:not(.in-play) .chat-log { min-height: 34px; padding-right: 40px; }
+.chat .chat-sign { position: relative; align-self: flex-end; width: 48px; padding: 2px; }
+.chat.unread .chat-sign::after { content: ''; position: absolute; right: 4px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: #ffd45c; box-shadow: 0 0 0 2px #212750; }
+.chat.compact { top: 8px; bottom: auto; right: 12px; left: auto; width: min(366px, 100% - 24px); }
+.chat.compact.full { background: rgb(33 39 80 / 0.92); }
+.chat.compact .chat-log { max-height: min(172px, 34cqh); }
+.chat.compact:not(.full) { align-items: flex-end; }
+.chat.compact:not(.full) .chat-log { max-width: 280px; padding: 4px 10px; border-radius: 10px; background: rgb(33 39 80 / 0.7); }
+.chat.compact.empty:not(.full) .chat-log { display: none; }
+.chat.compact.in-play:not(.full) { left: 62px; right: auto; top: 92px; align-items: flex-start; }
+.chat.compact.in-play:not(.full) .chat-sign { align-self: flex-start; }
+.chat.compact.in-play.full { left: 50%; right: auto; transform: translateX(-50%); }

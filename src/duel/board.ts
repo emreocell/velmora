@@ -1,5 +1,5 @@
 /** Düellonun göstergesi: hikâyenin göstergesi neyi okuyorsa onu maçtan doldurur. Rakibin canı koruyucu çubuğundadır. */
-import { MANA } from '../combat/balance';
+import { MANA, WEAPONS } from '../combat/balance';
 import type { Fight } from '../game/fight';
 import type { Vitals } from '../game/vitals';
 import type { Player } from '../player';
@@ -13,12 +13,14 @@ import type { Puppet } from './puppet';
 type Struck = Parameters<NonNullable<DuelEvents['struck']>>[0];
 /** İsabet sayısı rakibin göğsünden çıkar, boyun payı. */
 const CHEST = 0.7;
+const costs = Object.fromEntries(WEAPONS.map(w => [w, ELEMENTS.map(e => ROWS[`${w}-${e}`]!.mana)]));
 
 /** Kahramanın kendi değerleri; oda oyunlarının hepsinde aynı okunur. */
 export function readHero(model: UiModel, { player, vitals, fight }: { player: Player; vitals: Vitals; fight: Fight }): void {
   const { motion, position } = player, { weapon } = vitals;
   model.breath = motion.breath; model.winded = motion.winded; model.maxHp = player.maxHp; model.mana = vitals.mana; model.weapon = weapon; model.grand = vitals.grand;
-  ELEMENTS.forEach((e, i) => { model.cooldowns[i] = vitals.cooldowns[i]!; model.affordable[i] = vitals.mana >= ROWS[`${weapon}-${e}`]!.mana; });
+  const mana = costs[weapon]!;
+  for (let i = 0; i < mana.length; i++) { model.cooldowns[i] = vitals.cooldowns[i]!; model.affordable[i] = vitals.mana >= mana[i]!; }
   model.load = fight.load ?? null; model.aiming = player.rig.aiming; model.lock = fight.lock.foe ? fight.lock.mark : null;
   model.player.x = position.x; model.player.y = position.y; model.player.z = position.z; model.player.heading = -motion.yaw; model.canFly = motion.canFly; model.flying = motion.mode === 'ride';
 }

@@ -10,7 +10,7 @@ import { LANGUAGE_NAMES, QUALITY_NAMES, TEXT } from '../metin';
 import { Page, wash } from '../page';
 import { Controls } from './controls';
 import { KeysPane } from './keys';
-import { GAUGE, GAUGE_NAMES, HINTS, SECTIONS, TEXT_SIZE, TEXT_SIZE_NAMES, type Section } from './text';
+import { GAUGE, GAUGE_NAMES, HINTS, SECTIONS, STATS, TEXT_SIZE, TEXT_SIZE_NAMES, type Section } from './text';
 
 export { slider } from './controls';
 
@@ -95,7 +95,7 @@ export class SettingsScreen extends Page {
     const { controls, scope, shell: { model: { settings: s } } } = this;
     controls.choice(el, 'lang', TEXT.language, (['tr', 'en'] as const).map((l) => [l, LANGUAGE_NAMES[l]] as const), s.lang, (l) => { s.lang = l; });
     controls.range(el, 'mouse', TEXT.mouse);
-    for (const [key, name, hint] of [['shake', TEXT.shake, HINTS.shake], ['reducedMotion', TEXT.calm, HINTS.calm], ['numbers', TEXT.numbers, HINTS.numbers], ['tiring', TEXT.tiring, HINTS.tiring], ['slowHold', TEXT.slowHold, HINTS.slowHold]] as const) if (!scope.rows.has(key)) controls.toggle(el, key, name, hint);
+    for (const [key, name, hint] of [['shake', TEXT.shake, HINTS.shake], ['reducedMotion', TEXT.calm, HINTS.calm], ['numbers', TEXT.numbers, HINTS.numbers], ['tiring', TEXT.tiring, HINTS.tiring], ['slowHold', TEXT.slowHold, HINTS.slowHold], ['stats', STATS, HINTS.stats]] as const) if (!scope.rows.has(key)) controls.toggle(el, key, name, hint);
   }
   private fillLook(el: HTMLElement): void {
     const { controls, shell: { text, model: { settings: s } } } = this;

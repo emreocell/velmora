@@ -29,11 +29,11 @@ export const ASHCROWN: readonly SiteData[] = [
       // Ocak başı: bütün kamp buraya bakar.
       ['ocak', 112.4, -643.4, 20, { s: 1.35 }], ['koy/sandik', 108.8, -642.6, 80, { s: [1.7, 0.5, 0.7] }], ['koy/sandik', 111.6, -647, 170, { s: [1.7, 0.5, 0.7] }], ['koy/fici', 109.4, -645.6, 0, { s: 0.7 }], ['koy/fener', 117.6, -646.6, 200],
       // Demirci: örs, ikinci ocak, sundurmalı çadır, alet sandıkları.
-      ['cadir-2', 128.4, -655, [124, -644], { s: 1.7 }], ['ors', 129.4, -648.4, 210, { s: 1.35 }], ['ocak', 122.6, -651.8, 60, { s: 1.6 }], ['koy/fici', 133.6, -650.8, 0, { s: 1.1 }], ['koy/fici', 132.6, -652, 40], ['koy/sandik', 134.6, -648.4, 70, { s: 1.2 }], ['koy/sandik', 119.8, -654.4, 20, { s: 1.1 }],
+      ['cadir-2', 128.4, -655, [124, -644], { s: 1.7 }], ['ors', 129.4, -647.6, 210, { s: 1.35 }], ['ocak', 121.6, -650, 60, { s: 1.6 }], ['koy/fici', 133.6, -650.8, 0, { s: 1.1 }], ['koy/fici', 132.6, -652, 40], ['koy/sandik', 134.6, -648.4, 70, { s: 1.2 }], ['koy/sandik', 119.8, -654.4, 20, { s: 1.1 }],
       ['muhur-1', 121.6, -656.4, 25, { s: 1.2, up: 0, pitch: -16 }], ['koy/fener', 134.4, -645, 260],
       // Çadırlar: her birinin önünde bir şey bırakılmış.
       ['cadir-1', 101.8, -634.6, [112, -640], { s: 1.55, with: [['koy/sandik', 2.6, 5, 30], ['koy/fici', -3, 4.8]] }], ['cadir-1', 101.2, -645.8, [112, -643], { s: 1.4, tint: '#d8b8a8', with: [['koy/fici', 2.8, 4.6], ['bolge/rootlibrary/kitaplar', -1.8, 5, 30]] }], ['cadir-1', 97, -622.6, [108, -629], { s: 1.3, tint: '#c8c0d0', with: [['koy/sandik', 4.6, 1.4, 15], ['koy/sandik', 4.6, 1.4, 40, { up: 0.86, s: 0.7 }]] }],
-      ['cadir-2', 125.6, -628.4, [117, -637], { s: 1.5, with: [['koy/fici', 3.4, 5], ['koy/sandik', -3.4, 4.6, 60]] }], ['cadir-1', 134.4, -632.2, [124, -640], { s: 1.3, tint: '#e0c0a0', with: [['koy/fici', 2.6, 4.4, 0, { s: 0.85 }]] }],
+      ['cadir-2', 125.6, -628.4, [117, -637], { s: 1.5, with: [['koy/fici', 3.4, 5], ['koy/sandik', -3.4, 5.6, 60]] }], ['cadir-1', 134.4, -632.2, [124, -640], { s: 1.3, tint: '#e0c0a0', with: [['koy/fici', 2.6, 4.4, 0, { s: 0.85 }]] }],
       ['koy/camasir', 107.6, -652.4, 25], ['bolge/mirrorcove/ag', 116.6, -626, 200], ['koy/fener', 107.6, -636.2, 130], ['koy/fener', 121.6, -633.4, 330], ['koy/saman-arabasi', 90, -615.4, 150], ['koy/fener', 108, -614.4, 220],
       // Kayalar durağı: güney vadisine bakan taş oturak.
       ['bazalt-1', 148, -619.6, 40, { s: 1.3 }], ['bazalt-1', 138.4, -620.4, 200, { s: 1.1 }], ['koy/sandik', 144.8, -626.4, 60, { s: [1.4, 0.5, 0.6] }], ['koy/fener', 139.6, -625, 60],
@@ -44,12 +44,12 @@ export const ASHCROWN: readonly SiteData[] = [
   {
     id: 'sicak-pinar', region: 'ashcrown', set: 'bolge/ashcrown', centre: [82, -600], radius: 14, wear: 0.2, trample: 0.3,
     open: [[84, -604, 2.6]],
-    places: [['koy/camasir', 88.4, -597.4, 40], ['koy/fici', 86.8, -600.4], ['koy/sandik', 85.4, -599.6, 20, { s: [1.4, 0.5, 0.6] }], ...columns(94.6, -594.6, 1, 0.8, 60), ['bazalt-1', 81.6, -597.2, 100, { s: 0.9 }], ['koy/fener', 88.4, -608.6, 120]],
+    places: [['koy/camasir', 88.4, -597.4, 40], ['koy/fici', 86.8, -600.4], ['koy/sandik', 85.2, -602, 20, { s: [1.4, 0.5, 0.6] }], ...columns(94.6, -594.6, 1, 0.8, 60), ['bazalt-1', 81.6, -597.2, 100, { s: 0.9 }], ['koy/fener', 88.4, -608.6, 120]],
   },
   {
     id: 'kul-sirti', region: 'ashcrown', set: 'bolge/ashcrown', centre: [206, -694], radius: 40, wear: 0.1,
     open: [[196, -664, 2.6], [214, -722, 2.6]],
-    places: [...columns(213.4, -669, 1.2, 1.2, 20), ['koy/fener', 190.4, -665.4, 40], ['koy/sandik', 193.4, -667.8, 30, { s: 0.9 }], ...columns(219.6, -726.6, 1.4, 1.5, 70), ['muhur-1', 209, -725.6, 150, { s: 1.6, up: -0.5, roll: 14, pitch: -10 }], ['koy/fener', 217.4, -718.6, 200]],
+    places: [...columns(213.4, -669, 1.2, 1.2, 20), ['koy/fener', 190.4, -665.4, 40], ['koy/sandik', 194.2, -665.4, 30, { s: 0.9 }], ...columns(219.6, -726.6, 1.4, 1.5, 70), ['muhur-1', 209, -725.6, 150, { s: 1.6, up: -0.5, roll: 14, pitch: -10 }], ['koy/fener', 217.4, -718.6, 200]],
   },
   {
     id: 'kirik-muhur', region: 'ashcrown', set: 'bolge/ashcrown', centre: [0, -966], radius: 92, wear: 0, arena: [[0, -960, 56]],

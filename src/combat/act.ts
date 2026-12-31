@@ -41,7 +41,6 @@ const REST = 0.6;
 /** Zayıf vuruş da en az bu kadar durur, sn. */
 const LEAST_STOP = 0.04;
 const TEAMS = ['enemy', 'neutral'] as const;
-const struck: Combatant[] = [];
 const near = new THREE.Vector3();
 const way = new THREE.Vector3();
 const middle = new THREE.Vector3();
@@ -100,12 +99,15 @@ export class Act implements SpellInstance {
   private readonly cues: [number, () => void][] = [];
   private readonly shoves: Shove[] = [];
   private readonly frame: Frame;
+  private readonly struck: Combatant[] = [];
+  private nearby?: Combatant[];
+  private hits?: Combatant[];
 
   constructor(readonly ctx: GameContext, readonly cast: SpellCast, readonly id: string, readonly num: Row, stage: Stage) {
     this.pool = poolOf(ctx); this.rate = RATE[ctx.quality]; this.rng = ctx.rng.fork(`${id}:${cast.seed}`); this.end = num.duration + 1; this.grand = id in SEALS;
     this.origin.copy(cast.origin); this.target.copy(cast.target); this.prey = (cast as HuntCast).prey ?? null;
     this.dir.copy(cast.dir).setY(0); if (this.dir.lengthSq() < SNAP) this.dir.set(0, 0, -1); this.dir.normalize(); this.right.set(-this.dir.z, 0, this.dir.x);
-    this.foe = ctx.combat.query(this.origin, GUARD.reach, 'enemy', struck).find(isGuardian) ?? null; this.sky = this.foe ? this.claimSky() : 1; this.hush = this.hushed; lightHero(this.pool);
+    this.foe = ctx.combat.query(this.origin, GUARD.reach, 'enemy', this.struck).find(isGuardian) ?? null; this.sky = this.foe ? this.claimSky() : 1; this.hush = this.hushed; lightHero(this.pool);
     this.frame = stage(this); this.cues.sort((p, q) => p[0] - q[0]);
   }
 
@@ -122,7 +124,7 @@ export class Act implements SpellInstance {
   /** Çember avının peşindedir: `until` anına dek `target` onunla yürür. İşaret boşluğu gösterdiyse alandaki en yakın düşmana, arasını koruyarak bağlanır. */
   hunt(until: number = this.num.impactAt): void { this.hunts = until; if (!this.prey && (this.prey = this.nearest())) this.lead.subVectors(this.target, this.prey.position).setY(0); }
   hunting(unit: Combatant): boolean { return unit === this.prey; }
-  private nearest(): Combatant | null { let best: Combatant | null = null, least = Infinity; for (const u of this.ctx.combat.query(this.target, this.num.radius, 'enemy', struck)) { const d = u.position.distanceToSquared(this.target); if (u.alive && d < least && this.sees(this.target, u, BURST)) { least = d; best = u; } } return best; }
+  private nearest(): Combatant | null { let best: Combatant | null = null, least = Infinity; for (const u of this.ctx.combat.query(this.target, this.num.radius, 'enemy', this.struck)) { const d = u.position.distanceToSquared(this.target); if (u.alive && d < least && this.sees(this.target, u, BURST)) { least = d; best = u; } } return best; }
   private follow(dt: number): void {
     if (this.prey && !this.prey.alive) { this.prey = this.nearest(); this.lead.set(0, 0, 0); } if (!this.prey) return;
     const { target } = this, far = way.subVectors(this.prey.position, target).add(this.lead).setY(0).length(); if (far > CHASE.lose) { this.prey = null; return; }
@@ -172,10 +174,31 @@ export class Act implements SpellInstance {
   }
   /** `from`un `rise` üstünden bakınca siperin arkasında kalmıyor mu. */
   sees(from: THREE.Vector3, unit: Combatant, rise = 0): boolean { return seen(this.ctx, eye.copy(from).setY(from.y + rise), unit); }
-  /** Alanda açıkta duran herkes. */
-  around(center: THREE.Vector3, radius = this.num.radius, rise = BURST): Combatant[] { return TEAMS.flatMap((team) => this.ctx.combat.query(center, radius, team, struck).filter((u) => this.sees(center, u, rise))); }
+  /** Sonuç aynı büyünün bir sonraki alan sorgusuna kadar geçerlidir. */
+  around(center: THREE.Vector3, radius = this.num.radius, rise = BURST): Combatant[] {
+    const out = this.nearby ??= [];
+    let n = 0;
+    for (let t = 0; t < TEAMS.length; t++) {
+      const list = this.ctx.combat.query(center, radius, TEAMS[t]!, this.struck);
+      for (let i = 0; i < list.length; i++) {
+        const u = list[i]!;
+        if (this.sees(center, u, rise)) out[n++] = u;
+      }
+    }
+    if (out.length !== n) out.length = n;
+    return out;
+  }
   private each(center: THREE.Vector3, radius: number, f: (u: Combatant) => void, from = center, rise = BURST): number {
-    let n = 0; for (const team of TEAMS) { const list = this.ctx.combat.query(center, radius, team, struck).filter((u) => this.sees(from, u, rise)); for (const u of list) f(u); n += list.length; } return n;
+    // Vuruş yeni bir sorgu başlatabilir. Takımın hedefleri ilk vuruştan önce kesinleşir.
+    const list = this.hits ??= [], start = list.length;
+    let n = 0;
+    for (const team of TEAMS) {
+      for (const u of this.ctx.combat.query(center, radius, team, this.struck)) if (this.sees(from, u, rise)) list.push(u);
+      n += list.length - start;
+      for (let i = start; i < list.length; i++) f(list[i]!);
+      list.length = start;
+    }
+    return n;
   }
   /** Küre; kenara doğru azalır. Vurulan sayısını verir. `push` eksiyse içeri çeker, ortayı aşırmaz. */
   blast(center: THREE.Vector3, radius = this.num.radius, share = 1, push = this.num.push): number {
@@ -199,7 +222,7 @@ export class Act implements SpellInstance {
   /** Oyuncuyu kaydırır; katıya gelince durur. Varınca (`share` 1) bırakır: büyü sürse de oyuncu yürür. */
   carry(to: THREE.Vector3, share: number): void {
     if (this.arrived) return; this.arrived = share >= 1;
-    const me = heroIn(this.ctx.combat.query(this.origin, this.num.range + 3, 'player', struck)); if (!me) return;
+    const me = heroIn(this.ctx.combat.query(this.origin, this.num.range + 3, 'player', this.struck)); if (!me) return;
     me.position.lerpVectors(this.origin, to, share); me.position.y = Math.max(this.ground(me.position.x, me.position.z), me.position.y);
   }
   /** Çizgide ilk katı ya da arazi; yoksa `max`. */

@@ -60,6 +60,8 @@ export class Gallop {
   }
   remember(): void { this.prev.pos.copy(this.pos); this.prev.yaw = this.yaw; this.prev.pitch = this.pitch; }
   get top(): number { return TIERS.gallop[this.stage - 1]!; }
+  /** Hızlanırken gövde geriden gelir. Adım yalnız ileri doğru alınan yolu izler. */
+  get strideSpeed(): number { return Math.max(0, -this.vel.x * Math.sin(this.yaw) - this.vel.z * Math.cos(this.yaw)); }
 
   step(dt: number, it: Reins): void {
     this.remember();

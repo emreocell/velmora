@@ -11,6 +11,7 @@ const TEAMS = ['player', 'enemy', 'neutral'] as const;
 
 const FRAGMENT = /* glsl */`
 uniform sampler2D uPrev; uniform vec2 uShift; uniform vec2 uOrigin; uniform float uDt;
+uniform int uImpulses, uWalkers;
 uniform vec4 uImpulse[${MAX_IMPULSES}]; uniform vec2 uAge[${MAX_IMPULSES}]; uniform vec4 uWalker[${MAX_WALKERS}];
 // Yay iterken sert, bırakınca gevşektir: geçilen yer birkaç saniye açık kalır.
 const float STIFF = 34., SLACK = 5., DAMP = 5.2, REACH = 1.05, MAX_BEND = 1.35;
@@ -18,7 +19,7 @@ void main(){
   vec2 uv = vUv + uShift;
   vec4 s = uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1. ? vec4(0) : texture(uPrev, uv);
   vec2 p = uOrigin + vUv * ${SIZE.toFixed(1)}, goal = vec2(0);
-  for (int i = 0; i < ${MAX_IMPULSES}; i++) {
+  for (int i = 0; i < uImpulses; i++) {
     vec4 m = uImpulse[i]; if (m.z <= 0.) continue;
     vec2 d = p - m.xy; float r = length(d), k = uAge[i].x / uAge[i].y; if (r > m.z * 1.25 || k >= 1.) continue;
     vec2 dir = d / max(r, .05);
@@ -29,7 +30,7 @@ void main(){
     } else goal += dir * m.w * smoothstep(0., .25, k) * smoothstep(1., .82, k) * smoothstep(1.2, .1, r / m.z);
   }
   float crush = 0.;
-  for (int i = 0; i < ${MAX_WALKERS}; i++) {
+  for (int i = 0; i < uWalkers; i++) {
     vec4 w = uWalker[i]; if (w.z <= 0.) continue;
     vec2 d = p - w.xy; float r = length(d), k = 1. - smoothstep(w.z, w.z + REACH, r);
     goal += d / max(r, .05) * k * MAX_BEND; crush = max(crush, k);
@@ -50,6 +51,7 @@ export class BendField {
   private write: WebGLRenderTarget;
   private readonly pass = new Pass('eğim', {
     uPrev: { value: null as Texture | null }, uShift: { value: new Vector2() }, uOrigin: { value: new Vector2() }, uDt: { value: 0 },
+    uImpulses: { value: 0 }, uWalkers: { value: 0 },
     uImpulse: { value: Array.from({ length: MAX_IMPULSES }, () => new Vector4()) }, uAge: { value: Array.from({ length: MAX_IMPULSES }, () => new Vector2(1, 1)) },
     uWalker: { value: Array.from({ length: MAX_WALKERS }, () => new Vector4()) },
   }, FRAGMENT);
@@ -87,16 +89,19 @@ export class BendField {
     u.uShift.value.set((ox - this.origin.x) / SIZE, (oz - this.origin.y) / SIZE);
     this.origin.set(ox, oz);
     u.uOrigin.value.copy(this.origin); u.uDt.value = dt;
-    this.impulses.forEach((m, i) => {
+    let active = 0;
+    for (const m of this.impulses) {
       m.age += dt;
-      u.uImpulse.value[i]!.set(m.x, m.z, m.age < m.seconds ? m.radius : 0, m.amount);
-      u.uAge.value[i]!.set(m.age, m.seconds);
-    });
+      if (m.age >= m.seconds || m.radius <= 0) continue;
+      u.uImpulse.value[active]!.set(m.x, m.z, m.radius, m.amount);
+      u.uAge.value[active++]!.set(m.age, m.seconds);
+    }
+    u.uImpulses.value = active;
     let n = 0;
     for (const team of TEAMS) for (const c of this.ctx.combat.query(cam, WALKER_RANGE, team, this.found)) {
       if (n < MAX_WALKERS && c.position.y - this.ctx.terrain.heightAt(c.position.x, c.position.z) < 1) u.uWalker.value[n++]!.set(c.position.x, c.position.z, c.radius, 0);
     }
-    for (; n < MAX_WALKERS; n++) u.uWalker.value[n]!.z = 0;
+    u.uWalkers.value = n;
     u.uPrev.value = this.read.texture;
     this.pass.draw(renderer, this.write);
     renderer.setRenderTarget(null);

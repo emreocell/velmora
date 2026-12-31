@@ -80,7 +80,7 @@ const lab: Lab = {
     let clock = 0;
     const done = new Set<string>();
     const begin = (mounted = scene.mounted): void => {
-      clock = 0; done.clear(); hold();
+      clock = 0; done.clear(); hold(); mount.body?.resetMotion();
       player.spawn(x, z, yaw); flow.journey.talks.length = 0; rank();
       if (mounted) {
         player.call(); tick(4); player.call(); tick(2.6);

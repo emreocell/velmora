@@ -3,8 +3,12 @@
   "name": "salon-yerel",
   "main": "index.ts",
   "compatibility_date": "2026-12-01",
-  "vars": { "KOKLER": "http://127.0.0.1:8787", "TURN_ID": "", "TURN_KEY": "" },
+  "vars": { "KOKLER": "http://127.0.0.1:8787", "TURN_ID": "", "TURN_KEY": "", "HABER": "\u0076elmora@emreocel.com" },
   "durable_objects": { "bindings": [{ "name": "SALON", "class_name": "Salon" }, { "name": "BULUSMA", "class_name": "Bulusma" }] },
   "migrations": [{ "tag": "salon-1", "new_sqlite_classes": ["Salon", "Bulusma"] }],
+  "d1_databases": [{ "binding": "OLCUM", "database_name": "olcum-yerel", "database_id": "00000000-0000-0000-0000-000000000001" }],
+  "r2_buckets": [{ "binding": "RESIM", "bucket_name": "bildirim-yerel" }],
+  "send_email": [{ "name": "MAIL" }],
+  "triggers": { "crons": ["0 21 * * *"] },
   "ratelimits": [{ "name": "SINIR", "namespace_id": "4391", "simple": { "limit": 20, "period": 60 } }]
 }

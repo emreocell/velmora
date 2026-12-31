@@ -8,7 +8,7 @@ import puppeteer from 'puppeteer-core';
 import { free, take } from '../../tools/kilit.mjs';
 import { PAGES } from './metin.mjs';
 
-const OUT = 'shots/tanitim/sayfa', MOST = 15e6, CSS = 'https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown.css', files = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PAGES);
+const OUT = 'shots/tanitim/sayfa', MOST = 15e6, CSS = 'https://cdn.jsdelivr.net/npm/github-markdown-css@5/github-markdown.css', files = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(PAGES).filter((f) => f.endsWith('.md'));
 mkdirSync(OUT, { recursive: true }); let bad = 0; const fail = (text) => { console.error('✗', text); bad++; };
 const slug = (heading) => heading.replace(/<[^>]+>/g, '').trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 const css = await (await fetch(CSS)).text(), html = {};

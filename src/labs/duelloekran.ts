@@ -2,6 +2,7 @@
  *  `dalis` rakip yükselip dalar (yaklaşık 1–2 sn), `&silah=sword|staff|bow` onunkidir.
  *  `giris` sunucusu olan, `yok` olmayan giriş; `oda` rakip beklerken, `hazirlik` ikisi de odadayken. `&kural={"arms":2,"fly":false}` odanın kuralları, `&konuk=1` odayı öteki kurar, `&ac=1` kurallar açık.
  *  `&gez=gok,avlu` odadayken arenaları sırayla gezer, her birinden sonra kartta duranları yazar.
+ *  `&sohbet=1` rakip yazar, ben cevap veririm; sayfada `__rakip.say('…')` ona yeniden yazdırır.
  *  `&giysi=cirak` ikisine de aynı kıyafeti giydirir. `&dur=1` çekim başlayana dek zamanı tutar. */
 import type { PerspectiveCamera } from 'three';
 import type { Lab } from '../contracts';
@@ -50,6 +51,7 @@ const lab: Lab = {
       const from = performance.now(); session.propose(readTerms({ ...terms, arena })); until(() => client.terms.arena === arena); await built(); run(30); app.render(); const { geometries, textures } = ctx.renderer.info.memory;
       console.warn('arena', arena, 'ağ', geometries, 'doku', textures, 'program', ctx.renderer.info.programs?.length, 'sn', ((performance.now() - from) / 1000).toFixed(1));
     }
+    if (query.has('sohbet')) { (window as unknown as { __rakip: DuelClient }).__rakip = foe; foe.say('selam! nereden oynuyorsun?'); run(12); client.say('selam, Türkiye. sen?'); run(12); foe.say('Fransa 🙂 çok iyi oyun, bir el daha?'); run(12); }
     if (query.has('ac')) document.querySelector<HTMLElement>('[data-key="rules"]')?.click(); run(1);
     // Çekim zamanı tam adımla yürütür, sayfanın kendi döngüsü yürütmez.
     const still = query.has('dur'); let done = 0;
