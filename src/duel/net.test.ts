@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Weapon } from '../contracts';
 import { createRng } from '../core/rng';
 import { MemoryWire, type Weather } from '../net/memory';
-import { ROWS } from './balance';
+import { BLOWS, ROWS } from './balance';
 import { DuelClient, type DuelEvents } from './client';
 import { HUB, Hub } from './hub';
 import { SEAL_FROM } from './judge';
@@ -79,7 +79,7 @@ describe('adil vuruş', () => {
     const t = new Table(NEAR), [a, b] = t.fight(); expect(a.view.phase).toBe('fight');
     const n = t.spell(a, 'staff-frost'); a.claim(n, 1); t.run(0.3); expect(b.hp).toBe(100);
     t.run(ROWS['staff-frost']!.impactAt); a.claim(n, 1); a.claim(n, 1); a.claim(n, 1); t.run(0.9);
-    const { hp } = b; expect(hp).toBeGreaterThan(79); expect(hp).toBeLessThan(100); expect(a.foeHp).toBe(hp);
+    const { hp } = b; expect(hp).toBeGreaterThan(100 - BLOWS['staff-frost']!.damage * 1.13); expect(hp).toBeLessThan(100); expect(a.foeHp).toBe(hp);
     t.at[1] = [20, 0, 20]; t.run(1.2); const far = t.spell(a, 'staff-shot', t.at[0]!, [0, 0, -6]); t.run(0.6); a.claim(far, 1); t.run(0.8); expect(b.hp).toBe(hp);
   });
   it('bekleme, mana ve başka silah denetlenir', () => {

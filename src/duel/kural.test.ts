@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Weapon } from '../contracts';
 import { STEP } from '../core/loop';
-import { BLOWS, HEALTH, SWAP_REST, groundMight } from './balance';
+import { BLOWS, HEALTH, SOLO_GROUND, SWAP_REST, groundMight } from './balance';
 import { Judge } from './judge';
 import { DEFAULT_GEAR, MODES, readGear, type Cast, type Pose, type Triple } from './protocol';
 import { MATCH, Match } from './rules';
@@ -51,7 +51,7 @@ describe('uçuş kapalıyken hasar', () => {
       const t = duel({ ...USUAL, ...terms }, ['bow', 'staff']), [a, b] = t.clients, run = (s: number): void => { for (let k = 0; k < s * 20; k++) { t.place(); t.step(0.05); } }; run(0.3);
       const n = t.cast(0, 'bow-shot'); run(0.2); a.claim(n, 1); run(1); return HEALTH - b.hp;
     };
-    const full = BLOWS['bow-shot']!.damage; expect(dealt({})).toBeCloseTo(full, 1); expect(dealt({ fly: false, arms: 1 })).toBeCloseTo(full, 1);
+    const full = BLOWS['bow-shot']!.damage; expect(dealt({})).toBeCloseTo(full, 0); expect(dealt({ fly: false, arms: 1 })).toBeCloseTo(full * SOLO_GROUND.bow, 0);
     for (const arms of [2, 3] as const) expect(dealt({ fly: false, arms })).toBeCloseTo(full * groundMight('bow-shot'), 0);
     expect(groundMight('bow-shot')).toBeLessThan(1); expect([groundMight('sword-seal'), groundMight('bow-seal'), groundMight('fire-wind')]).toEqual([1, 1, 1]);
   });

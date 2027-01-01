@@ -20,31 +20,32 @@ export const SWAP_REST = 0.4;
 /** Uçuş kapalıyken dalış zıplamadan yapılır: bu yükseklikten başlar, m. */
 export const LEAP_PLUNGE = 1.2;
 /** Uçuş kapalıyken silah değişen odada hasarın katı: yaydan havalanarak kaçılamaz, kılıçla üstüne inilemez. */
-const GROUND_DAMAGE: Record<Weapon, number> = { sword: 1.3, staff: 0.97, bow: 0.83 };
+const GROUND_DAMAGE: Record<Weapon, number> = { sword: 1.33, staff: 0.89, bow: 0.87 };
 /** İki silahlı uçuşta yayın gerilme aralığı için ek hasar katı. */
-export const PAIR_BOW = 1.06;
+export const PAIR_BOW = 1.14;
 /** Tek silahta yay yakın dövüşe geçemez. Uçuşla kılıç arayı daha kolay kapatır. */
-export const SOLO_FLIGHT: Record<Weapon, number> = { sword: 0.9, staff: 1, bow: 1.09 };
-export const SOLO_GROUND: Record<Weapon, number> = { sword: 0.94, staff: 0.98, bow: 1 };
+export const SOLO_FLIGHT: Record<Weapon, number> = { sword: 0.83, staff: 0.93, bow: 1.22 };
+export const SOLO_GROUND: Record<Weapon, number> = { sword: 0.88, staff: 0.95, bow: 1.13 };
 
 const SPELL_BLOWS: Record<SpellId, Blow> = {
   'sword-fire': { damage: 8.3, poise: 34, freeze: 0 },
   'sword-frost': { damage: 7.4, poise: 26, freeze: 0.45 },
   'sword-wind': { damage: 7.7, poise: 26, freeze: 0 },
   'sword-storm': { damage: 9.2, poise: 40, freeze: 0 },
-  'staff-fire': { damage: 21.5, poise: 50, freeze: 0 },
-  'staff-frost': { damage: 18.5, poise: 36, freeze: 0.8 },
-  'staff-wind': { damage: 18.5, poise: 40, freeze: 0 },
-  'staff-storm': { damage: 28.5, poise: 60, freeze: 0 },
-  'bow-fire': { damage: 14.3, poise: 36, freeze: 0 },
-  'bow-frost': { damage: 11.5, poise: 30, freeze: 0.9 },
-  'bow-wind': { damage: 12.5, poise: 34, freeze: 0 },
-  'bow-storm': { damage: 16.5, poise: 44, freeze: 0 },
+  'staff-fire': { damage: 24, poise: 50, freeze: 0 },
+  'staff-frost': { damage: 21.5, poise: 36, freeze: 0.8 },
+  'staff-wind': { damage: 21.5, poise: 40, freeze: 0 },
+  'staff-storm': { damage: 32, poise: 60, freeze: 0 },
+  'bow-fire': { damage: 19.5, poise: 36, freeze: 0 },
+  'bow-frost': { damage: 15.5, poise: 30, freeze: 0.9 },
+  'bow-wind': { damage: 17, poise: 34, freeze: 0 },
+  'bow-storm': { damage: 22.5, poise: 44, freeze: 0 },
 };
 /** Basılı büyünün kademe katları; hasarınki silahına göredir. */
 const TIER = [{ poise: 1.15, freeze: 1.1 }, { poise: 1.3, freeze: 1.25 }] as const;
 const TIER_DAMAGE: Record<Weapon, readonly [number, number]> = { sword: [1.6, 2], staff: [1.05, 1.2], bow: [1.25, 1.55] };
 
+/** Uzaktan düz atış kilitliyken neredeyse hiç kaçmaz: hafiftir, mana doldurur; maçı büyü kazandırır. `basan.test.ts` korur. */
 const PLAIN: Record<SealId | AttackId | ChargedId | PlungeId | ReactionId, Blow> = {
   'sword-seal': { damage: 44, poise: 100, freeze: 0 },
   'staff-seal': { damage: 46, poise: 100, freeze: 0 },
@@ -52,14 +53,14 @@ const PLAIN: Record<SealId | AttackId | ChargedId | PlungeId | ReactionId, Blow>
   'sword-1': { damage: 8.2, poise: 9, freeze: 0 },
   'sword-2': { damage: 8.8, poise: 11, freeze: 0 },
   'sword-3': { damage: 13.6, poise: 24, freeze: 0 },
-  'staff-shot': { damage: 3.8, poise: 8, freeze: 0 },
-  'bow-shot': { damage: 8, poise: 14, freeze: 0 },
+  'staff-shot': { damage: 2.8, poise: 5, freeze: 0 },
+  'bow-shot': { damage: 5, poise: 9, freeze: 0 },
   'sword-arc': { damage: 15, poise: 28, freeze: 0 },
   'sword-rift': { damage: 20, poise: 42, freeze: 0 },
   'staff-star': { damage: 5.5, poise: 22, freeze: 0 },
   'staff-well': { damage: 10, poise: 34, freeze: 0 },
-  'bow-pierce': { damage: 12, poise: 20, freeze: 0 },
-  'bow-gale': { damage: 15, poise: 36, freeze: 0 },
+  'bow-pierce': { damage: 8, poise: 15, freeze: 0 },
+  'bow-gale': { damage: 14, poise: 36, freeze: 0 },
   'sword-plunge': { damage: 8, poise: 38, freeze: 0 },
   'staff-plunge': { damage: 7, poise: 32, freeze: 0 },
   'bow-plunge': { damage: 7, poise: 28, freeze: 0 },

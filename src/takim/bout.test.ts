@@ -42,7 +42,7 @@ describe('takım dövüşü bu ekranda', () => {
   });
   it('mührü tutan puan alır; maç bitince robotlar sonuçta görünür, hazırlığa dönünce gider', async () => {
     const t = await trial({ kind: 'muhur', arena: 'halka' }), { session: { client }, table: { bout, game } } = t; client.wear(client.gear, true); t.until(() => client.view.phase === 'done', 260);
-    expect(Math.max(...client.view.score)).toBeGreaterThan(5); expect(client.result?.rows.length).toBe(4); t.run(0.2); expect(bout.meeting).toBe(false); expect(bout.figures.filter((f) => f.puppet.alive || client.hp(f.seat) <= 0).length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...client.view.score)).toBeGreaterThan(5); t.run(0.2); expect(client.result?.rows.length).toBe(4); expect(bout.meeting).toBe(false); expect(bout.figures.filter((f) => f.puppet.alive || client.hp(f.seat) <= 0).length).toBeGreaterThanOrEqual(3);
     bout.gather(); t.run(0.2); expect(bout.meeting).toBe(true); expect(bout.figures.some((f) => f.puppet.alive)).toBe(false);
     client.wear(client.gear, true); t.until(() => client.view.phase === 'count'); expect(bout.meeting).toBe(false); game.dispose();
   });
