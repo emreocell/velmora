@@ -2,13 +2,14 @@
 import type { Rng } from '../contracts';
 import { Line, type Wire } from '../net/line';
 import type { Weather } from '../net/memory';
-import { DUEL_TABLE, type Table as Net } from '../net/queue';
+import { CUP_TABLE, DUEL_TABLE, type Table as Net } from '../net/queue';
 import { Host } from './host';
 import { Bot, GENTLE } from './bot';
 import { DuelClient, type DuelEvents } from './client';
 import { LocalRoom } from './local';
 import type { Table } from './open';
 import type { ClientMsg, Gear, ServerMsg } from './protocol';
+import { MOST_WATCHERS } from './protocol';
 import { ARENAS, USUAL, type Terms } from './terms';
 
 export type { Trouble } from '../net/line';
@@ -35,20 +36,23 @@ export class Session extends Line<ClientMsg, ServerMsg> {
   private room: LocalRoom | null = null;
   private robot: Robot | null = null;
   private turn = 0;
+  /** Turnuva maçı: izleyenlere de açık. */ private cup = false;
 
   constructor(protected override readonly w: Wiring) { super(w); }
 
   protected override time(): number { return this.room?.now ?? this.w.clock(); }
   /** Rakip robot. */ get practice(): boolean { return this.room !== null; }
-  protected override get table(): Net { return { ...DUEL_TABLE, seat: this.host ? 'host' : 'guest' }; }
-  protected preside(): Host { return new Host(this.w.rng, this.w.clock); }
+  protected override get table(): Net { const role = this.host ? 'host' : 'guest'; return this.cup ? { ...CUP_TABLE, star: role } : { ...DUEL_TABLE, seat: role }; }
+  protected preside(): Host { return new Host(this.w.rng, this.w.clock, this.cup ? MOST_WATCHERS : 0); }
   protected get met(): boolean { return this.client.rival !== null; }
 
-  open(name: string, terms: Terms = USUAL): void { this.leave(); this.client.propose(terms); this.ask('', name); }
+  open(name: string, terms: Terms = USUAL, cup = false): void { this.leave(); this.cup = cup; this.client.propose(terms); this.ask('', name); }
   /** Rakip bulununca: her zamanki kurallar, rastgele bir arena. */ roam(name: string): void { this.open(name, { ...USUAL, arena: ARENAS[Math.floor(this.w.rng.next() * ARENAS.length)]! }); }
-  enter(code: string, name: string): void { this.leave(); this.ask(code, name); }
+  enter(code: string, name: string, cup = false): void { this.leave(); this.cup = cup; this.ask(code, name); }
+  /** Turnuvada başkalarının maçına yalnız izlemeye girer. */
+  watch(code: string, name: string): void { this.leave(); this.cup = this.client.watching = true; this.ask(code, name); }
   /** Yenilenen sayfa, sakladığı anahtarla maçtaki koltuğuna döner. */
-  resume(code: string, key: string, name: string): void { this.leave(); Object.assign(this.client, { code, key }); this.ask(code, name); }
+  resume(code: string, key: string, name: string): void { this.leave(); this.cup = true; Object.assign(this.client, { code, key }); this.ask(code, name); }
   /** Sunucusuz: aynı kurallar, karşıda robot. */
   async spar(name: string, terms: Terms = USUAL): Promise<void> {
     this.leave(); this.client.propose(terms); const { w } = this, turn = this.turn, room = this.room = new LocalRoom(Math.floor(w.rng.next() * 1e6), HOME); this.waiting = true; this.askedAt = this.now();
@@ -59,12 +63,12 @@ export class Session extends Line<ClientMsg, ServerMsg> {
   wear(gear: Gear, ready: boolean): void { this.client.wear(gear, ready); }
   /** Odanın kuralları; yalnız odayı kuran değiştirir. */ propose(terms: Terms): void { this.client.propose(terms); }
   again(): void { this.client.again(); }
-  override leave(): void { this.turn++; super.leave(); this.robot?.table.game.dispose(); this.robot = this.room = null; }
+  override leave(): void { this.turn++; super.leave(); this.cup = false; this.robot?.table.game.dispose(); this.robot = this.room = null; }
   override step(dt: number): void { if (this.room) this.spare(this.room, dt); else super.step(dt); }
 
   /** Odayı açan vedalaşıp gittiyse oda bitmiştir: aranmaz, biten maçın sonucu ekranda kalır. */
   private parted(): void {
-    const { client: { rival, view }, direct } = this; if (this.practice || !direct || this.hosting || !rival || rival.present) { this.dropped(); return; }
+    const { client: { rival, first, watching, view }, direct } = this, host = watching ? first : rival; if (this.practice || !direct || this.hosting || !host || host.present) { this.dropped(); return; }
     if (view.phase !== 'done') this.refused('closed');
   }
   private spare(room: LocalRoom, dt: number): void {

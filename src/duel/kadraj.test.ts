@@ -32,3 +32,24 @@ describe('hazırlık kadrajı', () => {
     expect(a.clients.map((c) => [c.gear.outfit, c.rival?.gear.outfit])).toEqual([['cirak', 'cirak'], ['cirak', 'cirak']]); for (const t of a.tables) t.game.dispose();
   });
 });
+
+describe('izleme kadrajı', () => {
+  const R = FIELDS.halka.radius - 0.5;
+  /** Köşelere dağılan, yan yana gelen, aynı kenara yaslanan duruşlar: ikisinin yeri, m. */
+  const PLACES = [[0, 9, 0, -9], [R, 0, -R, 0], [-R, 0, -R * 0.96, 3], [0, R, 4, R * 0.95], [R * 0.7, R * 0.7, R * 0.3, R * 0.9], [1, 0, -1, 0], [0, -R, 0, R], [R * 0.6, 0, R, 0]] as const;
+  it.each([['geniş', 16 / 9], ['21:9', 2560 / 1080], ['yan telefon', 844 / 390], ['dik telefon', 390 / 844]] as const)('%s: dövüş nereye giderse gitsin ikisi de görünür, kamera halkadan çıkmaz ve tepeden bakmaz', (_, aspect) => {
+    const first = { position: new Vector3() }, second = { position: new Vector3() }, client = { first: { present: true }, rival: { present: true } }, showcase = new Showcase({ ring: { first, second }, client, world: { terrain: { heightAt: () => 0, waterAt: () => -9 }, solids: { topAt: () => 0 } }, foe: { view: { ground: () => 0 } }, plan: { field: FIELDS.halka } } as unknown as Bout), camera = new PerspectiveCamera(50, aspect, 0.1, 200), p = new Vector3(), look = new Vector3(); showcase.show('watch');
+    for (const [ax, az, bx, bz] of PLACES) {
+      // Dik telefonda halkanın iki ucu aynı kareye sığmaz.
+      if (aspect < 1 && Math.hypot(ax - bx, az - bz) > 24) continue;
+      for (let t = 0; t < 7; t += 1 / 30) { first.position.lerp(p.set(ax, 0, az), 0.05); second.position.lerp(p.set(bx, 0, bz), 0.05); showcase.direct(camera, 1 / 30); }
+      camera.updateMatrixWorld(); expect(Math.hypot(camera.position.x, camera.position.z)).toBeLessThan(FIELDS.halka.radius); camera.getWorldDirection(look); expect(look.y).toBeGreaterThan(-0.5);
+      for (const { position } of [first, second]) for (const y of [0.1, TALL]) { p.copy(position).setY(y).project(camera); expect(Math.max(Math.abs(p.x), Math.abs(p.y)), `${ax},${az} ${bx},${bz}`).toBeLessThan(1); expect(p.z).toBeLessThan(1); }
+    }
+    // Biri çıkınca kalan, kadrajın ortasına gelir.
+    for (const seat of ['first', 'rival'] as const) {
+      client.first.present = client.rival.present = true; client[seat].present = false; for (let t = 0; t < 7; t += 1 / 30) showcase.direct(camera, 1 / 30);
+      camera.updateMatrixWorld(); expect(Math.abs(p.copy((seat === 'first' ? second : first).position).setY(1).project(camera).x)).toBeLessThan(0.1);
+    }
+  });
+});

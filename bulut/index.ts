@@ -1,6 +1,6 @@
 /** Oyunun Cloudflare Worker'ı. Gizli anahtar yalnız burada durur; oyuncuya kısa ömürlü bağlantı bilgisi verilir. */
 import { isCode } from '../src/duel/protocol';
-import { MEET_PATH, isKim, networkOf } from '../src/net/signal';
+import { KINDS, MEET_PATH, isKim, networkOf } from '../src/net/signal';
 import { SALON_PATH } from '../src/salon/protocol';
 import { metrics, type MetricsEnv } from './olcum';
 import { BEGIN, clean, FORM } from './bildirim';
@@ -21,7 +21,7 @@ const reply = (body: unknown, status = 200): Response => new Response(JSON.strin
 
 /** `tür/KOD` yoksa ya da yer ve ad bozuksa null. */
 function roomOf(address: string): string | null {
-  const { pathname, searchParams } = new URL(address), [, kind, code] = new RegExp(`^${MEET_PATH}/(duel|birlik)/([^/]+)$`).exec(pathname) ?? [];
+  const { pathname, searchParams } = new URL(address), [, kind, code] = new RegExp(`^${MEET_PATH}/(${KINDS.join('|')})/([^/]+)$`).exec(pathname) ?? [];
   const seat = searchParams.get('yer');
   return code && isCode(code) && (seat === 'ev' || seat === 'konuk') && isKim(searchParams.get('kim')) ? `${kind}/${code}` : null;
 }

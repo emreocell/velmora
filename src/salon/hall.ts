@@ -2,9 +2,9 @@
 import { CODE_LENGTH, LETTERS } from '../duel/protocol';
 import type { Terms } from '../duel/terms';
 import { networkOf } from '../net/signal';
-import { advance, draw, ranking, type Slot, type Tree } from './bracket';
+import { advance, draw, full, ranking, type Slot, type Tree } from './bracket';
 import { sameText, sha256 } from './hash';
-import { SALON_VERSION, parseClient, type Access, type ClientMsg, type CupView, type Entry, type GameId, type Refusal, type ServerMsg, type Side } from './protocol';
+import { GAMES, LEAST_PLAYERS, MOST_PLAYERS, SALON_VERSION, parseClient, type Access, type ClientMsg, type CupView, type Entry, type GameId, type Refusal, type ServerMsg, type Side } from './protocol';
 
 export const HALL = {
   guests: 300, rooms: 200, listedRooms: 50, cups: 40, listedCups: 10,
@@ -33,7 +33,6 @@ export interface State {
 }
 export type Out = { to: string; msg: ServerMsg } | { to: string; shut: true };
 
-const GAMES: readonly GameId[] = ['s0', 's1', 'f', 't'];
 const own = <T>(map: Record<string, T>, key: string): T | undefined => (Object.hasOwn(map, key) ? map[key] : undefined);
 
 export class Hall {
@@ -84,7 +83,7 @@ export class Hall {
       const stay = cup.players.filter((p) => !p.away || p.away + HALL.away > now);
       if (stay.length === cup.players.length) continue;
       cup.players = stay; s.listDue = true;
-      if (stay.length) this.show(id, cup); else delete s.cups[id];
+      if (stay.length) this.gather(id, cup); else delete s.cups[id];
     }
     if (s.listDue && now >= s.listAt + HALL.listEvery) {
       s.listDue = false; s.listAt = now;
@@ -100,7 +99,7 @@ export class Hall {
     for (const { players, games } of Object.values(s.cups)) {
       if (!games) { for (const p of players) if (p.away) at.push(p.away + HALL.away); continue; }
       for (const g of Object.values(games)) {
-        if (g.winner !== null) continue;
+        if (g.winner !== null || !full(g)) continue;
         at.push(g.capAt);
         if (!g.code) at.push(g.hostBy);
         if (g.reportAt) at.push(g.reportAt);
@@ -144,7 +143,7 @@ export class Hall {
         const cup = own(s.cups, g.cup), me = cup ? this.seatOf(cup, id) : -1;
         for (const game of GAMES) {
           const at = cup?.games?.[game];
-          if (at && at.winner === null && !at.code && at.seats[0] === me) { at.code = m.code; this.assign(cup!, game); }
+          if (at && at.winner === null && !at.code && full(at) && at.seats[0] === me) { at.code = m.code; this.assign(cup!, game); this.show(g.cup, cup!); }
         }
         return;
       }
@@ -165,16 +164,14 @@ export class Hall {
         const cup = own(s.cups, found);
         // Yalnız kodla açılan turnuva kimlikle bulunamaz.
         if (!cup || (cup.access === 'code' && m.id !== undefined)) this.refuse(id, 'gone');
-        else if (cup.games || cup.players.length >= 4) this.refuse(id, 'full');
+        else if (cup.games || cup.players.length >= MOST_PLAYERS) this.refuse(id, 'full');
         else if (this.unlocks(id, g.who, cup.lock, m.password)) { this.clear(id); this.sit(id, g, found, cup); }
         return;
       }
       case 'ready': {
         const cup = own(s.cups, g.cup); if (!cup || cup.games) return;
         cup.players[this.seatOf(cup, id)]!.ready = m.on;
-        if (cup.players.length === 4 && cup.players.every((p) => p.ready && !p.away)) this.start(g.cup, cup);
-        else this.show(g.cup, cup);
-        return;
+        this.gather(g.cup, cup); return;
       }
       case 'quit': this.quit(id, g); return;
       case 'result': this.report(id, g, m); return;
@@ -263,7 +260,7 @@ export class Hall {
     g.cup = ''; this.send(id, { k: 'left' });
     if (!cup.games) {
       cup.players.splice(seat, 1); this.state.listDue = true;
-      if (cup.players.length) this.show(cupId, cup); else delete this.state.cups[cupId];
+      if (cup.players.length) this.gather(cupId, cup); else delete this.state.cups[cupId];
       return;
     }
     // Süren turnuvadan çıkan, kopup dönmeyen gibidir: anahtarı silinir, bekleme süresi dolmuş sayılır.
@@ -271,11 +268,14 @@ export class Hall {
     this.show(cupId, cup);
   }
 
-  private start(id: string, cup: Cup): void {
+  /** Bekleme odasında bir şey değişti: yeterince kişi varsa ve herkes hazırsa turnuva başlar. */
+  private gather(id: string, cup: Cup): void {
+    if (cup.players.length < LEAST_PLAYERS || !cup.players.every((p) => p.ready && !p.away)) { this.show(id, cup); return; }
     cup.games = {};
     this.state.listDue = true;
-    for (const [game, slot] of Object.entries(draw(this.random)) as [GameId, Slot][]) cup.games[game] = this.fresh(slot);
-    this.show(id, cup); this.assign(cup, 's0'); this.assign(cup, 's1');
+    for (const [game, slot] of Object.entries(draw(this.random, cup.players.length)) as [GameId, Slot][]) cup.games[game] = this.fresh(slot);
+    this.show(id, cup);
+    for (const game of GAMES) this.assign(cup, game);
   }
   private fresh(slot: Slot, attempt = 0): Game {
     const now = this.clock();
@@ -283,7 +283,7 @@ export class Hall {
   }
   /** `only`: yeniden bağlanan hat. */
   private assign(cup: Cup, id: GameId, only?: string): void {
-    const g = cup.games?.[id]; if (!g || g.winner !== null) return;
+    const g = cup.games?.[id]; if (!g || g.winner !== null || !full(g)) return;
     g.seats.forEach((seat, side) => {
       const to = cup.players[seat]!.conn; if (only !== undefined && to !== only) return;
       this.send(to, { k: 'match', game: id, try: g.try, side: side as Side, foe: cup.players[g.seats[side ? 0 : 1]]!.name, code: g.code, terms: cup.terms });
@@ -307,7 +307,7 @@ export class Hall {
     else this.decide(cupId, cup, id, host ?? 0);
   }
   private expire(cupId: string, cup: Cup, id: GameId, now: number): void {
-    const g = cup.games![id]; if (!g || g.winner !== null) return;
+    const g = cup.games![id]; if (!g || g.winner !== null || !full(g)) return;
     if (g.reportAt && g.reportAt <= now) { const { w } = (g.reports[0] ?? g.reports[1])!; this.settle(cupId, cup, id, w, w); return; }
     const [a, b] = g.seats.map((seat) => cup.players[seat]!.away) as [number, number];
     if ((a && a + HALL.away <= now) || (b && b + HALL.away <= now)) {
@@ -332,9 +332,9 @@ export class Hall {
     const games = cup.games ?? {}, ranks = cup.games && ranking(games);
     const view: Omit<CupView, 'you'> = {
       id, code: cup.code, access: cup.access, terms: cup.terms,
-      phase: ranks ? 'done' : games.f ? 'final' : cup.games ? 'semi' : 'lobby',
+      phase: ranks ? 'done' : cup.games ? 'on' : 'lobby',
       players: cup.players.map((p) => ({ name: p.name, ready: p.ready, here: !p.away })),
-      games: GAMES.flatMap((game) => { const g = games[game]; return g ? [{ id: game, seats: g.seats, winner: g.winner === null ? null : g.seats[g.winner], try: g.try }] : []; }),
+      games: GAMES.flatMap((game) => { const g = games[game]; return g ? [{ id: game, seats: [...g.seats], winner: g.winner === null ? null : g.seats[g.winner], try: g.try, code: g.code }] : []; }),
       ranking: ranks,
     };
     cup.players.forEach((p, you) => this.send(p.conn, { k: 'cup', ...view, you }));
@@ -344,8 +344,8 @@ export class Hall {
     const { rooms, cups, guests } = this.state;
     const open: Entry[] = Object.entries(rooms).filter(([, r]) => r.taken < 2).slice(-HALL.listedRooms)
       .map(([id, r]) => ({ id, name: guests[r.owner]!.name, terms: r.terms, taken: r.taken, seats: 2, locked: !!r.lock }));
-    const waiting: Entry[] = Object.entries(cups).filter(([, c]) => c.access !== 'code' && !c.games && c.players.length < 4).slice(-HALL.listedCups)
-      .map(([id, c]) => ({ id, name: c.players[0]!.name, terms: c.terms, taken: c.players.length, seats: 4, locked: !!c.lock }));
+    const waiting: Entry[] = Object.entries(cups).filter(([, c]) => c.access !== 'code' && !c.games && c.players.length < MOST_PLAYERS).slice(-HALL.listedCups)
+      .map(([id, c]) => ({ id, name: c.players[0]!.name, terms: c.terms, taken: c.players.length, seats: MOST_PLAYERS, locked: !!c.lock }));
     return { k: 'list', rooms: open, cups: waiting };
   }
 

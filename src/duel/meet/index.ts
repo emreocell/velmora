@@ -26,7 +26,7 @@ export class Meetup {
   constructor(private readonly w: MeetWire) { this.hunt = new Hunt(w); this.shelf = new Shelf(w); this.tour = new Tour(w); }
 
   get salon(): Desk['salon'] { return this.w.salon; }
-  get kind(): Kind { return this.tour.on ? 'cup' : this.found ? 'found' : 'friend'; }
+  get kind(): Kind { return this.tour.on || this.tour.watching ? 'cup' : this.found ? 'found' : 'friend'; }
   /** Oda açılsa da buluşma sürüyor: oda ekranı beklesin. */
   get away(): boolean { const { hunt, w: { session } } = this; return this.page === 'vow' || session.waiting || hunt.settling || hunt.state === 'going' || (hunt.state === 'called' && !session.practice); }
   /** Üç yolun kapalı olma nedeni; açıksa boş. */
@@ -64,8 +64,8 @@ export class Meetup {
   join(target: { id: string } | { code: string }, password?: string): void { this.door = shutDoor('id' in target ? target.id : target.code, password !== undefined, true); this.salon.enterCup(target, password); }
   quitCup(): void { this.w.session.leave(); this.tour.forget(); this.salon.quitCup(); this.page = 'cups'; this.making = false; this.door = shutDoor(); }
 
-  /** Odadan çıkar; turnuvada maçı bırakmaktır, turnuva sürer. */
-  leave(): void { const { kind, w: { session } } = this; session.leave(); if (kind === 'found') { this.found = false; this.page = 'entry'; } }
+  /** Odadan çıkar; turnuvada maçı ya da izlemeyi bırakmaktır, turnuva sürer. */
+  leave(): void { const { kind, tour, w: { session } } = this; tour.unwatch(); session.leave(); if (kind === 'found') { this.found = false; this.page = 'entry'; } }
   /** Geri tuşu: açık sayfadan bir önceki. Turnuvadan geri tuşuyla çıkılmaz. */
   back(): void {
     if (this.page === 'vow') { this.pending = null; this.page = this.from; return; }

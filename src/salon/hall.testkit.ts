@@ -1,7 +1,7 @@
 /** Sınama düzeneği: elle ilerleyen saat, tohumlu rastgele; `sleepy` her işten önce salonu JSON'dan yeniden kurar. */
 import { USUAL } from '../duel/terms';
 import { Hall, type Out, type State } from './hall';
-import { SALON_VERSION, parseServer, type ClientMsg, type ServerMsg } from './protocol';
+import { GAMES, SALON_VERSION, parseServer, type ClientMsg, type GameId, type ServerMsg } from './protocol';
 
 export const seeded = (seed: number) => (): number => {
   seed = (seed + 0x6d2b79f5) >>> 0;
@@ -56,23 +56,25 @@ export class World {
 }
 
 export const FOUR = ['ali', 'can', 'ece', 'efe'];
-/** Dört kişi oturur ve hazır olur. */
-export function cup(w: World): void {
-  for (const id of FOUR) w.connect(id);
+export const EIGHT = [...FOUR, 'gul', 'han', 'ida', 'kaan'];
+/** İlk `n` kişi oturur ve hazır olur. */
+export function cup(w: World, n = 4): void {
+  const all = EIGHT.slice(0, n);
+  for (const id of all) w.connect(id);
   w.say('ali', { k: 'cup', terms: TERMS, access: 'open' });
   const { id } = w.last('ali', 'cup')!;
-  for (const who of FOUR.slice(1)) w.say(who, { k: 'enter', id });
-  for (const who of FOUR) w.say(who, { k: 'ready', on: true });
+  for (const who of all.slice(1)) w.say(who, { k: 'enter', id });
+  for (const who of all) w.say(who, { k: 'ready', on: true });
 }
 const CODES = 'ABCDEFGH';
 /** Maçın iki tarafı: [kuran, konuk]. */
-export const sides = (w: World, game: 's0' | 's1' | 'f' | 't'): [string, string] => {
-  const [a, b] = FOUR.filter((id) => w.last(id, 'match')?.game === game).sort((x, y) => w.last(x, 'match')!.side - w.last(y, 'match')!.side);
+export const sides = (w: World, game: GameId): [string, string] => {
+  const [a, b] = EIGHT.filter((id) => w.last(id, 'match')?.game === game).sort((x, y) => w.last(x, 'match')!.side - w.last(y, 'match')!.side);
   return [a!, b!];
 };
-export const host = (w: World, game: 's0' | 's1' | 'f' | 't'): [string, string] => {
+export const host = (w: World, game: GameId): [string, string] => {
   const pair = sides(w, game);
-  w.say(pair[0], { k: 'hosted', code: `ABCD${CODES[['s0', 's1', 'f', 't'].indexOf(game)]}` });
+  w.say(pair[0], { k: 'hosted', code: `ABCD${CODES[GAMES.indexOf(game)]}` });
   return pair;
 };
 export const report = (w: World, id: string, winner: 0 | 1 | null): void => {

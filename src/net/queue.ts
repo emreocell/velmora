@@ -17,6 +17,8 @@ export interface Pipe {
  *  `seat`: kendi buluşma noktamız kimin ev sahibi olduğunu bilmek ister; `star` varsa gerekmez. */
 export interface Table { app: string; channel: string; most: number; star?: 'host' | 'guest'; seat?: 'host' | 'guest' }
 export const DUEL_TABLE: Table = { app: 'arkadas-duellosu', channel: 'duel', most: 2 };
+/** Turnuva maçı: rakip ve en çok altı izleyen, hepsi yalnız ev sahibine bağlı. */
+export const CUP_TABLE: Table = { ...DUEL_TABLE, most: 8 };
 export type Failure = 'peer-connect-failed' | 'full';
 
 /** Tek sıralı hat; kapanırken sıradaki söz yine gider. Birikmiş durum yenilenince sıranın sonuna geçer. */

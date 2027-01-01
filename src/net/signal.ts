@@ -1,11 +1,13 @@
 /** Kendi buluşma noktamızın iletileri: yalnız SDP ve ICE adayı taşınır. Tarayıcı da Worker da bu dosyayı kullanır. */
 export const MEET_PATH = '/hat/oda';
 export const MOST_SIGNAL = 16 * 1024;
-export type Kind = 'duel' | 'birlik';
+/** `kupa`: turnuva maçı, rakipten başka izleyenler de gelir. */
+export type Kind = 'duel' | 'kupa' | 'birlik';
+export const KINDS: readonly Kind[] = ['duel', 'kupa', 'birlik'];
 export type Role = 'ev' | 'konuk';
 /** `dolu` ile kapanan ve yerine yenisi geçen hat bir daha aramaz. */
 export const REPLACED = 4001, FULL = 4002;
-export const GUESTS: Record<Kind, number> = { duel: 1, birlik: 3 };
+export const GUESTS: Record<Kind, number> = { duel: 1, kupa: 7, birlik: 3 };
 
 export interface Ice { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null }
 /** `n` denemenin adıdır: eski denemeden kalan söz yenisine karışmaz. */

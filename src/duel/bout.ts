@@ -21,6 +21,7 @@ import { SEAL_FROM, topRest } from './judge';
 import { Ledger } from './ledger';
 import type { Gear, Triple } from './protocol';
 import { Gestures, Puppet, poseOf } from './puppet';
+import { Ring, type Tailor } from './ring';
 import { other, type Seat } from './rules';
 import { fullHealth, kitOf, type ArenaId } from './terms';
 
@@ -35,6 +36,8 @@ const POLITE = 0.35;
 const RIM = 0.05;
 /** İki kişinin fırtınası üst üste binince göğü bundan çok karartmaz: rakip hep seçilir. */
 const DARKEST = 0.55;
+/** İzlerken görünmeyen kahramanın dövüşçülerden kameraya doğru payı, 0..1. */
+const HAUNT = 0.45;
 /** Sersemletmeyen vuruşun irkilme payı: `poise` bununla ölçülür. */
 const FLINCH = { least: 0.15, most: HEAVY_BLOW - 0.05, per: 90 };
 const STUN_STAGGER = 1;
@@ -48,6 +51,8 @@ export class Bout implements System {
   readonly fight: Fight;
   readonly foe: Puppet;
   readonly spells: FoeSpells;
+  /** Maç izlerken iki oyuncunun sahnesi. */ ring: Ring | null = null;
+  /** İzlenen ilk oyuncunun gövdesini kurar; çizmeyen uçta boş. */ tailor: Tailor | null = null;
   /** Ekranların dinlediği haberler; Bout kendi işini bitirince çağırır. */ hooks: DuelEvents = {};
   /** Kalan sersemlik ya da donma, sn. */ bound = 0;
   /** İkinci kademenin yeniden açılmasına kalan, sn: biri atılınca hepsi dinlenir, baş element daha kısa. */ readonly topLeft: Record<Element, number> = { fire: 0, frost: 0, wind: 0, storm: 0 };
@@ -67,24 +72,25 @@ export class Bout implements System {
   private kit: readonly Weapon[] = WEAPONS;
   /** Bitmiş maçtan hazırlığa dönüldü: ikisi de ayakta. */ private gathered = false;
   /** Durulan düzen: hazırlık mı, hangi koltuk, rakip var mı. */ private layout = -1;
+  private readonly world: GameContext;
 
   constructor(private readonly game: Game, readonly player: Player, readonly client: DuelClient, private readonly place: Ground, private readonly clock: () => number) {
     const { ctx } = game; this.vitals = new Vitals(player); for (const w of WEAPONS) this.vitals.worn[w] = this.vitals.tiers[w] = RANK;
     game.fx.slowmo = () => undefined; player.call = () => undefined;
     const dive = player.plunge.start; player.plunge.start = (prey) => { if (this.time - this.plungeAt < LIMITS.plungeRest || !dive(prey)) return false; this.plungeAt = this.time; return true; };
     const lift = player.motion.carry.bind(player.motion); player.motion.carry = (to) => { const { sky } = place.plan.field, { x, z } = player.motion.pos; lift(sky ? to.copy(refuge(sky, x, z)) : to); this.bound = Math.max(this.bound, CARRY.seconds + GROGGY); };
-    const world = Object.create(ctx, { terrain: { get: () => place.plan.surface } }) as GameContext;
+    const world = this.world = Object.create(ctx, { terrain: { get: () => place.plan.surface } }) as GameContext;
     this.foe = new Puppet(ctx); this.foe.struck = (d) => this.claim(d); this.leave = ctx.combat.register(this.foe);
     this.spells = new FoeSpells(world, this.foe, player, client.own);
     this.herald = new Herald(world, (id, seed, point, dir, power) => this.send(id, seed, point, point, dir, power));
     this.fight = new Fight({ ctx: this.herald.ctx, input: this.limited(), player, vitals: this.vitals, allowed: () => true, kit: () => this.kit, swapRest: SWAP_REST, least: () => (client.terms.fly ? PLUNGE.from : LEAP_PLUNGE), mastery: (e) => this.mastery(e), tether: 1 });
     this.stop = ctx.events.on('spell:cast', ({ id, cast }) => this.report(id, cast));
     this.events = client.events = {
-      room: () => { this.player.hp = client.hp; this.hooks.room?.(); }, peer: (r) => { this.outfit(r.gear, r.present); this.hooks.peer?.(r); },
-      match: (view, was) => { if (view.phase === 'count' && (was.phase !== 'count' || was.round !== view.round)) this.begin(was.phase === 'pause' && was.round === view.round); if (!this.gathered) { this.foe.hp = client.foeHp; this.player.hp = client.hp; } this.hooks.match?.(view, was); },
-      cast: (c) => { client.seen(c.n, this.spells.begin(c, client.server - c.t)); this.hooks.cast?.(c); }, drop: (n) => this.spells.drop(n),
-      struck: (m) => { if (m.seat === client.seat) this.suffer(m); else this.foe.hp = m.hp; this.hooks.struck?.(m); },
-      fell: (m) => { (m.seat === client.seat ? player : this.foe).hp = m.hp; this.hooks.fell?.(m); }, dodged: (m) => this.hooks.dodged?.(m), deny: (n, mana) => { this.vitals.mana = Math.min(this.vitals.mana, mana); this.hooks.deny?.(n, mana); }, swap: (seat, weapon) => { if (seat === client.seat) this.wield(weapon); else this.arm(weapon); this.hooks.swap?.(seat, weapon); },
+      room: () => { this.player.hp = client.hp; this.hooks.room?.(); }, peer: (r, seat) => { if (client.watching) { this.settle(); this.ring!.dress(seat ?? 1); } else this.outfit(r.gear, r.present); this.hooks.peer?.(r, seat); },
+      match: (view, was) => { if (view.phase === 'count' && (was.phase !== 'count' || was.round !== view.round)) this.begin(was.phase === 'pause' && was.round === view.round); if (client.watching) this.ring?.health(view.hp); else if (!this.gathered) { this.foe.hp = client.foeHp; this.player.hp = client.hp; } this.hooks.match?.(view, was); },
+      cast: (c, seat) => { if (client.watching) { this.ring?.cast(seat ?? 1, c); return; } client.seen(c.n, this.spells.begin(c, client.server - c.t)); this.hooks.cast?.(c); }, drop: (n, seat) => { if (client.watching) this.ring?.drop(seat ?? 1, n); else this.spells.drop(n); },
+      struck: (m) => { if (client.watching) this.ring?.health(client.view.hp); else if (m.seat === client.seat) this.suffer(m); else this.foe.hp = m.hp; this.hooks.struck?.(m); },
+      fell: (m) => { if (client.watching) this.ring?.health(client.view.hp); else (m.seat === client.seat ? player : this.foe).hp = m.hp; this.hooks.fell?.(m); }, dodged: (m) => this.hooks.dodged?.(m), deny: (n, mana) => { this.vitals.mana = Math.min(this.vitals.mana, mana); this.hooks.deny?.(n, mana); }, swap: (seat, weapon) => { if (client.watching) this.ring?.hold(seat, weapon); else if (seat === client.seat) this.wield(weapon); else this.arm(weapon); this.hooks.swap?.(seat, weapon); },
       terms: (terms) => { this.agree(); this.hooks.terms?.(terms); }, no: (why) => this.hooks.no?.(why), lost: () => this.hooks.lost?.(),
     };
   }
@@ -104,10 +110,10 @@ export class Bout implements System {
   private arm(weapon: Weapon): void { this.spells.weapon = weapon; this.foe.hold(weapon); }
   /** Odanın kuralları iki bedene işler. */
   private agree(): void {
-    const { client: { terms, gear, rival }, player, foe, place } = this; if (terms.arena !== place.plan.field.id) { place.move(terms.arena); if (this.layout >= 0) { this.layout = -1; this.settle(); } }
+    const { client, client: { terms, gear, rival }, player, foe, place } = this; if (terms.arena !== place.plan.field.id) { place.move(terms.arena); if (this.layout >= 0) { this.layout = -1; this.settle(); } }
     const { motion } = player; motion.lungs.depth = WING.depth[motion.wing - 1]! * (place.plan.field.breath / FIELDS.halka.breath);
     player.maxHp = foe.maxHp = fullHealth(terms); player.motion.plungeLeast = terms.fly ? BODY_PLUNGE.least : LEAP_PLUNGE;
-    if (!this.meeting) return; player.hp = foe.hp = player.maxHp; this.wear(gear); if (rival) this.outfit(rival.gear, rival.present);
+    if (!this.meeting) return; player.hp = foe.hp = player.maxHp; this.wear(gear); if (client.watching) { for (const s of [0, 1] as const) this.ring?.dress(s); return; } if (rival) this.outfit(rival.gear, rival.present);
   }
   /** Maç bitti, yenisinden önce donanım seçilecek. */
   gather(): void { this.gathered = this.client.view.phase === 'done'; }
@@ -115,11 +121,18 @@ export class Bout implements System {
   early(real: number): void {
     this.time += real; const { client, player, vitals, fight } = this; client.update(this.clock(), real); this.settle();
     this.bound = Math.max(0, this.bound - real); for (const e in this.topLeft) this.topLeft[e as Element] = Math.max(0, this.topLeft[e as Element] - real);
-    const free = this.fighting && player.alive && this.bound === 0; player.held = !free;
+    const free = this.fighting && !client.watching && player.alive && this.bound === 0; player.held = !free;
     if (this.fighting) this.sealAge += real; vitals.grand = this.sealed ? 0 : Math.min(1, this.sealAge / (SEAL_FROM + POLITE));
-    if (this.meeting) this.foe.rest(real); else this.foe.follow(client.track, client.server, real); fight.early(real, free); this.trade(); this.spells.update(real, this.foe.alive ? client.track.latest : null);
+    if (client.watching) { this.ring?.step(real, this.meeting); this.haunt(); }
+    else { if (this.meeting) this.foe.rest(real); else this.foe.follow(client.track, client.server, real); }
+    fight.early(real, free); if (!client.watching) { this.trade(); this.spells.update(real, this.foe.alive ? client.track.latest : null); }
     const { atmosphere } = this.game.ctx; atmosphere.darken = Math.min(DARKEST, atmosphere.darken);
     const { motion } = player, evading = motion.dashLeft > 0 || motion.rollLeft > 0; if (evading && !this.evading && this.fighting) client.dodge(motion.rollLeft > 0); this.evading = evading;
+  }
+  /** Görünmeyen kahramanım iki dövüşçüyle kamera arasında durur: gölge, ses ve büyülerin kameraya yakın sönüşü ona bakar. */
+  private haunt(): void {
+    const { ring, player: { motion } } = this, { position } = this.game.ctx.camera; if (!ring) return;
+    motion.pos.addVectors(ring.first.position, ring.second.position).multiplyScalar(0.5); const { y } = motion.pos; motion.pos.lerp(position, HAUNT).setY(y); motion.vel.set(0, 0, 0);
   }
   /** Oyuncudan sonra: halka, tavan ve soluk. */
   keep(dt: number): void {
@@ -130,15 +143,15 @@ export class Bout implements System {
     lungs.value = Math.min(lungs.value, this.breath); if (riding && this.air === 0 && !lungs.winded) lungs.bite(lungs.depth);
     this.gestures.watch(this.player.anim);
   }
-  update(dt: number, time: number): void { this.foe.draw(dt, time); }
+  update(dt: number, time: number): void { this.foe.draw(dt, time); this.ring?.first.draw(dt, time); }
   /** Bu karenin son hâli karşıya gider. */
   tell(): void {
-    const { client, player } = this; if (client.due) client.pose(poseOf(player, this.gestures, this.fight.combat.loading, LIMITS.hold + 1));
+    const { client, player } = this; if (client.due && !client.watching) client.pose(poseOf(player, this.gestures, this.fight.combat.loading, LIMITS.hold + 1));
   }
   dispose(): void {
     if (this.client.events === this.events) this.client.events = {};
     this.stop(); this.leave(); this.foe.struck = null; this.hooks = {};
-    this.herald.dispose(); this.spells.clear(); this.fight.dispose(); this.foe.dispose();
+    this.ring?.dispose(); this.herald.dispose(); this.spells.clear(); this.fight.dispose(); this.foe.dispose();
   }
 
   // --- raunt ---
@@ -146,17 +159,23 @@ export class Bout implements System {
   private outfit(gear: Gear, present: boolean): void { const { client } = this; this.foe.dress(gear, kitOf(gear, client.terms), client.foeArmed); this.spells.weapon = client.foeArmed; this.settle(); this.foe.show(present); }
   /** Düzen değiştiyse iki beden yeni yerine geçer; rakip donanım değiştirirken kimse kımıldamaz. */
   private settle(): void {
-    const { client: { rival, seat }, meeting, player, foe } = this, layout = Number(meeting) * 4 + seat * 2 + Number(rival !== null); if (layout === this.layout) return;
+    const { client, client: { rival, seat, watching }, meeting, player, foe } = this, layout = Number(watching && client.first !== null) * 16 + Number(watching) * 8 + Number(meeting) * 4 + seat * 2 + Number(rival !== null); if (layout === this.layout) return;
+    const mine = player.body?.object; if (mine) mine.visible = !watching; if (watching) this.stalls(); else this.ring?.leave();
     if (meeting) { this.game.marks.restore('[]'); this.fight.reset(); this.spells.clear(); player.hp = foe.hp = player.maxHp; } if (!rival) foe.show(false); this.layout = layout; this.stand();
   }
+  /** İzleme sahnesi önceden kurulur: maç açılırken soldaki dövüşçü geç belirmez. */
+  prepare(): void { if (!this.ring) this.stalls().sew('cirak'); }
+  private stalls(): Ring { return (this.ring ??= new Ring(this.game.ctx, this.world, this.foe, this.client, this.tailor)); }
   private stand(): void {
+    if (this.client.watching) { this.ring?.stand(this.place.plan, this.meeting); return; }
     const { client, player, foe, meeting } = this, { field, surface } = this.place.plan, spot = (seat: Seat): Spot => (meeting ? field.meet(seat) : field.spawn(seat)), mine = spot(client.seat), his = spot(other(client.seat)); if (!this.fighting) player.spawn(mine.x, mine.z, mine.yaw);
     player.dyed = client.seat === 1; foe.view.dyed = client.seat === 0; // İkinci oyuncu iki ekranda da bordodur.
     if (client.rival) foe.place(his.x, surface.heightAt(his.x, his.z), his.z, his.yaw);
   }
   /** Her raunt temiz taşta başlar: önceki izler döşemenin aralığında parlak kalır. */
   private begin(resumed: boolean): void {
-    const { player, vitals, client } = this; if (resumed) { this.fight.clear(); this.spells.clear(); this.ledger.clear(); this.herald.clear(); this.rising = null; this.bound = 0; this.wield(client.armed); this.arm(client.foeArmed); this.stand(); return; }
+    const { player, vitals, client } = this; if (client.watching) { this.gathered = false; if (!resumed) this.game.marks.restore('[]'); this.agree(); this.stand(); return; }
+    if (resumed) { this.fight.clear(); this.spells.clear(); this.ledger.clear(); this.herald.clear(); this.rising = null; this.bound = 0; this.wield(client.armed); this.arm(client.foeArmed); this.stand(); return; }
     this.game.marks.restore('[]'); this.gathered = false; this.fight.reset(); this.spells.clear(); this.ledger.clear(); this.herald.clear(); this.rising = null; player.hp = client.hp; vitals.mana = MANA.max;
     this.bound = this.sealAge = 0; this.sealed = false; this.air = Infinity; this.plungeAt = -Infinity; for (const e in this.topLeft) this.topLeft[e as Element] = 0; player.motion.lungs.reset(); this.agree(); this.wear(client.gear); this.arm(client.foeArmed); this.stand();
   }

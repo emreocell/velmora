@@ -1,8 +1,8 @@
-/** Tek oda: iki koltuk, maç ve hakemler. Yetki buradadır; istemciler yalnız bildirir. Ad dışında kişisel bilgi tutmaz. */
+/** Tek oda: iki koltuk, maç, hakemler ve maça karışamayan izleyenler. Yetki buradadır; istemciler yalnız bildirir. Ad dışında kişisel bilgi tutmaz. */
 import { mightIn } from './arena/fields';
 import { BLOWS, ROWS, groundMight } from './balance';
 import { Judge } from './judge';
-import { DEFAULT_GEAR, type ClientMsg, type Gear, type Refusal, type ServerMsg } from './protocol';
+import { DEFAULT_GEAR, MOST_WATCHERS, type ClientMsg, type Gear, type Refusal, type ServerMsg } from './protocol';
 import { USUAL, sameTerms, type Terms } from './terms';
 import { Match, SEATS, other, type Phase, type Seat } from './rules';
 
@@ -17,6 +17,7 @@ const PATIENCE = 0.6;
 const MOST_LATE = 0.4;
 /** Durum değişmese de bu aralıkla yeniden duyurulur, sn. */
 const REPEAT = 1;
+const isSeat = (seat: number): seat is Seat => seat < 2;
 
 export class Room {
   /** Geri dönüşte ve rövanşta da ilerler. */
@@ -26,6 +27,7 @@ export class Room {
   readonly seed: number;
   /** Son iletinin anı; hub boş odayı buna göre siler. */ touchedAt: number;
   private readonly chairs: [Chair | null, Chair | null] = [null, null];
+  /** İzleyenler, 2'den başlayan koltuklarıyla: her şeyi görürler, söyledikleri işlenmez. */ private readonly watchers = new Map<number, Post>();
   /** Kurallar, sayısı ve onları değiştirebilen koltuk. */ private terms: Terms;
   private rev = 1;
   private owner: Seat = 0;
@@ -52,8 +54,15 @@ export class Room {
     this.match.back(seat, now); this.introduce(seat); this.introduce(other(seat)); this.announce(true); if (this.match.phase !== 'lobby') this.show(post);
     return seat;
   }
+  watch(post: Post, now: number): number | Refusal {
+    this.now = now; let seat = 2; while (this.watchers.has(seat)) seat++; if (seat > 1 + MOST_WATCHERS) return 'full';
+    post({ k: 'room', code: this.code, seat, seed: this.seed, key: 'izleyen', now }); post(this.agreed(false));
+    for (const s of SEATS) { const peer = this.peer(s); if (peer) post({ ...peer, seat: s }); }
+    post(this.state()); if (this.match.phase !== 'lobby') this.show(post); this.watchers.set(seat, post); return seat;
+  }
   /** Hat koptu ya da oyuncu çıktı. Lobide koltuk boşalır, maçta beklenir; vedalaşan beklenmez. */
-  leave(seat: Seat, now: number, post?: Post, goodbye = false): void {
+  leave(seat: number, now: number, post?: Post, goodbye = false): void {
+    if (!isSeat(seat)) { if (this.watchers.get(seat) === post) this.watchers.delete(seat); return; }
     const chair = this.chairs[seat]; if (!chair || (post && chair.post !== post)) return;
     this.now = this.touchedAt = now; chair.post = null; chair.ready = false;
     if (goodbye) this.match.yield(seat, now); else this.match.leave(seat, now); this.introduce(seat);
@@ -61,7 +70,8 @@ export class Room {
     this.announce();
   }
 
-  receive(seat: Seat, m: ClientMsg, now: number, wait = 0): void {
+  receive(seat: number, m: ClientMsg, now: number, wait = 0): void {
+    if (!isSeat(seat)) { if (m.k === 'ping') this.watchers.get(seat)?.({ k: 'pong', t: m.t, now }); return; }
     const chair = this.chairs[seat]; if (!chair) return;
     this.now = this.touchedAt = now;
     const { judge } = chair, foe = this.chairs[other(seat)], live = this.match.phase === 'fight';
@@ -70,17 +80,17 @@ export class Room {
       case 'gear': this.dress(seat, m.gear, m.ready && m.rev === this.rev); return;
       case 'again': if (this.match.phase === 'done') this.dress(seat, chair.gear, m.rev === this.rev); return;
       case 'terms': if (seat === this.owner) this.amend(m.terms); return;
-      case 'swap': if (judge.swap(m.weapon, m.t, now)) foe?.post?.({ k: 'swap', seat, weapon: m.weapon }); else chair.post?.({ k: 'swap', seat, weapon: judge.weapon }); return;
+      case 'swap': if (judge.swap(m.weapon, m.t, now)) { const said = { k: 'swap', seat, weapon: m.weapon } as const; foe?.post?.(said); this.display(said); } else chair.post?.({ k: 'swap', seat, weapon: judge.weapon }); return;
       case 'pose': {
-        if (!judge.place(m, now)) return; foe?.post?.({ ...m, t: judge.pose!.t });
+        if (!judge.place(m, now)) return; { const { k, ...pose } = m; pose.t = judge.pose!.t; foe?.post?.({ k, ...pose }); this.display({ k, seat, ...pose }); }
         const fall = live && judge.fell() ? this.match.tumble(seat) : null; if (fall) this.tell({ k: 'fell', seat, ...fall }); return;
       }
       case 'dodge': judge.dodge(m.t, m.roll, now); return;
-      case 'drop': if (judge.drop(m.n, m.t, now)) foe?.post?.({ k: 'drop', n: m.n }); return;
+      case 'drop': if (judge.drop(m.n, m.t, now)) { foe?.post?.({ k: 'drop', n: m.n }); this.display({ k: 'drop', seat, n: m.n }); } return;
       case 'seen': { const shot = foe?.judge.shots.get(m.n); if (shot) shot.late = Math.min(MOST_LATE, m.late); return; }
       case 'cast': {
         const shot = live && !this.match.stunned(seat, judge.when(m.t, now) - 0.15) ? judge.cast(m, now, foe?.judge) : null;
-        if (shot) foe?.post?.({ k: 'cast', ...shot.cast }); else chair.post?.({ k: 'deny', n: m.n, mana: Math.round(judge.mana) });
+        if (shot) { foe?.post?.({ k: 'cast', ...shot.cast }); this.display({ k: 'cast', seat, ...shot.cast }); } else chair.post?.({ k: 'deny', n: m.n, mana: Math.round(judge.mana) });
         return;
       }
       case 'claim': {
@@ -129,11 +139,17 @@ export class Room {
   private agreed(reset: boolean): ServerMsg { return { k: 'terms', terms: this.terms, owner: this.owner, rev: this.rev, reset }; }
   /** Süren maça dönen, iki elde de ne olduğunu öğrenir. */
   private show(post: Post): void { for (const seat of SEATS) { const c = this.chairs[seat]; if (c) post({ k: 'swap', seat, weapon: c.judge.weapon }); } }
-  private introduce(seat: Seat): void { const c = this.chairs[seat]; if (c) this.chairs[other(seat)]?.post?.({ k: 'peer', name: c.name, gear: c.gear, ready: c.ready, present: !!c.post }); }
-  private tell(m: ServerMsg): void { for (const c of this.chairs) c?.post?.(m); }
+  private peer(seat: Seat): Extract<ServerMsg, { k: 'peer' }> | null { const c = this.chairs[seat]; return c && { k: 'peer', name: c.name, gear: c.gear, ready: c.ready, present: !!c.post }; }
+  private introduce(seat: Seat): void { const peer = this.peer(seat); if (peer) { this.chairs[other(seat)]?.post?.(peer); this.display({ ...peer, seat }); } }
+  /** Yalnız izleyenlere. */ private display(m: ServerMsg): void { for (const post of this.watchers.values()) post(m); }
+  private tell(m: ServerMsg): void { for (const c of this.chairs) c?.post?.(m); this.display(m); }
+  private state(): ServerMsg {
+    const { now, match: { phase, until, round, wins, last, winner, end, fighters } } = this;
+    return { k: 'match', now, phase, left: until === Infinity ? -1 : Math.max(0, until - now), round, wins: [...wins], hp: [fighters[0].hp, fighters[1].hp], last, winner, end };
+  }
 
   private announce(force = false): void {
-    const { match, now } = this, { phase, until, round, wins, last, winner, end, fighters } = match;
+    const { match, now } = this, { phase, until, round, wins } = match;
     let resumed = false;
     if (phase !== this.phase) {
       resumed = phase === 'count' && round === this.round;
@@ -144,7 +160,7 @@ export class Room {
     const key = `${phase} ${round} ${wins} ${until}`;
     if (!force && key === this.shown && now - this.shownAt < REPEAT) return;
     this.shown = key; this.shownAt = now;
-    this.tell({ k: 'match', now, phase, left: until === Infinity ? -1 : Math.max(0, until - now), round, wins: [...wins], hp: [fighters[0].hp, fighters[1].hp], last, winner, end });
+    this.tell(this.state());
     // Kopmada yolda kalan değişim iki ekranda da düzelir.
     if (resumed) this.show((m) => this.tell(m));
   }

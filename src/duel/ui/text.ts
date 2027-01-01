@@ -85,6 +85,7 @@ export const TROUBLE: Record<Trouble, Localized> = {
   'peer-connect-failed': t('Bağlantı kurulamadı. Oda kodunu kontrol edip yeniden dene.', 'Could not connect. Check the room code and try again.'),
   silent: t('Sunucuya ulaşılamadı.', 'Could not reach the server.'),
 };
+export const wonBy = (name: string): Localized => ({ tr: `${name} kazandı`, en: `${name} wins` });
 export const tookRound = (name: string): Localized => ({ tr: `Raundu ${name} aldı`, en: `${name} took the round` });
 /** Seçilen element: gücü değil ritmi değiştirir. */
 export const swift = ({ tr, en }: Localized): Localized => ({ tr: `${tr}: üst yeteneğin öbürlerinden önce toparlanır.`, en: `${en}: its high spell recovers sooner than the others.` });

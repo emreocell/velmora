@@ -12,7 +12,7 @@ export const HUB = {
 
 export type Refusal = 'version' | 'full' | 'missing' | 'busy' | 'format' | 'rate' | 'closed';
 export const REFUSALS: readonly Refusal[] = ['version', 'full', 'missing', 'busy', 'format', 'rate', 'closed'];
-export interface JoinMsg { k: 'join'; v: number; code: string; name: string; key: string }
+export interface JoinMsg { k: 'join'; v: number; code: string; name: string; key: string; /** Oynamaya değil izlemeye gelen. */ watch?: true }
 /** Odanın sözü: damgayı kapı basar. */
 export type Post = (m: { k: string }) => void;
 export interface HouseRoom<M> {
@@ -21,6 +21,7 @@ export interface HouseRoom<M> {
   receive(seat: number, m: M, now: number, wait: number): void;
   leave(seat: number, now: number, post: Post, polite: boolean): void;
   tick(now: number): void;
+  /** Yalnız izleyenin yeri; oynayanların koltuğuyla karışmaz. Yoksa oda izlenmez. */ watch?(post: Post, now: number): number | Refusal;
   /** Kapı odayı sildi. */ dispose?(): void;
 }
 /** Sınır dolunca açılan oda: kimseyi almaz, kapının ilk turunda silinir. */
@@ -28,8 +29,8 @@ export const SHUT: HouseRoom<never> = { epoch: 0, empty: true, touchedAt: -Infin
 /** Bir oyunun kapıya söylediği: sürümü, iletilerinin denetimi ve yeni odası. */
 export interface House<M extends { k: string }> { version: number; parse(text: string): (M & Partial<Stamp>) | null; open(code: string, seed: number, now: number, m: M): HouseRoom<M> }
 
-export interface Door { message(text: string): void; close(): void }
-interface Guest<M> { only?: string; line: number; seq: number; wait(): number; post: Post; shut(): void; room: HouseRoom<M> | null; seat: number; name: string; voice: Voice; tokens: number; at: number; faults: number; heard: number; gone: boolean }
+export interface Door { message(text: string): void; close(): void; /** Hattın ucundaki yalnız izliyor. */ readonly watching: boolean }
+interface Guest<M> { only?: string; line: number; seq: number; wait(): number; post: Post; shut(): void; room: HouseRoom<M> | null; seat: number; watching: boolean; name: string; voice: Voice; tokens: number; at: number; faults: number; heard: number; gone: boolean }
 
 export class Gate<M extends { k: string }> {
   private lines = 0;
@@ -50,9 +51,9 @@ export class Gate<M extends { k: string }> {
     let seq = 0;
     const guest: Guest<M> = { only, line, seq: 0, wait, post: (m) => {
       if (!guest.gone) send(JSON.stringify(guest.room && m.k !== 'no' ? { ...m, line, seq: ++seq, epoch: guest.room.epoch } : m));
-    }, shut, room: null, seat: 0, name: '', voice: new Voice(SAY.burst), tokens: HUB.burst, at: now, faults: 0, heard: now, gone: false };
+    }, shut, room: null, seat: 0, watching: false, name: '', voice: new Voice(SAY.burst), tokens: HUB.burst, at: now, faults: 0, heard: now, gone: false };
     if (this.guests.size >= HUB.guests) this.refuse(guest, 'busy'); else this.guests.add(guest);
-    return { message: (text) => { if (!guest.gone) this.hear(guest, text); }, close: () => this.drop(guest) };
+    return { message: (text) => { if (!guest.gone) this.hear(guest, text); }, close: () => this.drop(guest), get watching() { return guest.watching; } };
   }
 
   tick(): void {
@@ -81,21 +82,21 @@ export class Gate<M extends { k: string }> {
   }
   private seat(g: Guest<M>, m: M, now: number): void {
     if (g.room) return;
-    const { v, code: asked, name, key } = m as unknown as JoinMsg;
+    const { v, code: asked, name, key, watch } = m as unknown as JoinMsg;
     if (v !== this.house.version) { this.refuse(g, 'version'); return; }
     if (g.only && asked !== g.only) { this.refuse(g, 'missing'); return; }
     let room = this.rooms.get(asked)?.room;
-    if (asked && !room) { this.refuse(g, 'missing'); return; }
+    if ((asked || watch) && !room) { this.refuse(g, 'missing'); return; }
     if (!room) {
       if (this.rooms.size >= HUB.rooms) { this.refuse(g, 'busy'); return; }
       const code = this.code(); room = this.house.open(code, Math.floor(this.random() * 1e9), now, m); this.rooms.set(code, { room, born: now });
     }
     g.room = room;
-    const seat = room.join(name, key, this.word(16), g.post, now, g.only ? 1 : undefined);
+    const seat = watch ? room.watch?.(g.post, now) ?? 'missing' : room.join(name, key, this.word(16), g.post, now, g.only ? 1 : undefined);
     if (typeof seat === 'string') { g.room = null; this.refuse(g, seat); return; }
     // Aynı koltuğun eski hattı artık söz söyleyemez.
     for (const old of this.guests) if (old !== g && old.room === room && old.seat === seat) this.cut(old);
-    g.seat = seat; g.name = name;
+    g.seat = seat; g.name = name; g.watching = watch === true;
   }
   /** Söz odadaki herkese, yazana da gider; odanın kendisi duymaz. */
   private spread(g: Guest<M>, text: string, now: number): void {

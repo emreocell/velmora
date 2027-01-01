@@ -51,7 +51,7 @@ export class DuelUi extends Frame {
 
   protected want(dt: number): Screen {
     const { front: { session, bout, meet } } = this, { client } = session, { phase } = client.view; this.over = phase === 'done' ? this.over + dt : 0;
-    return !bout ? DUEL.entry : client.code === '' || meet.away ? PAGES[meet.page] : bout.meeting ? DUEL.room : phase !== 'done' ? 'play' : this.over > SAVOUR || this.wanted === DUEL.end ? DUEL.end : 'play';
+    return !bout ? DUEL.entry : client.code === '' || meet.away ? PAGES[meet.page] : client.watching ? 'play' : bout.meeting ? DUEL.room : phase !== 'done' ? 'play' : this.over > SAVOUR || this.wanted === DUEL.end ? DUEL.end : 'play';
   }
   protected screens(options: Panel): Panel[] {
     const { front, front: { meet } } = this;
@@ -60,9 +60,9 @@ export class DuelUi extends Frame {
       go: (way, _name, code) => { const { terms } = front.profile; if (way === 'open') meet.open(terms); else if (way === 'enter') meet.enter(code); else meet.spar(terms); },
       hall: { shut: () => meet.shut, count: (path) => (path === 'find' ? 0 : meet.salon.view[path].length), go: (path) => meet[path](), summon: (code) => meet.summon(code) },
     });
-    return [new Hud(this), this.score = new Score(this, front), entry, new VowScreen(this, front), new FindScreen(this, front), new RoomsScreen(this, front), new CupsScreen(this, front), new CupScreen(this, front), new RoomScreen(this, front), new ResultScreen(this, front), new MenuScreen(this, { session: front.session, leave: () => meet.leave(), cost: () => (meet.kind === 'cup' && !front.session.practice ? SALON.leaveSure : null) }), options, new SeekPanel(this, front), new Gauge(this)];
+    return [new Hud(this), this.score = new Score(this, front), entry, new VowScreen(this, front), new FindScreen(this, front), new RoomsScreen(this, front), new CupsScreen(this, front), new CupScreen(this, front), new RoomScreen(this, front), new ResultScreen(this, front), new MenuScreen(this, { session: front.session, leave: () => meet.leave(), out: () => (front.session.client.watching ? SALON.toTree : null), cost: () => (meet.kind === 'cup' && !front.session.practice && !front.session.client.watching ? SALON.leaveSure : null) }), options, new SeekPanel(this, front), new Gauge(this)];
   }
-  protected override party(): Party { const { session: { client, practice } } = this.front; return { client, practice, company: client.rival?.present === true, screens: TALKS }; }
+  protected override party(): Party { const { session: { client, practice } } = this.front; return { client, practice, company: client.rival?.present === true, screens: client.watching ? [] : TALKS }; }
   /** Geri tuşu bu ekranlarda dövüşe değil, önceki sayfaya götürür. */
   override go(s: Screen): void { if (s === 'play' && this.wanted !== 'play') { if (Object.values(PAGES).includes(this.wanted)) this.front.meet.back(); return; } super.go(s); }
   /** Ayarlar açıkken de süren maç; robot bekler. */

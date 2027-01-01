@@ -14,6 +14,8 @@ export const VERSION = 6;
 /** Rakibin bedeninin görüntüsü en çok bu kadar geriden gelir, sn. */
 export const MAX_LAG = 0.32;
 export const MAX_BYTES = 640;
+/** Bir maçı en çok bu kadar kişi izler: sekiz kişilik turnuvada oynamayan altı kişi. */
+export const MOST_WATCHERS = 6;
 export const WEAPONS = ['sword', 'staff', 'bow'] as const; export const ELEMENTS = ['fire', 'frost', 'wind', 'storm'] as const; export const OUTFITS = ['cirak', 'gokcizer'] as const;
 /** Sıra `HeroMotion.mode` ile değil, iletiyle sabittir. */
 export const MODES = ['ground', 'air', 'ride', 'slide'] as const;
@@ -33,7 +35,7 @@ export interface Cast {
   lag?: number; free?: boolean;
 }
 export type ClientMsg =
-  | { k: 'join'; v: number; code: string; name: string; key: string; /** Oda açarken istenen kurallar. */ terms?: Terms }
+  | { k: 'join'; v: number; code: string; name: string; key: string; /** Oda açarken istenen kurallar. */ terms?: Terms; /** Oynamaya değil izlemeye gelen. */ watch?: true }
   /** `rev` görülen kuralların sayısıdır: eskisine hazır olan hazır sayılmaz. */ | { k: 'gear'; gear: Gear; ready: boolean; rev: number }
   /** Yalnız odayı kurandan kabul edilir. */ | { k: 'terms'; terms: Terms }
   | { k: 'swap'; weapon: Gear['weapon']; t: number }
@@ -47,18 +49,20 @@ export type ClientMsg =
   | { k: 'again'; rev: number } | { k: 'bye' } | SayMsg;
 
 export interface MatchView { phase: Phase; /** Evrenin bitişine kalan, sn; sınırsızsa -1. */ left: number; round: number; wins: [number, number]; hp: [number, number]; last: Seat | null; winner: Seat | null; end: End | null }
+/** İzleyene iki oyuncunun haberi de gider: `seat` kimin olduğunu söyler. Oynayana giden haber rakibinindir, koltuk yazılmaz. */
+interface Told { seat?: Seat }
 export type ServerMsg =
-  | { k: 'room'; code: string; seat: Seat; seed: number; key: string; now: number }
-  | { k: 'peer'; name: string; gear: Gear; ready: boolean; present: boolean }
+  /** İzleyenin koltuğu 2'den başlar. */ | { k: 'room'; code: string; seat: number; seed: number; key: string; now: number }
+  | { k: 'peer'; seat?: Seat; name: string; gear: Gear; ready: boolean; present: boolean }
   /** `reset`: bir hazırlık bu yüzden düştü. */ | { k: 'terms'; terms: Terms; owner: Seat; rev: number; reset: boolean }
   /** Koltuğun elindeki silah: rakip değiştirdi, maça dönüldü ya da değişim kabul edilmedi. */ | { k: 'swap'; seat: Seat; weapon: Gear['weapon'] }
-  | ({ k: 'pose' } & Pose)
-  | ({ k: 'cast' } & Cast)
+  | ({ k: 'pose' } & Told & Pose)
+  | ({ k: 'cast' } & Told & Cast)
   | ({ k: 'match'; now: number } & MatchView)
   | { k: 'struck'; seat: Seat; n: number; id: string; damage: number; hp: number; control: Control; seconds: number; dir: [number, number]; now: number }
   /** Boşluğa düştü; bulut onu geri taşıyor. */ | { k: 'fell'; seat: Seat; damage: number; hp: number }
   /** Vuruş sayılmadı: rakip kaçındı. */ | { k: 'dodged'; n: number; seat: Seat }
-  | { k: 'drop'; n: number }
+  | { k: 'drop'; seat?: Seat; n: number }
   | { k: 'deny'; n: number; mana: number }
   | { k: 'pong'; t: number; now: number } | SaidMsg
   | { k: 'no'; why: Refusal };
@@ -77,7 +81,7 @@ export const readCast = (m: Record<string, unknown>, far = FAR): Cast | null => 
   && (m.lag === undefined || (num(m.lag, MAX_LAG) && m.lag >= 0)) && (m.free === undefined || typeof m.free === 'boolean')
   ? { n: m.n, id: m.id, seed: m.seed, o: m.o, a: m.a, d: m.d, pw: m.pw, t: m.t, ...(m.lag !== undefined && { lag: m.lag }), ...(m.free && { free: true }) } : null);
 const CHECK: Checks<ClientMsg> = {
-  join: (m) => (whole(m.v, 1e6) && typeof m.code === 'string' && (m.code === '' || isCode(m.code)) && typeof m.name === 'string' && m.name.length <= NAME_LENGTH * 4 && word(m.key, 40) && (m.terms === undefined || isTerms(m.terms)) ? { k: 'join', v: m.v, code: m.code, name: cleanName(m.name), key: m.key, ...(m.terms !== undefined && { terms: readTerms(m.terms) }) } : null),
+  join: (m) => (whole(m.v, 1e6) && typeof m.code === 'string' && (m.code === '' || isCode(m.code)) && typeof m.name === 'string' && m.name.length <= NAME_LENGTH * 4 && word(m.key, 40) && (m.terms === undefined || isTerms(m.terms)) && (m.watch === undefined || m.watch === true) ? { k: 'join', v: m.v, code: m.code, name: cleanName(m.name), key: m.key, ...(m.terms !== undefined && { terms: readTerms(m.terms) }), ...(m.watch && { watch: true as const }) } : null),
   gear: (m) => (isGear(m.gear) && typeof m.ready === 'boolean' && whole(m.rev, LONG) ? { k: 'gear', gear: { weapon: m.gear.weapon, spare: m.gear.spare, element: m.gear.element, outfit: m.gear.outfit }, ready: m.ready, rev: m.rev } : null),
   terms: (m) => (isTerms(m.terms) ? { k: 'terms', terms: readTerms(m.terms) } : null),
   swap: (m) => (oneOf(m.weapon, WEAPONS) && num(m.t, LONG) ? { k: 'swap', weapon: m.weapon as Gear['weapon'], t: m.t } : null),
@@ -95,18 +99,18 @@ const CHECK: Checks<ClientMsg> = {
 /** Bilinmeyen alanlar atılır; bozuk ya da iri ileti null döner. */
 export const parseClient = (text: string): (ClientMsg & Partial<Stamp>) | null => read(text, MAX_BYTES, CHECK);
 
-const seat = (s: unknown): boolean => s === 0 || s === 1;
+const seat = (s: unknown): boolean => s === 0 || s === 1, whose = (s: unknown): boolean => s === undefined || seat(s);
 const health = (x: unknown): boolean => num(x, HEALTH * MOST_LIFE) && x >= 0;
 const pair = (x: unknown, valid: (y: unknown) => boolean): boolean => Array.isArray(x) && x.length === 2 && x.every(valid);
 const validServer = (m: ServerMsg): boolean => {
   switch (m.k) {
     case 'no': return oneOf(m.why, REFUSALS);
     case 'say': return isSaid(m);
-    case 'room': return typeof m.code === 'string' && isCode(m.code) && seat(m.seat) && word(m.key, 40) && !!m.key && whole(m.seed, 1e9) && num(m.now, LONG);
-    case 'peer': return typeof m.name === 'string' && cleanName(m.name) === m.name && isGear(m.gear) && typeof m.ready === 'boolean' && typeof m.present === 'boolean';
+    case 'room': return typeof m.code === 'string' && isCode(m.code) && whole(m.seat, 1 + MOST_WATCHERS) && word(m.key, 40) && !!m.key && whole(m.seed, 1e9) && num(m.now, LONG);
+    case 'peer': return whose(m.seat) && typeof m.name === 'string' && cleanName(m.name) === m.name && isGear(m.gear) && typeof m.ready === 'boolean' && typeof m.present === 'boolean';
     case 'terms': return isTerms(m.terms) && seat(m.owner) && whole(m.rev, LONG) && typeof m.reset === 'boolean';
     case 'swap': return seat(m.seat) && oneOf(m.weapon, WEAPONS);
-    case 'cast': case 'pose': return !!CHECK[m.k]({ ...m });
+    case 'cast': case 'pose': return whose(m.seat) && !!CHECK[m.k]({ ...m });
     case 'match': return num(m.now, LONG) && num(m.left, LONG) && whole(m.round, LONG) && pair(m.wins, x => whole(x, LONG)) && pair(m.hp, health)
       && (m.last === null || seat(m.last)) && (m.winner === null || seat(m.winner)) && (m.end === null || oneOf(m.end, ['fall', 'time', 'left']))
       && oneOf(m.phase, ['lobby', 'count', 'fight', 'rest', 'pause', 'done']);
@@ -115,7 +119,7 @@ const validServer = (m: ServerMsg): boolean => {
     case 'fell': return seat(m.seat) && health(m.hp) && health(m.damage);
     case 'pong': return num(m.t, LONG) && num(m.now, LONG);
     case 'deny': return whole(m.n, 1e9) && num(m.mana, LONG);
-    case 'drop': return whole(m.n, 1e9);
+    case 'drop': return whose(m.seat) && whole(m.n, 1e9);
     case 'dodged': return whole(m.n, 1e9) && seat(m.seat);
     default: return false;
   }

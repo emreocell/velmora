@@ -101,8 +101,8 @@ export class DuelApp extends Booth implements Front {
   private listen(bout: Bout): void {
     const { session } = this, { client } = session;
     bout.hooks = {
-      ...session.heard, dodged: (m) => this.ui.slip(m.seat), match: (view, was) => { this.log(view.phase, this.meet.tour.on ? 'turnuva' : 'duello', session.practice, client.armed, this.trip, session.direct, view.winner === null ? 'berabere' : view.winner === client.seat ? 'kazandi' : 'kaybetti'); if (view.phase === 'fight' && was.phase === 'count') this.ui.begin(); },
-      struck: (m) => { if (m.seat !== client.seat) this.board.hit(m, bout.foe); },
+      ...session.heard, dodged: (m) => this.ui.slip(m.seat), match: (view, was) => { if (!client.watching) this.log(view.phase, this.meet.tour.on ? 'turnuva' : 'duello', session.practice, client.armed, this.trip, session.direct, view.winner === null ? 'berabere' : view.winner === client.seat ? 'kazandi' : 'kaybetti'); if (view.phase === 'fight' && was.phase === 'count') this.ui.begin(); },
+      struck: (m) => { if (client.watching) this.board.hit(m, bout.ring!.at(m.seat)); else if (m.seat !== client.seat) this.board.hit(m, bout.foe); },
       terms: ({ arena }) => client.building(this.moving || this.stage?.plan?.field.id !== arena),
     };
   }
@@ -129,10 +129,10 @@ export class DuelApp extends Booth implements Front {
   sky(on: boolean): void { this.gazing = on; }
   protected get trip(): number { const { client, practice } = this.session; return practice || !client.inRoom ? 0 : client.trip; }
   cupLink(code: string): string { return `${location.origin}${location.pathname}?${PARAM}&${CUP}=${code}`; }
-  protected get room(): Room | null { const { client, practice } = this.session, { rival, view: { phase }, talk } = client, playing = phase !== 'lobby' && phase !== 'done', here = rival?.present === true; return practice || !client.inRoom ? null : { playing, mates: here && this.meet.kind === 'friend' ? 1 : 0, waiting: here && rival.ready && !client.ready && !playing, talk }; }
+  protected get room(): Room | null { const { client, practice } = this.session, { rival, view: { phase }, talk } = client, playing = phase !== 'lobby' && phase !== 'done', here = rival?.present === true; return practice || !client.inRoom || client.watching ? null : { playing, mates: here && this.meet.kind === 'friend' ? 1 : 0, waiting: here && rival.ready && !client.ready && !playing, talk }; }
   protected quit(): void { this.session.leave(); }
   protected calm(k: number): void { this.showcase.calm = k; }
-  protected enter(to: Screen): void { this.audio.setTitle(to === DUEL.entry); this.devices?.setMode(to === 'play' ? 'play' : 'off'); }
+  protected enter(to: Screen): void { this.audio.setTitle(to === DUEL.entry); this.devices?.setMode(to === 'play' && !this.session.client.watching ? 'play' : 'off'); }
   /** Ad boşsa herkese verilen ad. */
   private called(): string { return this.profile.name || this.ui?.text(WORDS.someone) || WORDS.someone[this.model.settings.lang]; }
   private gather(o: DuelOptions): Meetup {
@@ -159,7 +159,7 @@ export class DuelApp extends Booth implements Front {
     if (this.waiting()) stage.prefetch(this.waiting, this.stop.signal);
     veil.update(dt * VEIL_SPEED);
   }
-  private readonly waiting = (): boolean => !this.moving && this.session.client.inRoom && !this.session.client.ready && this.bout!.meeting;
+  private readonly waiting = (): boolean => !this.moving && this.session.client.inRoom && !this.session.client.ready && !this.session.client.watching && this.bout!.meeting;
   /** Kurulurken oda yine değişebilir. */
   private async raise(): Promise<void> {
     const { stage, stop: { signal }, session: { client } } = this, bout = this.bout!;
@@ -168,8 +168,9 @@ export class DuelApp extends Booth implements Front {
   }
   /** Kadraj ve yüz, maçın evresine uyar. */
   private frame(): void {
-    const { model, showcase, mine, session: { client: { view, seat } } } = this, meeting = this.bout!.meeting, closing = this.closing(), sky = showcase.sky = this.gazing && model.screen === DUEL.cup, over = view.phase === 'done' && !meeting;
-    showcase.show(closing && !sky ? 'end' : meeting ? 'meet' : view.phase === 'rest' ? 'rest' : over && model.screen === DUEL.end ? 'end' : 'fight');
+    const { model, showcase, mine, session: { client: { view, seat, watching } } } = this, meeting = this.bout!.meeting, closing = this.closing(), sky = showcase.sky = this.gazing && model.screen === DUEL.cup, over = view.phase === 'done' && !meeting;
+    if ((this.meet.salon.view.cup?.players.length ?? 0) > 2) this.bout!.prepare();
+    showcase.show(closing && !sky ? 'end' : meeting ? 'meet' : watching ? 'watch' : view.phase === 'rest' ? 'rest' : over && model.screen === DUEL.end ? 'end' : 'fight');
     mine.mood(closing || meeting || (over && view.winner === seat) ? 'smile' : over ? 'calm' : 'determined', false);
   }
   /** Turnuva bitti: dört ekranda da birinci durur. Hiç karşılaşmadığımın kılığını bilmem; o zaman kendi kılığım kalır. */

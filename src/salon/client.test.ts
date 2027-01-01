@@ -98,7 +98,7 @@ it('turnuva baştan sona; maç ortasında kopan yerine döner', async () => {
     for (const p of playing) p.c.result(p.host);
     await net.pass(0);
   };
-  await round(true); expect(all[0]!.view.cup!.phase).toBe('final'); await round(false);
+  await round(true); expect(all[0]!.view.cup!.phase).toBe('on'); await round(false);
   for (const c of all) { expect(c.view.cup!.phase).toBe('done'); expect(c.view.cup!.ranking).toHaveLength(4); expect(c.view.match).toBeNull(); }
   expect(net.hall.state.cups).toEqual({});
   all[0]!.quitCup(); expect(all[0]!.view.cup).toBeNull();

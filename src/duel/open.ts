@@ -1,6 +1,6 @@
 /** Düellonun oyununu kurar: çizen uç bütün arenayla, kör uç yalnız zemin ve katılarla. İkisinde de aynı kahraman ve aynı savaş çalışır. */
 import { Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
-import { inSlices, warmAll } from '../app/warmup';
+import { inSlices, warmAll, warmPart } from '../app/warmup';
 import { raiseCover } from '../combat/cover';
 import { STILL, type Nature } from '../core/nature';
 import type { Lang, Quality } from '../contracts';
@@ -80,7 +80,7 @@ export async function openSeen(screen: Screen, side: Side): Promise<Seen> {
   const fight = inSlices(bout.fight.combat.rehearse()).then(() => tell(SHARE.fight));
   const [[mine, his]] = await Promise.all([actors, stage.show(bout.plan, fight)]);
   tell(SHARE.stage);
-  player.wear(mine); bout.foe.wear(his); systems.adopt(stage); game.draw = () => stage.draw();
+  player.wear(mine); bout.foe.wear(his); bout.tailor = async ({ view }, outfit) => { const body = await createHeroBody(ctx, view, outfit, ARMS); await warmPart(ctx, body.object); return body; }; systems.adopt(stage); game.draw = () => stage.draw();
   screen.framed?.(table); game.advance(0); tell(SHARE.hero);
   await warmAll(game, (k) => tell(SHARE.hero + (1 - SHARE.hero) * k), true);
   stage.effects();

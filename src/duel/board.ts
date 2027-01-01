@@ -35,6 +35,8 @@ export class Board {
 
   sync(bout: Bout): void {
     const { model, client } = this, { player } = bout, { view, rival } = client; readHero(model, bout); model.hp = client.hp; model.combat = view.phase === 'fight';
+    // İzleyenin canı, manası ve silahı yoktur: gösterge çekilir, iki oyuncuyu üstteki çizgi söyler.
+    model.quiet = client.watching; if (client.watching) { model.guardian = null; return; }
     // Yeni turda yeni ad nesnesi: çubuk eski candan akmaz, dolu başlar.
     if (rival && (this.guardian?.name.tr !== rival.name || this.round !== view.round)) this.guardian = { ...this.guardian, name: { tr: rival.name, en: rival.name }, hp: 1 } as NonNullable<UiModel['guardian']>;
     this.round = view.round; if (this.guardian) this.guardian.hp = client.foeHp / player.maxHp; model.guardian = rival && view.phase !== 'lobby' ? this.guardian : null;

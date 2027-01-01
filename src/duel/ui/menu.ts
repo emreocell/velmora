@@ -14,7 +14,7 @@ export class MenuScreen extends Page {
   private readonly line: HTMLElement;
   private out!: HTMLElement;
   private sure = false;
-  constructor(shell: Shell, private readonly front: { readonly session: { readonly practice: boolean; leave(): void }; /** Bırakmanın başka bir yolu. */ leave?(): void; /** Bırakmanın bedeli varsa sözü: ikinci basış ister. */ cost?(): Localized | null }, private readonly words: Pick<typeof WORDS, 'menu' | 'going' | 'still' | 'resume' | 'giveUp'> = WORDS) {
+  constructor(shell: Shell, private readonly front: { readonly session: { readonly practice: boolean; leave(): void }; /** Bırakmanın başka bir yolu. */ leave?(): void; /** Bırakma düğmesinin başka adı. */ out?(): Localized | null; /** Bırakmanın bedeli varsa sözü: ikinci basış ister. */ cost?(): Localized | null }, private readonly words: Pick<typeof WORDS, 'menu' | 'going' | 'still' | 'resume' | 'giveUp'> = WORDS) {
     super(shell, 'pause'); const { text } = shell, column = h('div', 'column', '', this.el);
     this.write(h('h1', 'display chalky', text(words.menu), column), 0.03); this.line = this.write(h('p', 'lead', '', column), 0.08);
     const menu = h('nav', 'menu', '', column), items = [['resume', words.resume, () => shell.go('play')], ['settings', WORDS.settings, () => shell.go('settings')], reportButton(shell), ['leave', words.giveUp, () => this.giveUp()]] as const;
@@ -26,5 +26,5 @@ export class MenuScreen extends Page {
     if (cost) { this.sure = true; this.out.textContent = this.shell.text(cost); return; }
     if (this.front.leave) this.front.leave(); else this.front.session.leave();
   }
-  protected override opened(): void { this.sure = false; this.out.textContent = this.shell.text(this.words.giveUp); this.line.textContent = this.shell.text(this.front.session.practice ? this.words.still : this.words.going); }
+  protected override opened(): void { this.sure = false; this.out.textContent = this.shell.text(this.front.out?.() ?? this.words.giveUp); this.line.textContent = this.shell.text(this.front.session.practice ? this.words.still : this.words.going); }
 }

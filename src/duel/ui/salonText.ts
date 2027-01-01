@@ -63,11 +63,11 @@ export const SALON = {
   listedLocked: t('Odan listede: şifreyi bilen girer.', 'Your room is in the list: the password lets people in.'),
   listFull: t('Salon dolu, odan listeye alınamadı. Kodla çağırabilirsin.', 'The hall is full, so your room is not listed. You can still invite by code.'),
 
-  cupLead: t('Dört gezgin: iki yarı final, bir final. Kaybedenler üçüncülük için dövüşür.', 'Four wanderers: two semi-finals and a final. The losers fight for third place.'),
+  cupLead: t('Üç kişiden sekiz kişiye kadar. Eşleri kura belirler, sırası gelmeyen süren maçı izleyebilir.', 'For three to eight players. The draw picks the pairs, and whoever is waiting can watch.'),
   cupsNone: t('Şu an bekleyen turnuva yok', 'No tournament is waiting right now'),
   haveCode: t('Kodun varsa', 'If you have a code'),
   makeCup: t('Turnuva kur', 'Set up a tournament'),
-  makeLead: t('Kurallar dört maçta da aynıdır, sonradan değişmez.', 'The same rules hold for all four matches and cannot be changed later.'),
+  makeLead: t('Kurallar bütün maçlarda aynıdır, sonradan değişmez.', 'The same rules hold for every match and cannot be changed later.'),
   door: t('Kimler girebilir', 'Who can join'),
   access: { open: t('Herkes', 'Anyone'), lock: t('Şifreyi bilen', 'With a password'), code: t('Kodu bilen', 'With the code') },
   create: t('Kur', 'Set it up'),
@@ -80,18 +80,22 @@ export const SALON = {
   isReady: t('hazır', 'ready'),
   isWaiting: t('bekliyor', 'waiting'),
   away: t('şu an yok', 'not here'),
-  gather: t('Kodu ya da bağlantıyı gönder; dört kişi olunca başlar.', 'Send the code or the link; it starts with four players.'),
-  allReady: t('Dördü de hazır olunca kura çekilir.', 'The draw begins when all four are ready.'),
+  gather: t('Kodu ya da bağlantıyı gönder. En az üç, en çok sekiz kişi.', 'Send the code or the link. Three players at least, eight at most.'),
+  allReady: t('Herkes hazır olunca başlar. Gelecek varsa bekleyin.', 'It starts when everyone is ready. Wait for friends still on the way.'),
   iAmReady: t('Hazırsın. Ötekiler bekleniyor.', 'You are ready. Waiting for the others.'),
   drawing: t('Kura çekiliyor', 'The draw'),
   drawingLead: t('Kim kiminle dövüşecek?', 'Who fights whom?'),
-  game: { s0: t('Yarı final', 'Semi-final'), s1: t('Yarı final', 'Semi-final'), f: t('Final', 'Final'), t: t('Üçüncülük', 'Third place') },
-  between: t('Yarı finaller', 'Semi-finals'),
+  game: { q0: t('Çeyrek final', 'Quarter-final'), q1: t('Çeyrek final', 'Quarter-final'), q2: t('Çeyrek final', 'Quarter-final'), q3: t('Çeyrek final', 'Quarter-final'), s0: t('Yarı final', 'Semi-final'), s1: t('Yarı final', 'Semi-final'), f: t('Final', 'Final'), t: t('Üçüncülük', 'Third place') },
   winnerIs: t('kazanan', 'winner'),
   offHall: t('Salonla bağlantı koptu, yeniden kuruluyor. Yerin korunuyor.', 'Lost the hall, reconnecting. Your place is kept.'),
-  throughMe: t('Finaldesin. Öteki yarı final sürüyor.', 'You are in the final. The other semi-final is still on.'),
-  thirdMe: t('Üçüncülük maçına çıkacaksın. Öteki yarı final sürüyor.', 'You will play for third place. The other semi-final is still on.'),
-  lastOne: t('Maçın bitti. Öteki maç sürüyor.', 'Your match is over. The other one is still on.'),
+  semiMe: t('Yarı finaldesin. Rakibin belli olunca başlar.', 'You are in the semi-final. It starts once your rival is known.'),
+  finalMe: t('Finaldesin. Rakibin belli olunca başlar.', 'You are in the final. It starts once your rival is known.'),
+  thirdMe: t('Üçüncülük maçına çıkacaksın. Rakibin belli olunca başlar.', 'You will play for third place. It starts once your rival is known.'),
+  outMe: t('Maçların bitti, turnuva sürüyor.', 'Your matches are over, the tournament goes on.'),
+  joining: t('Maça bağlanılıyor…', 'Joining the match…'),
+  noWatch: t('Maça bağlanılamadı, yeniden deneyebilirsin.', 'Could not join the match, you can try again.'),
+  playerGone: t('Oyuncunun bağlantısı koptu, dönmesi bekleniyor', 'A player lost connection, waiting for them'),
+  settling: t('Oyuncular hazırlanıyor', 'The players are getting ready'),
   verdict: t('Sonuç salona bildirildi.', 'The result has been sent to the hall.'),
   draw: t('Berabere bitti: maç bir kez daha oynanır.', 'It ended in a draw: the match is played once more.'),
   line: t('Bağlantı koptu, sonuç kesinleşmedi: maç bir kez daha oynanır.', 'The connection dropped and the result is unclear: the match is played once more.'),
@@ -110,7 +114,7 @@ export const SALON = {
   toTree: t('Ağaca dön', 'Back to the bracket'),
   champion: t('Turnuvanın birincisi', 'Winner of the tournament'),
   champ: t('Halka bugün senin.', 'The ring is yours today.'),
-  place: [t('Birinci', 'First'), t('İkinci', 'Second'), t('Üçüncü', 'Third'), t('Dördüncü', 'Fourth')],
+  place: [t('Birinci', 'First'), t('İkinci', 'Second'), t('Üçüncü', 'Third'), t('Dördüncü', 'Fourth'), ...Array.from({ length: 4 }, () => t('Beşinci', 'Fifth'))],
   seeTree: t('Ağaca bak', 'See the bracket'),
   seeRanks: t('Sıralamaya dön', 'Back to the ranking'),
   newCup: t('Yeni turnuva', 'Another tournament'),
@@ -120,8 +124,9 @@ export const SALON = {
   ownerShort: t('Rakibin sayfası bekleniyor…', 'Waiting for your rival\'s page…'),
 } satisfies Record<string, Localized | Record<string, Localized> | Localized[] | ((n: number) => Localized)>;
 export const nextIn = (rival: string, seconds: number): Localized => ({ tr: `Rakibin: ${rival}. Maç ${seconds} saniye sonra.`, en: `Your rival: ${rival}. The match starts in ${seconds}.` });
+export const watchOf = (a: string, b: string): Localized => ({ tr: `İzle: ${a} · ${b}`, en: `Watch: ${a} · ${b}` });
 export const readyIn = (seconds: number): Localized => ({ tr: `Hazır olmazsan maç ${seconds} saniye sonra kendiliğinden başlar.`, en: `If you are not ready, it starts by itself in ${seconds} seconds.` });
-export const myPlace = (place: number): Localized => ({ tr: `Turnuvayı ${['birinci', 'ikinci', 'üçüncü', 'dördüncü'][place]!} bitirdin.`, en: `You finished ${['first', 'second', 'third', 'fourth'][place]!}.` });
+export const myPlace = (place: number): Localized => ({ tr: `Turnuvayı ${['birinci', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci'][Math.min(4, place)]!} bitirdin.`, en: `You finished ${['first', 'second', 'third', 'fourth', 'fifth'][Math.min(4, place)]!}.` });
 
 const REFUSED: Partial<Record<Refusal, Localized>> = {
   busy: t('Salon şu an dolu. Biraz sonra yeniden dene.', 'The hall is full right now. Try again in a moment.'),

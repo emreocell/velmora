@@ -2,16 +2,20 @@
 import { cleanName, isCode } from '../duel/protocol';
 import { isTerms, readTerms, type Terms } from '../duel/terms';
 
-export const SALON_VERSION = 1;
+export const SALON_VERSION = 2;
 export const SALON_PATH = '/hat/salon';
 /** Tarayıcıdan gelen iletinin en çok boyu, bayt. */
 export const MOST_BYTES = 1024;
 export const PASSWORD_LENGTH = 16;
+/** Turnuvayı başlatan en az ve sığan en çok kişi. */
+export const LEAST_PLAYERS = 3, MOST_PLAYERS = 8;
 /** Canlılık yoklaması: kabuk uyanmadan yanıtlar (setWebSocketAutoResponse). */
 export const PING = 'ping', PONG = 'pong';
 
 export type Access = 'open' | 'lock' | 'code';
-export type GameId = 's0' | 's1' | 'f' | 't';
+/** Çeyrek finaller, yarı finaller, final, üçüncülük; oynanış sırasıyla. */
+export const GAMES = ['q0', 'q1', 'q2', 'q3', 's0', 's1', 'f', 't'] as const;
+export type GameId = typeof GAMES[number];
 export type Pair = [number, number];
 /** Maçtaki koltuk: 0 odayı kuran, 1 konuk. */
 export type Side = 0 | 1;
@@ -20,11 +24,11 @@ const REFUSALS: readonly Refusal[] = ['version', 'busy', 'gone', 'full', 'passwo
 
 export interface Entry { id: string; name: string; terms: Terms; taken: number; seats: number; locked: boolean }
 export interface CupPlayer { name: string; ready: boolean; here: boolean }
-export interface CupGame { id: GameId; /** Oyuncu sıraları; ilki odayı kurar. */ seats: Pair; /** Kazanan oyuncunun sırası. */ winner: number | null; try: number }
+export interface CupGame { id: GameId; /** Oyuncu sıraları; ilki odayı kurar, henüz belli değilse -1. */ seats: Pair; /** Kazanan oyuncunun sırası. */ winner: number | null; try: number; /** Kuranın oda kodu, izlemek için; bildirilene dek boş. */ code: string }
 export interface CupView {
   id: string; /** Arkadaşa söylenen turnuva kodu. */ code: string; access: Access; terms: Terms;
-  phase: 'lobby' | 'semi' | 'final' | 'done'; /** Bu tarayıcının sırası. */ you: number;
-  players: CupPlayer[]; games: CupGame[]; /** Birinciden dördüncüye oyuncu sıraları; turnuva bitince dolar. */ ranking: number[] | null;
+  phase: 'lobby' | 'on' | 'done'; /** Bu tarayıcının sırası. */ you: number;
+  players: CupPlayer[]; games: CupGame[]; /** Birinciden sonuncuya oyuncu sıraları; turnuva bitince dolar. */ ranking: number[] | null;
 }
 export interface Assignment { game: GameId; try: number; side: Side; foe: string; /** Kuran henüz bildirmediyse boş. */ code: string; terms: Terms }
 export interface Score { game: GameId; wins: Pair; hp: Pair }
@@ -56,7 +60,8 @@ const word = (x: unknown, least: number, most: number): x is string => typeof x 
 const code = (x: unknown): x is string => typeof x === 'string' && isCode(x);
 const secret = (x: unknown): boolean => x === undefined || (typeof x === 'string' && x.length >= 1 && x.length <= PASSWORD_LENGTH);
 const pair = (x: unknown, most: number): x is Pair => Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'number' && v >= 0 && v <= most);
-const game = (x: unknown): x is GameId => x === 's0' || x === 's1' || x === 'f' || x === 't';
+const game = (x: unknown): x is GameId => GAMES.includes(x as GameId);
+const player = (x: unknown): x is number => whole(x, MOST_PLAYERS - 1);
 const side = (x: unknown): x is Side => x === 0 || x === 1;
 const access = (x: unknown): x is Access => x === 'open' || x === 'lock' || x === 'code';
 const password = (m: Raw): { password?: string } => (m.password === undefined ? {} : { password: m.password as string });
@@ -94,7 +99,7 @@ export function parseClient(text: string): ClientMsg | null {
 }
 
 const name = (x: unknown): boolean => typeof x === 'string' && cleanName(x) === x;
-const entry = (x: Entry): boolean => !!x && word(x.id, 1, 16) && name(x.name) && isTerms(x.terms) && whole(x.taken, 4) && whole(x.seats, 4) && typeof x.locked === 'boolean';
+const entry = (x: Entry): boolean => !!x && word(x.id, 1, 16) && name(x.name) && isTerms(x.terms) && whole(x.taken, MOST_PLAYERS) && whole(x.seats, MOST_PLAYERS) && typeof x.locked === 'boolean';
 const list = <T>(x: unknown, valid: (y: T) => boolean): boolean => Array.isArray(x) && x.every(valid);
 const VALID: { [K in ServerMsg['k']]: (m: Raw) => boolean } = {
   hello: (m) => typeof m.cup === 'boolean',
@@ -103,10 +108,11 @@ const VALID: { [K in ServerMsg['k']]: (m: Raw) => boolean } = {
   code: (m) => word(m.id, 1, 16) && code(m.code),
   queued: () => true,
   pair: (m) => side(m.side) && name(m.foe) && (m.code === '' || code(m.code)),
-  cup: (m) => word(m.id, 1, 16) && code(m.code) && access(m.access) && isTerms(m.terms) && ['lobby', 'semi', 'final', 'done'].includes(m.phase as string) && whole(m.you, 3)
+  cup: (m) => word(m.id, 1, 16) && code(m.code) && access(m.access) && isTerms(m.terms) && ['lobby', 'on', 'done'].includes(m.phase as string) && player(m.you)
     && list<CupPlayer>(m.players, (p) => !!p && name(p.name) && typeof p.ready === 'boolean' && typeof p.here === 'boolean')
-    && list<CupGame>(m.games, (g) => !!g && game(g.id) && pair(g.seats, 3) && (g.winner === null || whole(g.winner, 3)) && whole(g.try, 1))
-    && (m.ranking === null || list(m.ranking, (r) => whole(r, 3))),
+    && list<CupGame>(m.games, (g) => !!g && game(g.id) && Array.isArray(g.seats) && g.seats.length === 2 && g.seats.every((x) => x === -1 || player(x))
+      && (g.winner === null || player(g.winner)) && whole(g.try, 1) && (g.code === '' || code(g.code)))
+    && (m.ranking === null || list(m.ranking, player)),
   left: () => true,
   match: (m) => game(m.game) && whole(m.try, 1) && side(m.side) && name(m.foe) && (m.code === '' || code(m.code)) && isTerms(m.terms),
   score: (m) => !!score(m),

@@ -31,7 +31,7 @@ export class World {
   readonly hall = new MemoryHall(() => this.now, () => this.rng.next());
   readonly people: Person[] = [];
   /** Buluşma noktası: kod başına bekleyen ev sahibi. */ private readonly hosts = new Map<string, (link: PeerLink) => void>();
-  /** Hatlar kurulamıyor. */ blocked = false;
+  /** Hatlar kurulamıyor. */ blocked = false; /** Hatlar ne kuruluyor ne de düşüyor. */ stalled = false;
 
   add(name: string, tab?: { key: string; seat: Seat | null }): Person { const p = new Person(name, this, tab); this.people.push(p); return p; }
   /** Sayfa yenilendi: aynı anahtarla yeni kişi. */
@@ -41,10 +41,11 @@ export class World {
   }
 
   readonly connect: Connect = (code, accept, failed: (why: Failure) => void, table, status) => {
-    const links: PeerLink[] = [], role = table?.seat; let stopped = false;
+    const links: PeerLink[] = [], role = table?.seat ?? table?.star; let stopped = false;
     if (role === 'host') this.hosts.set(code, (link) => { links.push(link); accept(link); });
     else {
       const host = this.hosts.get(code); status?.(host ? 'hat-kuruluyor' : 'ev-yok');
+      if (this.stalled) return () => { stopped = true; };
       if (this.blocked || !host) queueMicrotask(() => { if (!stopped) failed('peer-connect-failed'); });
       else { const [mine, his] = duplex(); links.push(mine); host(his); accept(mine); }
     }

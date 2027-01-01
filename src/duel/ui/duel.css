@@ -144,6 +144,10 @@
 .narrow .duel-room .pick .icon { display: none; }
 .narrow .duel-room .pick, .narrow .duel-room .rules button { min-height: 30px; }
 .narrow .score .tally { top: 214px; }
+.score > button { display: none; }
+.duel-ui .score.watching > button { display: block; position: absolute; left: 50%; bottom: calc(22px * var(--k)); transform: translateX(-50%); pointer-events: auto; }
+.duel-ui .score.watching .tally { top: calc(26px * var(--k)); }
+.duel-ui .score.watching .under { top: calc(112px * var(--k)); }
 
 .narrow .duel-room .across { position: absolute; right: 22px; top: 0; max-width: calc(100% - 120px); display: flex; align-items: center; gap: 0.6em; white-space: nowrap; }
 .narrow .duel-room .rules .label { width: auto; flex: 1; }

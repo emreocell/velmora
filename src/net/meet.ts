@@ -3,7 +3,7 @@
 import { isCode } from '../duel/protocol';
 import { relays } from './ice';
 import { DUEL_TABLE, PeerLink, type Failure, type Pipe, type Table } from './queue';
-import { MEET_PATH, REPLACED, parseDown, type Data, type Down, type Up } from './signal';
+import { MEET_PATH, REPLACED, parseDown, type Data, type Down, type Kind, type Up } from './signal';
 
 /** Açılmayan deneme bırakılır ve yenisi başlar; en çok bu kadar kez. */
 const ATTEMPT_MS = 6000, ATTEMPTS = 4, HOST_ATTEMPT_MS = 20_000;
@@ -88,7 +88,7 @@ function attemptOn(config: RTCConfiguration, n: string, say: (data: Data) => voi
 type Attempt = ReturnType<typeof attemptOn>;
 
 export function connect(code: string, accept: (link: PeerLink) => void, failed: (why: Failure) => void, table: Table = DUEL_TABLE, options: MeetOptions = {}): () => void {
-  const role = (table.seat ?? table.star) === 'host' ? 'ev' : 'konuk', kind = table.app === DUEL_TABLE.app ? 'duel' : 'birlik';
+  const role = (table.seat ?? table.star) === 'host' ? 'ev' : 'konuk', kind: Kind = table.app !== DUEL_TABLE.app ? 'birlik' : table.most > DUEL_TABLE.most ? 'kupa' : 'duel';
   const kim = options.kim ?? SELF, base = options.base ?? (typeof location === 'undefined' ? '' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
   let left = false, socket: WebSocket | undefined, reached = false, tries = 0, retry: ReturnType<typeof setTimeout> | undefined, beat: ReturnType<typeof setInterval> | undefined;
   const config: Promise<RTCConfiguration> = relays().then((turn) => ({ iceServers: [...STUN, ...turn], ...(options.policy && { iceTransportPolicy: options.policy }) }));
