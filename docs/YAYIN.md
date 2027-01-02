@@ -24,7 +24,7 @@ Her adım başarılıysa sonrakine geç. HTTP testi geçici bir kopyada sınama 
 
 `--onceki` canlıdaki sürümün saklanan `site/` klasörüdür. Eski parçalar yeni pakete de konur; yayın anında açık olan sekmeler dosyasını bulmaya devam eder. İlk yayında seçeneği kaldır. Oyun dosyaları `/v/<özet>/…` altından bir yıl saklanır, içerik değişince adres de değişir; bu yüzden site tarafında önbellek temizliği gerekmez.
 
-`--adres` derlemede `SITE_URL` olur. Paylaşım resmi, dil bağlantıları, asıl sayfa adresi, robots.txt ve sitemap.xml buradan çıkar. `--medya` yalnız `MEDYA_URL` değerini belirler. Boş bırakmak için seçeneği kaldır. Bu durumda bütün dosyalar sitede olur ve medya klasörü boş kalır. Yerel Vite sunucusunda da varsayılan budur. Tek kökü ancak Range destekleyen bir sunucuda kullan.
+`--adres` derlemede `SITE_URL` olur. Paylaşım resmi, dil bağlantıları, asıl sayfa adresi, robots.txt, sitemap.xml ve llms.txt buradan çıkar. `--medya` yalnız `MEDYA_URL` değerini belirler. Boş bırakmak için seçeneği kaldır. Bu durumda bütün dosyalar sitede olur ve medya klasörü boş kalır. Yerel Vite sunucusunda da varsayılan budur. Tek kökü ancak Range destekleyen bir sunucuda kullan.
 
 ## 2. Paketi kontrol et
 

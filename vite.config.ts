@@ -5,7 +5,7 @@ import { basename, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const cfg = JSON.parse(readFileSync(new URL('./game.config.json', import.meta.url), 'utf8'));
-/** SITE_URL sitenin tam adresi (https://ad.com/ ya da https://ad.com/klasor/); canonical, hreflang, sitemap ve robots ondan çıkar. SITE_BASE yalnız klasördür. */
+/** SITE_URL sitenin tam adresi (https://ad.com/ ya da https://ad.com/klasor/); canonical, hreflang, sitemap, robots ve llms.txt ondan çıkar. SITE_BASE yalnız klasördür. */
 const slash = (path: string): string => path.replace(/\/*$/, '/');
 const home = process.env.SITE_URL ? slash(process.env.SITE_URL) : '', base = slash(process.env.SITE_BASE ?? (home ? new URL(home).pathname : ''));
 /** Kaynak dosya ve yayındaki adresi; `langs`: sayfa ?dil=tr ve ?dil=en ile de açılır. */
@@ -54,6 +54,7 @@ const addresses = (pages: boolean): Plugin => {
       if (!pages) for (const [file, { path }] of Object.entries(PAGES)) { const page = bundle[file]; if (!path || page?.type !== 'asset') continue; this.emitFile({ type: 'asset', fileName: `${path}/index.html`, source: page.source }); if (file !== OLD) delete bundle[file]; }
       if (!home) return; const all = Object.values(PAGES);
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${home}sitemap.xml\n` });
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: readFileSync(new URL('./src/llms.txt', import.meta.url), 'utf8').replaceAll('%HOME%', home) });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${all.map(({ path, langs }) => `<url><loc>${home}${path}</loc>${langs ? alternates(path).map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join('') : ''}</url>`).join('\n')}\n</urlset>\n` });
     },
   };

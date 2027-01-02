@@ -1,0 +1,32 @@
+# Velmora
+
+> An open-world adventure game in a browser tab, painted like an anime film. Free, without an account and without an installation. In English and Turkish.
+
+You are Iven, an apprentice whose master left one morning, on the day the sky tore open. You go after him, by staff, on horseback and on foot.
+
+- Flight: jump twice and you are flying. The speed of a dive carries you back up.
+- Magic: three weapons (sword, staff, bow) and four elements (fire, frost, wind, storm) make twelve spells. Two elements that meet react.
+- A horse that comes when you whistle
+- Five guardians to defeat, in six lands
+- One on one: open a room, send the five letters to a friend and fight. If nobody is around, a robot takes the other side.
+- Controls: keyboard and mouse, gamepad or touch. It needs a browser with WebGL 2 and runs best on a computer with a graphics card.
+
+## Play
+
+- [Home page in English](%HOME%?dil=en)
+- [Start the game](%HOME%oyun)
+- [Guardian of the week](%HOME%haftanin-koruyucusu?dil=en)
+- [Credits and sources](%HOME%kaynaklar?dil=en)
+
+## Made by
+
+- [Emre Öcel](https://emreocel.com), with Three.js and TypeScript, without a game engine
+- [Source code on GitHub, Apache License 2.0](https://github.com/emreocell/velmora)
+- [How it was made](https://emreocel.com/en/projects/velmora/)
+
+## Türkçe
+
+Velmora, tarayıcıda açılan, boyanmış anime görünümlü ücretsiz bir açık dünya oyunudur. Kurulum ve hesap istemez. Uçuş, çağırınca gelen bir at, on iki büyü, beş boss ve arkadaşla bire bir düello vardır.
+
+- [Türkçe ana sayfa](%HOME%?dil=tr)
+- [Hemen oyna](%HOME%oyun)

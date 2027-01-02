@@ -113,7 +113,7 @@ export function references(file, text, site, media, need) {
 
 export async function audit(root, site, media) {
   const errors = [], all = new Set(), used = new Set(), sizes = {}, dependencies = new Map();
-  const queue = [], entries = ['index.html', '404.html', 'oyun.html', 'kaynaklar.html', 'geri-bildirim.html', 'haftanin-koruyucusu.html', 'robots.txt', 'sitemap.xml', '_headers'];
+  const queue = [], entries = ['index.html', '404.html', 'oyun.html', 'kaynaklar.html', 'geri-bildirim.html', 'haftanin-koruyucusu.html', 'robots.txt', 'sitemap.xml', 'llms.txt', '_headers'];
   function requireFile(path, from, origin) {
     if (['oyun', 'kaynaklar', 'geri-bildirim', 'haftanin-koruyucusu'].includes(path)) path += '.html';
     const key = (media && (origin ? origin === media : streaming(path)) ? 'medya/' : 'site/') + path;

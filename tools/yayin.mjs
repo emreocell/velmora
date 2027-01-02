@@ -41,7 +41,7 @@ function headers(dir, media, table, site) {
       if (body) scripts.add("'sha256-" + hash('sha256', body, 'base64') + "'");
     }
   }
-  for (const path of ['/', '/oyun', '/kaynaklar', '/geri-bildirim', '/haftanin-koruyucusu', '/404', '/robots.txt', '/sitemap.xml', '/duello.json',
+  for (const path of ['/', '/oyun', '/kaynaklar', '/geri-bildirim', '/haftanin-koruyucusu', '/404', '/robots.txt', '/sitemap.xml', '/llms.txt', '/duello.json',
     '/audio/*', '/models/*', '/film/*', '/site/*', '/world/*', '/img/*', '/ui/*']) cache.set(path, fresh);
   // Tek kural: Pages en çok 100 kural okur. Bulunmayan dosyaya kendisi `no-store` der, 404 bir yıl saklanmaz.
   cache.set('/assets/*', immutable);
